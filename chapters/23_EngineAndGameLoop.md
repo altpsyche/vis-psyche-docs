@@ -553,8 +553,6 @@ The entry point now uses the Engine singleton.
 
 #pragma once
 
-#ifdef VP_PLATFORM_WINDOWS
-
 #include "Engine.h"
 #include "Application.h"  // For CreateApplication declaration
 
@@ -569,12 +567,12 @@ int main()
 
 	return 0;
 }
-
-#endif
 ```
 
 > [!NOTE]
 > `EntryPoint.h` lives in VizEngine but is included by client applications via `VizEngine.h`. This means clients don't need to write their own `main()`. The entry point owns the Application pointer and deletes it after the engine exits.
+>
+> `main()` is standard C++, so it needs no platform guard. Wrapped in `#ifdef VP_PLATFORM_WINDOWS`, it would vanish from a Linux or macOS build, and the link would fail on an undefined `main`.
 
 ---
 
