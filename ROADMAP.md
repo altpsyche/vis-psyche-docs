@@ -125,6 +125,7 @@ At the end of Part XI, the engine contains:
 | 40 | Bloom | Bright pass, Gaussian blur, composite | Complete
 | 41 | Color Grading | 3D LUT, parametric controls, saturation/contrast | Complete
 | 42 | Material System | Material abstraction, parameter binding, shader variants | Complete
+| 42b | glTF Material Maps | Normal, metallic-roughness and occlusion maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Planned (code ahead of the book) |
 
 **Part XII: Multi-Path Rendering & Screen-Space Effects** In Progress
 
@@ -386,6 +387,7 @@ void OnRender() {
 ---
 
 ## Also need to work on Cross-platform support
+ - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. No chapter covers building on Linux yet.
  - Start with the Build System
  - Add cross-platform support for debug break.
  - Etc
