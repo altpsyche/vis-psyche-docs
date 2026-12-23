@@ -48,7 +48,7 @@ Framebuffer Object (FBO)
 
 Each attachment is either:
 - **Texture**: Can sample in shaders (most common)
-- **Renderbuffer**: Write-only, faster if you don't need to read (e.g., depth for shadows)
+- **Renderbuffer**: Shaders can't sample it, but the driver can optimize it (e.g., the depth buffer of a pass where you only need the color). A shadow map must be a texture, because the lighting shader reads its depth
 
 ### Default vs Custom Framebuffer
 
@@ -78,7 +78,7 @@ Each attachment is either:
 ```
 
 > [!TIP]
-> **Automatic Viewport Management**: When you call `Framebuffer::Bind()`, the viewport is automatically set to match the framebuffer's dimensions. This ensures correct rendering without manual `glViewport()` calls.
+> **Automatic Viewport Management**: When you call `Framebuffer::Bind()`, the viewport is automatically set to match the framebuffer's dimensions. `Unbind()` does not restore the old viewport, so set it back to the window size yourself before you draw to the screen.
 
 ---
 
@@ -438,7 +438,7 @@ namespace VizEngine
 
 Add the new `Framebuffer.cpp` to the build system.
 
-**Modify `VizEngine/CMakeLists.txt`:**
+In `VizEngine/CMakeLists.txt`, two lists change.
 
 In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
 
@@ -452,6 +452,18 @@ In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
     src/VizEngine/OpenGL/Framebuffer.h
 ```
 
+Applications will create framebuffers, so the class also belongs in the public header.
+
+**Update `VizEngine/src/VizEngine.h`:**
+
+```diff
+ #include "VizEngine/OpenGL/Shader.h"
+ #include "VizEngine/OpenGL/Texture.h"
++#include "VizEngine/OpenGL/Framebuffer.h"
+
+ // Core types
+```
+
 ---
 
 ## Step 4: Update Texture for Framebuffer Usage
@@ -460,53 +472,61 @@ Our `Texture` class needs a constructor that creates empty textures suitable for
 
 **Update `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
 
-Add a new constructor:
+```diff
+         // Create from raw pixel data (for embedded textures in glTF)
+         Texture(const unsigned char* data, int width, int height, int channels = 4);
++
++        /**
++         * Create an empty texture for use as a framebuffer attachment.
++         * @param width Texture width
++         * @param height Texture height
++         * @param internalFormat OpenGL internal format (e.g., GL_RGBA8, GL_DEPTH_COMPONENT24)
++         * @param format OpenGL format (e.g., GL_RGBA, GL_DEPTH_COMPONENT)
++         * @param dataType Data type (e.g., GL_UNSIGNED_BYTE, GL_FLOAT)
++         */
++        Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType);
 
-```cpp
-/**
- * Create an empty texture for use as a framebuffer attachment.
- * @param width Texture width
- * @param height Texture height
- * @param internalFormat OpenGL internal format (e.g., GL_RGBA8, GL_DEPTH_COMPONENT24)
- * @param format OpenGL format (e.g., GL_RGBA, GL_DEPTH_COMPONENT)
- * @param dataType Data type (e.g., GL_UNSIGNED_BYTE, GL_FLOAT)
- */
-Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType);
+         ~Texture();
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-```cpp
-Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
-	: m_texture(0), m_FilePath("framebuffer"), m_LocalBuffer(nullptr),
-	  m_Width(width), m_Height(height), m_BPP(4)
-{
-	glGenTextures(1, &m_texture);
-	glBindTexture(GL_TEXTURE_2D, m_texture);
+```diff
+     }
 
-	// Allocate texture storage (data = nullptr for empty texture)
-	glTexImage2D(
-		GL_TEXTURE_2D,
-		0,                    // mipmap level
-		internalFormat,       // e.g., GL_RGBA8 or GL_DEPTH_COMPONENT24
-		m_Width,
-		m_Height,
-		0,                    // border (must be 0)
-		format,               // e.g., GL_RGBA or GL_DEPTH_COMPONENT
-		dataType,             // e.g., GL_UNSIGNED_BYTE or GL_FLOAT
-		nullptr               // no pixel data (allocate empty)
-	);
-
-	// Set texture parameters suitable for framebuffer attachments
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-	glBindTexture(GL_TEXTURE_2D, 0);
-
-	VP_CORE_INFO("Empty texture created: ID={}, Size={}x{}", m_texture, m_Width, m_Height);
-}
++    Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
++        : m_texture(0), m_FilePath("framebuffer"), m_LocalBuffer(nullptr),
++          m_Width(width), m_Height(height), m_BPP(4)
++    {
++        glGenTextures(1, &m_texture);
++        glBindTexture(GL_TEXTURE_2D, m_texture);
++
++        // Allocate texture storage (data = nullptr for empty texture)
++        glTexImage2D(
++            GL_TEXTURE_2D,
++            0,                    // mipmap level
++            internalFormat,       // e.g., GL_RGBA8 or GL_DEPTH_COMPONENT24
++            m_Width,
++            m_Height,
++            0,                    // border (must be 0)
++            format,               // e.g., GL_RGBA or GL_DEPTH_COMPONENT
++            dataType,             // e.g., GL_UNSIGNED_BYTE or GL_FLOAT
++            nullptr               // no pixel data (allocate empty)
++        );
++
++        // Set texture parameters suitable for framebuffer attachments
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++
++        glBindTexture(GL_TEXTURE_2D, 0);
++
++        VP_CORE_INFO("Empty texture created: ID={}, Size={}x{}", m_texture, m_Width, m_Height);
++    }
++
+     Texture::~Texture()
+     {
 ```
 
 > [!NOTE]
@@ -516,261 +536,241 @@ Texture::Texture(int width, int height, unsigned int internalFormat, unsigned in
 
 ## Step 5: Create Render-to-Texture Demo
 
-Let's create a simple demo in Sandbox that renders the scene to a texture.
+Let's create a simple demo in Sandbox that renders the scene to a texture. The GL constants (`GL_RGBA8` and others) reach the Sandbox through `VizEngine.h`, because `Texture.h` includes glad.
+
+First add the member variables.
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
-First, ensure you have the necessary includes at the top of the file:
+```diff
+ 	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;
 
-```cpp
-#include <VizEngine.h>
-#include <VizEngine/Events/ApplicationEvent.h>
-#include <VizEngine/Events/KeyEvent.h>
-// Note: GL constants (GL_RGBA8, etc.) are available via VizEngine.h -> Texture.h -> glad.h
++	// Framebuffer for offscreen rendering
++	std::shared_ptr<VizEngine::Framebuffer> m_Framebuffer;
++	std::shared_ptr<VizEngine::Texture> m_FramebufferColor;
++	std::shared_ptr<VizEngine::Texture> m_FramebufferDepth;
++	bool m_ShowFramebufferTexture = true;
++
+ 	// Duck model assets (for spawning)
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
 ```
 
-Add member variables:
+Create the framebuffer at the end of `OnCreate()`:
 
-```cpp
-private:
-	// ... existing members ...
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-	// Framebuffer for offscreen rendering
-	std::shared_ptr<VizEngine::Framebuffer> m_Framebuffer;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferColor;
-	std::shared_ptr<VizEngine::Texture> m_FramebufferDepth;
-	bool m_ShowFramebufferTexture = true;
+```diff
+ 				m_Scene[i].TexturePtr = m_DefaultTexture;
+ 			}
++		}
++
++		// =========================================================================
++		// Create Framebuffer for offscreen rendering
++		// =========================================================================
++		int fbWidth = 800;
++		int fbHeight = 800;
++
++		// Create color attachment (RGBA8)
++		m_FramebufferColor = std::make_shared<VizEngine::Texture>(
++			fbWidth, fbHeight,
++			GL_RGBA8,           // Internal format
++			GL_RGBA,            // Format
++			GL_UNSIGNED_BYTE    // Data type
++		);
++
++		// Create depth attachment (Depth24)
++		m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
++			fbWidth, fbHeight,
++			GL_DEPTH_COMPONENT24,   // Internal format
++			GL_DEPTH_COMPONENT,     // Format
++			GL_FLOAT                // Data type
++		);
++
++		// Create framebuffer and attach textures
++		m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
++		m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
++		m_Framebuffer->AttachDepthTexture(m_FramebufferDepth);
++
++		// Verify framebuffer is complete
++		if (!m_Framebuffer->IsComplete())
++		{
++			VP_ERROR("Framebuffer is not complete!");
++			m_Framebuffer.reset();
++			m_ShowFramebufferTexture = false;
++		}
++		else
++		{
++			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
+ 		}
+ 	}
 ```
 
-In `OnCreate()`, create the framebuffer:
+In `OnRender()`, render to the framebuffer first, then to the screen:
 
-```cpp
-void OnCreate() override
-{
-	// ... existing setup code ...
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-	// =========================================================================
-	// Create Framebuffer for offscreen rendering
-	// =========================================================================
-	int fbWidth = 800;
-	int fbHeight = 800;
+```diff
+ 		auto& renderer = engine.GetRenderer();
 
-	// Create color attachment (RGBA8)
-	m_FramebufferColor = std::make_shared<VizEngine::Texture>(
-		fbWidth, fbHeight,
-		GL_RGBA8,           // Internal format
-		GL_RGBA,            // Format
-		GL_UNSIGNED_BYTE    // Data type
-	);
++		// A minimized window has no area, so there is nothing to draw
++		if (m_WindowWidth <= 0 || m_WindowHeight <= 0) return;
++
+ 		// Set light uniforms
+ 		m_DefaultLitShader->Bind();
+...
+ 		m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
 
-	// Create depth attachment (Depth24)
-	m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
-		fbWidth, fbHeight,
-		GL_DEPTH_COMPONENT24,   // Internal format
-		GL_DEPTH_COMPONENT,     // Format
-		GL_FLOAT                // Data type
-	);
-
-	// Create framebuffer and attach textures
-	m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
-	m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
-	m_Framebuffer->AttachDepthTexture(m_FramebufferDepth);
-
-	// Verify framebuffer is complete
-	if (!m_Framebuffer->IsComplete())
-	{
-		VP_ERROR("Framebuffer is not complete!");
-	}
-	else
-	{
-		VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
-	}
-}
-```
-
-In `OnRender()`, render to the framebuffer:
-
-```cpp
-void OnRender() override
-{
-	auto& engine = VizEngine::Engine::Get();
-	auto& renderer = engine.GetRenderer();
-
-	// Set light uniforms
-	m_DefaultLitShader->Bind();
-	m_DefaultLitShader->SetVec3("u_LightDirection", m_Light.GetDirection());
-	m_DefaultLitShader->SetVec3("u_LightAmbient", m_Light.Ambient);
-	m_DefaultLitShader->SetVec3("u_LightDiffuse", m_Light.Diffuse);
-	m_DefaultLitShader->SetVec3("u_LightSpecular", m_Light.Specular);
-	m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
-
-	// =========================================================================
-	// Render to Framebuffer (offscreen)
-	// =========================================================================
-	// Use 1:1 aspect ratio for the 800x800 framebuffer
-	float windowAspect = static_cast<float>(m_WindowWidth) / static_cast<float>(m_WindowHeight);
-	m_Camera.SetAspectRatio(1.0f);  // Framebuffer is square (800x800)
-
-	m_Framebuffer->Bind();
-	renderer.Clear(m_ClearColor);
-	m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
-	m_Framebuffer->Unbind();
-
-	// =========================================================================
-	// Render to Screen (default framebuffer)
-	// =========================================================================
-	// Restore camera to window aspect ratio
-	m_Camera.SetAspectRatio(windowAspect);
-
-	// Restore viewport to window size
-	renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-
-	// Render scene to screen (same as framebuffer for demonstration)
-	renderer.Clear(m_ClearColor);
-	m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
-}
+-		// Clear and render
++		// =========================================================================
++		// Render to Framebuffer (offscreen)
++		// =========================================================================
++		if (m_Framebuffer && m_ShowFramebufferTexture)
++		{
++			// Use 1:1 aspect ratio for the 800x800 framebuffer
++			float windowAspect = static_cast<float>(m_WindowWidth) / static_cast<float>(m_WindowHeight);
++			m_Camera.SetAspectRatio(1.0f);
++
++			m_Framebuffer->Bind();
++			renderer.Clear(m_ClearColor);
++			m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
++			m_Framebuffer->Unbind();
++
++			// Restore camera to window aspect ratio
++			m_Camera.SetAspectRatio(windowAspect);
++		}
++
++		// =========================================================================
++		// Render to Screen (default framebuffer)
++		// =========================================================================
++		// Restore viewport to window size
++		renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
++
++		// Render scene to screen (same as framebuffer for demonstration)
+ 		renderer.Clear(m_ClearColor);
+ 		m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
 ```
 
 > [!IMPORTANT]
 > We switch the camera aspect ratio between passes. The framebuffer is fixed at 800×800 (1:1), while the screen matches the window dimensions. Without this, resizing the window would stretch the framebuffer preview.
 
+> [!NOTE]
+> `renderer.SetViewport()` is the wrapper from Chapter 12. The Sandbox calls it instead of `glViewport()`, because all OpenGL calls stay inside the engine library.
+
 ---
 
 ## Step 6: Display Framebuffer Texture in ImGui
 
-ImGui can display textures using `ImGui::Image()`. Let's add a panel to show the offscreen render.
-
-**Update `Sandbox/src/SandboxApp.cpp` in `OnImGuiRender()`:**
-
-```cpp
-void OnImGuiRender() override
-{
-	auto& engine = VizEngine::Engine::Get();
-	auto& uiManager = engine.GetUIManager();
-
-	// =========================================================================
-	// Framebuffer Texture Preview
-	// =========================================================================
-	if (m_ShowFramebufferTexture)
-	{
-		uiManager.StartFixedWindow("Offscreen Render", 360.0f, 420.0f);
-
-		// ImGui::Image takes texture ID, size
-		unsigned int texID = m_FramebufferColor->GetID();
-
-		// Display at fixed size (framebuffer is 800x800, preview is 320x320)
-		float displaySize = 320.0f;
-		uiManager.Image(
-			reinterpret_cast<void*>(static_cast<uintptr_t>(texID)),
-			displaySize,
-			displaySize  // 1:1 aspect for square framebuffer
-		);
-
-		uiManager.Separator();
-		uiManager.Text("Framebuffer: %dx%d", m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight());
-		uiManager.Checkbox("Show Preview", &m_ShowFramebufferTexture);
-
-		uiManager.EndWindow();
-	}
-
-	// ... existing panels ...
-}
-```
-
-> [!TIP]
-> You can toggle the framebuffer preview window with **F2** (similar to F1 for engine stats). This is useful if you accidentally close the window via the ImGui close button.
-
-**Add F2 toggle in `OnEvent()`:**
-
-```cpp
-void OnEvent(VizEngine::Event& e) override
-{
-	VizEngine::EventDispatcher dispatcher(e);
-
-	// ... existing event handlers ...
-
-	// F1 toggles Engine Stats panel
-	dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
-		[this](VizEngine::KeyPressedEvent& event) {
-			if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
-			{
-				m_ShowEngineStats = !m_ShowEngineStats;
-				VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
-				return true;  // Consumed
-			}
-			// F2 toggles Framebuffer Preview
-			if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat())
-			{
-				m_ShowFramebufferTexture = !m_ShowFramebufferTexture;
-				VP_INFO("Framebuffer Preview: {}", m_ShowFramebufferTexture ? "ON" : "OFF");
-				return true;  // Consumed
-			}
-			return false;
-		}
-	);
-}
-```
-
----
-
-Add the `Image()` and `StartFixedWindow()` methods to `UIManager`:
+ImGui can display textures using `ImGui::Image()`. As with the other widgets, the Sandbox needs wrappers in `UIManager`.
 
 **Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
 
-```cpp
-void StartFixedWindow(const std::string& windowName, float width, float height);
-void Image(void* textureID, float width, float height);
+```diff
+ 		// Window helpers
+ 		void StartWindow(const std::string& windowName);
++		void StartFixedWindow(const std::string& windowName, float width, float height);
+ 		void EndWindow();
+...
+ 		bool Selectable(const char* label, bool selected);
+
++		// Images
++		void Image(void* textureID, float width, float height);
++
+ 	private:
+ 		void Init(GLFWwindow* window);
 ```
 
 **Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
-```cpp
-void UIManager::StartFixedWindow(const std::string& windowName, float width, float height)
-{
-	ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
-	ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoResize);
-}
+```diff
+ 	{
+ 		ImGui::Begin(windowName.c_str());
++	}
++
++	void UIManager::StartFixedWindow(const std::string& windowName, float width, float height)
++	{
++		ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_FirstUseEver);
++		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoResize);
+ 	}
+...
+ 	}
 
-void UIManager::Image(void* textureID, float width, float height)
-{
-	ImGui::Image(textureID, ImVec2(width, height), ImVec2(0, 1), ImVec2(1, 0));  // Flip UV
-}
++	void UIManager::Image(void* textureID, float width, float height)
++	{
++		// OpenGL textures are bottom-left origin, but ImGui expects top-left.
++		// We flip the UV coordinates: ImVec2(0, 1) to ImVec2(1, 0).
++		ImGui::Image(textureID, ImVec2(width, height), ImVec2(0, 1), ImVec2(1, 0));
++	}
++
+ 	// =========================================================================
+ 	// Private Methods
 ```
 
 > [!IMPORTANT]
 > - `StartFixedWindow()` creates a non-resizable ImGui window, perfect for fixed-size framebuffer previews.
 > - OpenGL textures are bottom-left origin, but ImGui expects top-left. We flip the UV coordinates: `ImVec2(0, 1)` to `ImVec2(1, 0)`.
 
----
+Now add a panel in `OnImGuiRender()` that shows the offscreen render.
 
-## Step 7: Add Viewport Method to Renderer
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-Client applications can't call OpenGL functions directly (they're inside the VizEngine DLL). Add a viewport wrapper:
-
-**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
-
-```cpp
-class VizEngine_API Renderer
-{
-public:
-	void Clear(float clearColor[4]);
-	void ClearDepth();
-	void SetViewport(int x, int y, int width, int height);
-	void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
-};
+```diff
+ 		// =========================================================================
++		// Framebuffer Texture Preview (toggle with F2)
++		// =========================================================================
++		if (m_ShowFramebufferTexture)
++		{
++			uiManager.StartFixedWindow("Offscreen Render", 360.0f, 420.0f);
++
++			if (m_FramebufferColor && m_Framebuffer)
++			{
++				// Image() takes the texture ID and the display size
++				unsigned int texID = m_FramebufferColor->GetID();
++
++				// Display at fixed size (framebuffer is 800x800, preview is 320x320)
++				float displaySize = 320.0f;
++				uiManager.Image(
++					reinterpret_cast<void*>(static_cast<uintptr_t>(texID)),
++					displaySize,
++					displaySize  // 1:1 aspect for square framebuffer
++				);
++
++				uiManager.Separator();
++				uiManager.Text("Framebuffer: %dx%d", m_Framebuffer->GetWidth(), m_Framebuffer->GetHeight());
++			}
++
++			uiManager.Checkbox("Show Preview", &m_ShowFramebufferTexture);
++			uiManager.EndWindow();
++		}
++
++		// =========================================================================
+ 		// Scene Objects Panel
+ 		// =========================================================================
 ```
 
-**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+Finally, add an **F2** toggle in `OnEvent()`. You need it to bring the panel back after you clear its **Show Preview** checkbox.
 
-```cpp
-void Renderer::SetViewport(int x, int y, int width, int height)
-{
-	glViewport(x, y, width, height);
-}
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		);
+
+-		// F1 toggles Engine Stats panel
++		// Panel hotkeys
+ 		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
+ 			[this](VizEngine::KeyPressedEvent& event) {
+...
+ 					m_ShowEngineStats = !m_ShowEngineStats;
+ 					VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
++					return true;  // Consumed
++				}
++				// F2 toggles Framebuffer Preview
++				if (event.GetKeyCode() == VizEngine::KeyCode::F2 && !event.IsRepeat())
++				{
++					m_ShowFramebufferTexture = !m_ShowFramebufferTexture;
++					VP_INFO("Framebuffer Preview: {}", m_ShowFramebufferTexture ? "ON" : "OFF");
+ 					return true;  // Consumed
+ 				}
 ```
-
-> [!NOTE]
-> This follows the pattern of keeping all OpenGL calls inside VizEngine. Client applications use `renderer.SetViewport()` instead of calling `glViewport()` directly, avoiding DLL boundary issues with GLAD symbols.
 
 ---
 
@@ -779,9 +779,10 @@ void Renderer::SetViewport(int x, int y, int width, int height)
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | **Framebuffer incomplete** | Missing attachment or wrong format | Call `IsComplete()` and check error message |
-| **Black screen** | Forgot to bind framebuffer | Ensure `Bind()` before rendering |
+| **Black preview** | Scene drawn before `Bind()` | Ensure `Bind()` before rendering |
+| **Black window** | Framebuffer still bound | Call `Unbind()` before the screen pass |
 | **Texture not updating** | Rendering to wrong framebuffer | Verify `Bind()` is called before draw calls |
-| **Viewport wrong size** | Viewport not set after `Bind()` | Set viewport in `Bind()` (already done in our code) |
+| **Scene fills only part of the window** | Viewport still has the framebuffer size | Call `SetViewport()` after `Unbind()` |
 | **ImGui shows upside-down texture** | UV coordinates not flipped | Use `ImVec2(0,1)` to `ImVec2(1,0)` in `Image()` |
 | **Dimensions mismatch warning** | Texture size ≠ framebuffer size | Create textures with same width/height as framebuffer |
 
@@ -794,7 +795,7 @@ void Renderer::SetViewport(int x, int y, int width, int height)
 | Format | Channels | Bits per channel | Use Case |
 |--------|----------|------------------|----------|
 | `GL_RGBA8` | RGBA | 8 | Standard LDR rendering |
-| `GL_RGBA16F` | RGBA | 16 (float) | HDR rendering (Part X) |
+| `GL_RGBA16F` | RGBA | 16 (float) | HDR rendering (Part XI) |
 | `GL_RGBA32F` | RGBA | 32 (float) | High precision (compute shaders) |
 | `GL_RGB8` | RGB | 8 | No alpha needed |
 | `GL_R32F` | R | 32 (float) | Single-channel data (e.g., distance fields) |
@@ -857,14 +858,28 @@ renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
 
 ---
 
-## Testing
+## Step 7: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
 
 1. **Build and run** the application
 2. **Verify console** shows "Framebuffer created successfully"
 3. **Check ImGui** "Offscreen Render" panel appears
 4. **Observe texture** shows the same scene as the main window
 5. **Resize window** → Main render adjusts, framebuffer texture stays fixed size
-6. **Toggle checkbox** → Preview panel hides/shows
+6. **Clear the checkbox** → Preview panel hides; **F2** brings it back
 
 ---
 
