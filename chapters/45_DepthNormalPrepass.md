@@ -497,38 +497,36 @@ Three details:
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
- // Chapter 32: Depth and Stencil Testing — depth func, stencil test, face culling added.
- // Chapter 33: Blending and Transparency — blending state management added.
- // Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
+ // VizEngine/src/VizEngine/OpenGL/Renderer.h
 +// Chapter 45: Depth & Normal Prepass — ClearColor added.
 
  #pragma once
 
 ...
- 	public:
- 		void Clear(const float clearColor[4]);
- 		void ClearDepth();
-+		void ClearColor(const float clearColor[4]);  // Color only, keeps depth and stencil (Chapter 45)
- 		void SetViewport(int x, int y, int width, int height);
- 		void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
+     public:
+         void Clear(const float clearColor[4]);
+         void ClearDepth();
++        void ClearColor(const float clearColor[4]);  // Color only, keeps depth and stencil (Chapter 45)
+         void SetViewport(int x, int y, int width, int height);
+         void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
 
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
 ```diff
- 		glClear(GL_DEPTH_BUFFER_BIT);
- 	}
+         glClear(GL_DEPTH_BUFFER_BIT);
+     }
 
-+	void Renderer::ClearColor(const float clearColor[4])
-+	{
-+		glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
-+		glClear(GL_COLOR_BUFFER_BIT);
-+	}
++    void Renderer::ClearColor(const float clearColor[4])
++    {
++        glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
++        glClear(GL_COLOR_BUFFER_BIT);
++    }
 +
- 	void Renderer::SetViewport(int x, int y, int width, int height)
- 	{
- 		glViewport(x, y, width, height);
+     void Renderer::SetViewport(int x, int y, int width, int height)
+     {
+         glViewport(x, y, width, height);
 ```
 
 ---
@@ -801,8 +799,8 @@ On a resize, `CreateHDRFramebuffer()` creates a new depth texture. The prepass m
  #include <VizEngine/Renderer/PostProcessPipeline.h>
  #include <VizEngine/Renderer/ShadowPass.h>
 +#include <VizEngine/Renderer/DepthNormalPrepass.h>
- #include <VizEngine/Renderer/PBRMaterial.h>
- #include <VizEngine/OpenGL/Commons.h>
+
+ #include <algorithm>
  #include <chrono>
 ...
 
@@ -850,7 +848,7 @@ On a resize, `CreateHDRFramebuffer()` creates a new depth texture. The prepass m
 +    src/VizEngine/Renderer/DepthNormalPrepass.cpp
      src/VizEngine/Renderer/PostProcessPipeline.cpp
      src/VizEngine/Renderer/ForwardRenderPath.cpp
-     src/VizEngine/Renderer/LightManager.cpp
+     src/VizEngine/Renderer/SceneRenderer.cpp
 ...
      src/VizEngine/Renderer/RenderPassData.h
      src/VizEngine/Renderer/RenderPath.h
@@ -858,7 +856,7 @@ On a resize, `CreateHDRFramebuffer()` creates a new depth texture. The prepass m
 +    src/VizEngine/Renderer/DepthNormalPrepass.h
      src/VizEngine/Renderer/PostProcessPipeline.h
      src/VizEngine/Renderer/ForwardRenderPath.h
-     src/VizEngine/Renderer/LightManager.h
+     src/VizEngine/Renderer/SceneRenderer.h
 ```
 
 ### Build and Run

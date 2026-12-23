@@ -100,8 +100,7 @@ The lighting pass needs the same BRDF, shadows, IBL and light loops as `defaultl
 **Update `VizEngine/src/VizEngine/OpenGL/Shader.h`:**
 
 ```diff
- // Chapter 10: Shader and Renderer — GLSL shader loader, compiler, and uniform setter.
- // Chapter 37: PBR Implementation — SetMatrix3fv added for u_NormalMatrix upload.
+ // VizEngine/src/VizEngine/OpenGL/Shader.h
  // Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 +// Chapter 47: Deferred Rendering — #include "file" pastes a shared GLSL file.
 
@@ -112,32 +111,31 @@ The lighting pass needs the same BRDF, shadows, IBL and light loops as `defaultl
 **Update `VizEngine/src/VizEngine/OpenGL/Shader.cpp`:**
 
 ```diff
- 					shaderType = ShaderType::COMPUTE;
- 				}
- 			}
-+			else if (contents.rfind("#include", 0) == 0)
-+			{
-+				// Chapter 47: #include "file", relative to this file. Not nested
-+				const size_t open = contents.find('"');
-+				const size_t close = contents.rfind('"');
-+				const std::string name = (open < close) ? contents.substr(open + 1, close - open - 1) : "";
-+				const size_t slash = shaderFile.find_last_of("/\\");
-+				const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
+                 else if (line.find("compute") != std::string::npos)
+                     type = ShaderType::Compute;
+             }
++            else if (line.rfind("#include", 0) == 0)
++            {
++                // Chapter 47: #include "file", relative to this file. Not nested
++                const size_t open = line.find('"');
++                const size_t close = line.rfind('"');
++                const std::string name = (open < close) ? line.substr(open + 1, close - open - 1) : "";
++                const size_t slash = shaderFile.find_last_of("/\\");
++                const std::string path = (slash == std::string::npos ? "" : shaderFile.substr(0, slash + 1)) + name;
 +
-+				std::ifstream included(path, std::ios::binary);
-+				if (name.empty() || !included)
-+				{
-+					VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
-+					return {"", "", ""};
-+				}
-+				if (shaderType != ShaderType::NONE)
-+				{
-+					ss[static_cast<int>(shaderType)] << included.rdbuf() << '\n';
-+				}
-+			}
- 			else
- 			{
- 				if (shaderType != ShaderType::NONE)
++                std::ifstream included(path, std::ios::binary);
++                if (name.empty() || !included)
++                {
++                    VP_CORE_ERROR("Failed to open '{}', included by {}", path, shaderFile);
++                    return {};
++                }
++                if (type != ShaderType::None)
++                {
++                    ss[int(type)] << included.rdbuf() << '\n';
++                }
++            }
+             else if (type != ShaderType::None)
+             {
 ```
 
 The parser pastes the text of the file into the current stage. The path is relative to the shader file. An included file cannot include another one, which is enough for us.
@@ -2146,17 +2144,15 @@ The second change keeps the prepass off. If the prepass switch is on and the pat
      src/VizEngine/Renderer/ForwardRenderPath.cpp
      src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
 +    src/VizEngine/Renderer/DeferredRenderPath.cpp
-     src/VizEngine/Renderer/LightManager.cpp
      src/VizEngine/Renderer/SceneRenderer.cpp
-     
+     src/VizEngine/Renderer/LightManager.cpp
 ...
      src/VizEngine/Renderer/PostProcessPipeline.h
      src/VizEngine/Renderer/ForwardRenderPath.h
      src/VizEngine/Renderer/ForwardPlusRenderPath.h
 +    src/VizEngine/Renderer/DeferredRenderPath.h
-     src/VizEngine/Renderer/LightManager.h
      src/VizEngine/Renderer/SceneRenderer.h
-     
+     src/VizEngine/Renderer/LightManager.h
 ```
 
 ### Build and Run

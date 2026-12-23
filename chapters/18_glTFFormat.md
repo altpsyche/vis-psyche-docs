@@ -13,9 +13,10 @@ Add **tinygltf** to load 3D models in the glTF format. This chapter covers the f
 ```bash
 git submodule add https://github.com/syoyo/tinygltf.git VizEngine/vendor/tinygltf
 git -C VizEngine/vendor/tinygltf checkout v2.9.7
+git add VizEngine/vendor/tinygltf
 ```
 
-The second command selects a release of version 2. The newest version of tinygltf has a different API and does not have the `tiny_gltf.h` that we use.
+The second command selects a release of version 2. The newest version of tinygltf has a different API and does not have the `tiny_gltf.h` that we use. The third command records the commit, as in **Chapter 16**, so CMake does not return to the newest version.
 
 ### Step 2: Create TinyGLTF.cpp
 
@@ -222,7 +223,7 @@ const float* positions = reinterpret_cast<const float*>(
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | "Failed to load" | Wrong path | Check file path relative to exe |
-| `tiny_gltf.h` not found | Newest tinygltf version | Check out `v2.9.7` as in Step 1 |
+| `tiny_gltf.h` not found | Newest tinygltf version, or CMake returned to it | Check out `v2.9.7` and run `git add` as in Step 1 |
 | Missing textures | Textures not embedded | Use .glb or fix paths |
 | Wrong scale | Model units | Scale transform (glTF uses meters) |
 

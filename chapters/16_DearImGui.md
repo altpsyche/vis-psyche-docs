@@ -13,9 +13,12 @@ Add **Dear ImGui** for debug UI. ImGui is an immediate-mode GUI library.
 ```bash
 git submodule add https://github.com/ocornut/imgui.git VizEngine/vendor/imgui
 git -C VizEngine/vendor/imgui checkout v1.92.8
+git add VizEngine/vendor/imgui
 ```
 
 The second command selects a release. Without it you get the newest development version, which can change in ways that break our code.
+
+The third command records that commit in your repository. CMake runs `git submodule update` every time it configures (**Chapter 3**), and that command returns each submodule to the recorded commit. Without `git add`, the next configure would undo the checkout.
 
 ### Step 2: Update CMakeLists.txt
 

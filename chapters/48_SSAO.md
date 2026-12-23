@@ -939,8 +939,8 @@ With SSAO on, the Forward path now gets a prepass even if its switch is off. If 
  #include <VizEngine/Renderer/DepthNormalPrepass.h>
 +#include <VizEngine/Renderer/SSAOEffect.h>
  #include <VizEngine/Renderer/RenderPath.h>
- #include <VizEngine/Renderer/PBRMaterial.h>
- #include <VizEngine/OpenGL/Commons.h>
+
+ #include <algorithm>
 ...
  			const bool pathHasGBuffer = m_SceneRenderer->GetRenderPathType() == VizEngine::RenderPathType::Deferred;
  			if (pathHasGBuffer)

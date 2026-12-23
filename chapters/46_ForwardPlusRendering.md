@@ -110,7 +110,6 @@ The last row is the price. For a few thousand lights it is fine: at 1920x1080 wi
 
 ```diff
  // VizEngine/src/VizEngine/Core/Light.h
- // Chapter 17: Lighting — DirectionalLight and PointLight structs for Blinn-Phong shading.
 +// Chapter 46: Forward+ Rendering — PointLight has a range, beyond which it adds nothing.
 
  #pragma once
@@ -123,41 +122,40 @@ The last row is the price. For a few thousand lights it is fine: at 1920x1080 wi
  namespace VizEngine
  {
 ...
- 		float Linear    = 0.09f;
- 		float Quadratic = 0.032f;
+         float Linear    = 0.09f;
+         float Quadratic = 0.032f;
 
-+		// Distance at which the light has faded to nothing (Chapter 46).
-+		// 0 = derive it from the brightness and the attenuation factors
-+		float Range = 0.0f;
++        // Distance at which the light has faded to nothing (Chapter 46).
++        // 0 = derive it from the brightness and the attenuation factors
++        float Range = 0.0f;
 +
- 		PointLight() = default;
-
- 		PointLight(const glm::vec3& position)
+         PointLight() = default;
+         PointLight(const glm::vec3& position) : Position(position) {}
 ...
- 			, Ambient(color * 0.1f)
- 			, Diffuse(color * 0.8f)
- 			, Specular(color) {}
+             , Ambient(color * 0.1f)
+             , Diffuse(color * 0.8f)
+             , Specular(color) {}
 +
-+		// Range for the shader: the explicit one, or the distance where the light drops below 0.01
-+		float GetRange() const
-+		{
-+			if (Range > 0.0f) return Range;
++        // Range for the shader: the explicit one, or the distance where the light drops below 0.01
++        float GetRange() const
++        {
++            if (Range > 0.0f) return Range;
 +
-+			const float brightness = std::max({ Diffuse.r, Diffuse.g, Diffuse.b });
-+			if (brightness <= 0.0f) return 0.0f;
++            const float brightness = std::max({ Diffuse.r, Diffuse.g, Diffuse.b });
++            if (brightness <= 0.0f) return 0.0f;
 +
-+			// Solve Constant + Linear * d + Quadratic * d^2 = brightness / 0.01 for d
-+			const float c = Constant - brightness / 0.01f;
-+			if (c >= 0.0f) return 0.0f;
-+			if (Quadratic > 0.0f)
-+				return (-Linear + std::sqrt(Linear * Linear - 4.0f * Quadratic * c)) / (2.0f * Quadratic);
-+			if (Linear > 0.0f)
-+				return -c / Linear;
-+			return 1.0e6f;  // No falloff at all: reaches everything
-+		}
- 	};
++            // Solve Constant + Linear * d + Quadratic * d^2 = brightness / 0.01 for d
++            const float c = Constant - brightness / 0.01f;
++            if (c >= 0.0f) return 0.0f;
++            if (Quadratic > 0.0f)
++                return (-Linear + std::sqrt(Linear * Linear - 4.0f * Quadratic * c)) / (2.0f * Quadratic);
++            if (Linear > 0.0f)
++                return -c / Linear;
++            return 1.0e6f;  // No falloff at all: reaches everything
++        }
+     };
 
- }
+ }  // namespace VizEngine
 ```
 
 `GPUPointLight::Position` has an unused fourth component since Chapter 44. The range goes there, and the size of the struct does not change.
@@ -173,27 +171,27 @@ The last row is the price. For a few thousand lights it is fine: at 1920x1080 wi
  #pragma once
 
 ...
- 	 */
- 	struct GPUPointLight
- 	{
--		glm::vec4 Position;   // xyz = world position, w unused
-+		glm::vec4 Position;   // xyz = world position, w = range (Chapter 46)
- 		glm::vec4 Color;      // xyz = diffuse radiance,  w unused
- 		float Constant;
- 		float Linear;
+      */
+     struct GPUPointLight
+     {
+-        glm::vec4 Position;   // xyz = world position, w unused
++        glm::vec4 Position;   // xyz = world position, w = range (Chapter 46)
+         glm::vec4 Color;      // xyz = diffuse radiance,  w unused
+         float Constant;
+         float Linear;
 ```
 
 **Update `VizEngine/src/VizEngine/Renderer/LightManager.cpp`:**
 
 ```diff
- 			for (const auto& pl : m_PointLights)
- 			{
- 				GPUPointLight g;
--				g.Position  = glm::vec4(pl.Position,  0.0f);
-+				g.Position  = glm::vec4(pl.Position,  pl.GetRange());
- 				g.Color     = glm::vec4(pl.Diffuse,   0.0f);  // PBR uses diffuse as radiance
- 				g.Constant  = pl.Constant;
- 				g.Linear    = pl.Linear;
+             for (const auto& pl : m_PointLights)
+             {
+                 GPUPointLight g;
+-                g.Position  = glm::vec4(pl.Position,  0.0f);
++                g.Position  = glm::vec4(pl.Position,  pl.GetRange());
+                 g.Color     = glm::vec4(pl.Diffuse,   0.0f);  // PBR uses diffuse as radiance
+                 g.Constant  = pl.Constant;
+                 g.Linear    = pl.Linear;
 ```
 
 ---
@@ -206,35 +204,26 @@ A compute shader is a program with a single stage. It cannot be combined with ve
 
 ```diff
  // VizEngine/src/VizEngine/OpenGL/Shader.h
- // Chapter 10: Shader and Renderer — GLSL shader loader, compiler, and uniform setter.
- // Chapter 37: PBR Implementation — SetMatrix3fv added for u_NormalMatrix upload.
 +// Chapter 46: Forward+ Rendering — compute shaders (#shader compute).
 
  #pragma once
 
 ...
-
  namespace VizEngine
  {
--	// Struct to return two or more strings. For Vertex and Fragment Shader Programs from the same file.
-+	// Sources from one .shader file: either vertex and fragment, or compute alone (Chapter 46).
- 	struct ShaderPrograms
- 	{
- 		std::string VertexProgram;
- 		std::string FragmentProgram;
-+		std::string ComputeProgram;
- 	};
-
- 	// Shader Class
++    // Sources from one .shader file: either vertex and fragment, or compute alone (Chapter 46).
+     struct ShaderPrograms
+     {
+         std::string VertexProgram;
+         std::string FragmentProgram;
++        std::string ComputeProgram;
+     };
 ...
- 		unsigned int CompileShader(unsigned int type, const std::string& source);
- 		// Creates the final shader 
- 		unsigned int CreateShader(const std::string& vert, const std::string& frag);
-+		// Creates a program with a single compute stage (Chapter 46)
-+		unsigned int CreateComputeShader(const std::string& comp);
- 		// Get uniform location for the set shader uniforms
- 		int GetUniformLocation(const std::string& name);
- 		// Utility function for checking shader compilation/linking errors.
+         unsigned int CompileShader(unsigned int type, const std::string& source);
+         unsigned int CreateShader(const std::string& vert, const std::string& frag);
++        // Creates a program with a single compute stage (Chapter 46)
++        unsigned int CreateComputeShader(const std::string& comp);
+         int GetUniformLocation(const std::string& name);
 ```
 
 The parser gets a third section. If it finds one, the constructor builds a compute program.
@@ -242,103 +231,77 @@ The parser gets a third section. If it finds one, the constructor builds a compu
 **Update `VizEngine/src/VizEngine/OpenGL/Shader.cpp`:**
 
 ```diff
-
- namespace VizEngine
- {
--	// Reads a .shader file and outputs two strings from the Shader Program Struct
-+	// Reads a .shader file and outputs one string per stage in the Shader Program Struct
- 	ShaderPrograms Shader::ShaderParser(const std::string& shaderFile)
- 	{
- 		enum class ShaderType
- 		{
--			NONE = -1, VERTEX = 0, FRAGMENT = 1
-+			NONE = -1, VERTEX = 0, FRAGMENT = 1, COMPUTE = 2
- 		};
-
- 		std::ifstream input(shaderFile, std::ios::binary);
- 		if (!input)
- 		{
- 			VP_CORE_ERROR("Failed to open shader file: {}", shaderFile);
--			return {"", ""};
-+			return {"", "", ""};
- 		}
-
- 		std::string contents;
--		std::stringstream ss[2];
-+		std::stringstream ss[3];
- 		ShaderType shaderType = ShaderType::NONE;
- 		while (getline(input, contents))
- 		{
+         ShaderPrograms sources = ShaderParser(shaderFile);
+-        if (sources.VertexProgram.empty() || sources.FragmentProgram.empty())
++        const bool isCompute = !sources.ComputeProgram.empty();
++        if (!isCompute && (sources.VertexProgram.empty() || sources.FragmentProgram.empty()))
+         {
+             VP_CORE_ERROR("Failed to parse shader file: {}", shaderFile);
+             throw std::runtime_error("Failed to parse shader: " + shaderFile);
+         }
+         
+         // Compile and link
+-        m_program = CreateShader(sources.VertexProgram, sources.FragmentProgram);
++        m_program = isCompute
++            ? CreateComputeShader(sources.ComputeProgram)
++            : CreateShader(sources.VertexProgram, sources.FragmentProgram);
+         if (m_program == 0)
+         {
 ...
- 				{
- 					shaderType = ShaderType::FRAGMENT;
- 				}
-+				else if (contents.find("compute") != std::string::npos)
-+				{
-+					shaderType = ShaderType::COMPUTE;
-+				}
- 			}
- 			else
- 			{
-...
- 				}
- 			}
- 		}
--		return {ss[0].str(), ss[1].str()};
-+		return {ss[0].str(), ss[1].str(), ss[2].str()};
- 	}
+-        enum class ShaderType { None = -1, Vertex = 0, Fragment = 1 };
++        enum class ShaderType { None = -1, Vertex = 0, Fragment = 1, Compute = 2 };
+         ShaderType type = ShaderType::None;
 
- 	// Constructor that builds the final Shader
-...
- 	{
- 		// Parse the shader file
- 		ShaderPrograms shaders = ShaderParser(shaderFile);
--		if (shaders.VertexProgram.empty() || shaders.FragmentProgram.empty())
-+		const bool isCompute = !shaders.ComputeProgram.empty();
-+		if (!isCompute && (shaders.VertexProgram.empty() || shaders.FragmentProgram.empty()))
- 		{
- 			VP_CORE_ERROR("Failed to parse shader file: {}", shaderFile);
- 			throw std::runtime_error("Failed to parse shader: " + shaderFile);
- 		}
- 		
- 		// Compile and link
--		m_program = CreateShader(shaders.VertexProgram, shaders.FragmentProgram);
-+		m_program = isCompute
-+			? CreateComputeShader(shaders.ComputeProgram)
-+			: CreateShader(shaders.VertexProgram, shaders.FragmentProgram);
- 		if (m_program == 0)
- 		{
- 			VP_CORE_ERROR("Failed to compile/link shader: {}", shaderFile);
-...
- 		return program;
- 	}
+-        std::stringstream ss[2];
++        std::stringstream ss[3];
+         std::string line;
 
-+	unsigned int Shader::CreateComputeShader(const std::string& comp)
-+	{
-+		unsigned int cs = CompileShader(GL_COMPUTE_SHADER, comp);
-+		if (!CheckCompileErrors(cs, "COMPUTE"))
-+		{
-+			glDeleteShader(cs);
-+			return 0;
-+		}
+         while (std::getline(file, line))
+         {
+...
+                 else if (line.find("fragment") != std::string::npos)
+                     type = ShaderType::Fragment;
++                else if (line.find("compute") != std::string::npos)
++                    type = ShaderType::Compute;
+             }
+             else if (type != ShaderType::None)
+             {
+                 ss[int(type)] << line << '\n';
+             }
+         }
+
+-        return { ss[0].str(), ss[1].str() };
++        return { ss[0].str(), ss[1].str(), ss[2].str() };
+     }
+...
+         return program;
+     }
+
++    unsigned int Shader::CreateComputeShader(const std::string& comp)
++    {
++        unsigned int cs = CompileShader(GL_COMPUTE_SHADER, comp);
++        if (!CheckCompileErrors(cs, "COMPUTE"))
++        {
++            glDeleteShader(cs);
++            return 0;
++        }
 +
-+		unsigned int program = glCreateProgram();
-+		glAttachShader(program, cs);
-+		glLinkProgram(program);
-+		glDeleteShader(cs);
++        unsigned int program = glCreateProgram();
++        glAttachShader(program, cs);
++        glLinkProgram(program);
++        glDeleteShader(cs);
 +
-+		if (!CheckCompileErrors(program, "PROGRAM"))
-+		{
-+			glDeleteProgram(program);
-+			return 0;
-+		}
++        if (!CheckCompileErrors(program, "PROGRAM"))
++        {
++            glDeleteProgram(program);
++            return 0;
++        }
 +
-+		return program;
-+	}
++        return program;
++    }
 +
- 	// utility uniform functions
- 	void Shader::SetBool(const std::string& name, bool value)
- 	{
+     int Shader::GetUniformLocation(const std::string& name)
+     {
 ```
 
 ---
@@ -348,54 +311,56 @@ The parser gets a third section. If it finds one, the constructor builds a compu
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
- // Chapter 33: Blending and Transparency — blending state management added.
- // Chapter 35: Instancing — DrawInstanced for hardware-instanced geometry added.
+ // VizEngine/src/VizEngine/OpenGL/Renderer.h
  // Chapter 45: Depth & Normal Prepass — ClearColor added.
 +// Chapter 46: Forward+ Rendering — Dispatch and IssueMemoryBarrier added.
 
  #pragma once
 
 ...
- 		void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
- 		                   const Shader& shader, int instanceCount) const;
+         // Viewport stack for safe state management
+         void PushViewport();
+         void PopViewport();
+         void GetViewport(int& x, int& y, int& width, int& height) const;
 
-+		// =====================================================================
-+		// Chapter 46: Compute Shaders
-+		// =====================================================================
++        // =====================================================================
++        // Chapter 46: Compute Shaders
++        // =====================================================================
 +
-+		// Run a compute shader with the given number of work groups
-+		void Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const;
-+		// Make shader writes visible to later commands. GL_SHADER_STORAGE_BARRIER_BIT, etc.
-+		// (Not "MemoryBarrier": the Windows headers define a macro of that name)
-+		void IssueMemoryBarrier(unsigned int barriers) const;
++        // Run a compute shader with the given number of work groups
++        void Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const;
++        // Make shader writes visible to later commands. GL_SHADER_STORAGE_BARRIER_BIT, etc.
++        // (Not "MemoryBarrier": the Windows headers define a macro of that name)
++        void IssueMemoryBarrier(unsigned int barriers) const;
 +
- 	private:
- 		std::vector<std::array<int, 4>> m_ViewportStack;
- 	};
+     private:
+         std::vector<std::array<int, 4>> m_ViewportStack;
+     };
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
 ```diff
 
- 		glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
- 	}
+         glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
+     }
+
++    // =========================================================================
++    // Chapter 46: Compute Shaders
++    // =========================================================================
 +
-+	// =========================================================================
-+	// Chapter 46: Compute Shaders
-+	// =========================================================================
++    void Renderer::Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const
++    {
++        shader.Bind();
++        glDispatchCompute(groupsX, groupsY, groupsZ);
++    }
 +
-+	void Renderer::Dispatch(const Shader& shader, unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const
-+	{
-+		shader.Bind();
-+		glDispatchCompute(groupsX, groupsY, groupsZ);
-+	}
++    void Renderer::IssueMemoryBarrier(unsigned int barriers) const
++    {
++        glMemoryBarrier(barriers);
++    }
 +
-+	void Renderer::IssueMemoryBarrier(unsigned int barriers) const
-+	{
-+		glMemoryBarrier(barriers);
-+	}
- }
+ }  // namespace VizEngine
 ```
 
 Why do we need the barrier? When a draw call writes to a framebuffer and a later one reads the texture, OpenGL keeps the order for you. When a *shader* writes to a storage buffer, it does not. The next draw call may start while the compute shader is still writing. `glMemoryBarrier` says: whatever comes after this line must see the writes from before it.
@@ -422,40 +387,40 @@ The parameter names how the data will be **read**. We read the lists as a storag
  #pragma once
 
 ...
- 		 */
- 		void SetData(const void* data, size_t size);
+          */
+         void SetData(const void* data, size_t size);
 
-+		/**
-+		 * Make room for at least `size` bytes without uploading anything (Chapter 46).
-+		 * For buffers that a compute shader fills. The contents are undefined after growing.
-+		 */
-+		void Reserve(size_t size);
++        /**
++         * Make room for at least `size` bytes without uploading anything (Chapter 46).
++         * For buffers that a compute shader fills. The contents are undefined after growing.
++         */
++        void Reserve(size_t size);
 +
- 		/**
- 		 * Bind this SSBO to a numbered binding point.
- 		 * Must match `layout(std430, binding = N)` in the GLSL shader.
+         /**
+          * Bind this SSBO to a numbered binding point.
+          * Must match `layout(std430, binding = N)` in the GLSL shader.
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.cpp`:**
 
 ```diff
- 		glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
- 	}
+         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+     }
 
-+	void ShaderStorageBuffer::Reserve(size_t size)
-+	{
-+		if (size <= m_allocatedSize) return;
++    void ShaderStorageBuffer::Reserve(size_t size)
++    {
++        if (size <= m_allocatedSize) return;
 +
-+		// GL_DYNAMIC_COPY: written by the GPU, read by the GPU
-+		glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
-+		glBufferData(GL_SHADER_STORAGE_BUFFER, (GLsizeiptr)size, nullptr, GL_DYNAMIC_COPY);
-+		glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-+		m_allocatedSize = size;
-+	}
++        // GL_DYNAMIC_COPY: written by the GPU, read by the GPU
++        glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
++        glBufferData(GL_SHADER_STORAGE_BUFFER, (GLsizeiptr)size, nullptr, GL_DYNAMIC_COPY);
++        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
++        m_allocatedSize = size;
++    }
 +
- 	void ShaderStorageBuffer::Bind(unsigned int bindingPoint) const
- 	{
- 		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);
+     void ShaderStorageBuffer::Bind(unsigned int bindingPoint) const
+     {
+         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);
 ```
 
 ---
@@ -1189,8 +1154,8 @@ Four lights are not enough to see a difference. We add up to 1024 small ones, sp
  #include <VizEngine/Renderer/ShadowPass.h>
  #include <VizEngine/Renderer/DepthNormalPrepass.h>
 +#include <VizEngine/Renderer/RenderPath.h>
- #include <VizEngine/Renderer/PBRMaterial.h>
- #include <VizEngine/OpenGL/Commons.h>
+
+ #include <algorithm>
  #include <chrono>
 ...
  			m_SceneRenderer->SetDirectionalLight(m_Light);
@@ -1289,17 +1254,15 @@ The small lights set `Range` themselves. This is the normal way to use many ligh
      src/VizEngine/Renderer/PostProcessPipeline.cpp
      src/VizEngine/Renderer/ForwardRenderPath.cpp
 +    src/VizEngine/Renderer/ForwardPlusRenderPath.cpp
-     src/VizEngine/Renderer/LightManager.cpp
      src/VizEngine/Renderer/SceneRenderer.cpp
-     
+     src/VizEngine/Renderer/LightManager.cpp
 ...
      src/VizEngine/Renderer/DepthNormalPrepass.h
      src/VizEngine/Renderer/PostProcessPipeline.h
      src/VizEngine/Renderer/ForwardRenderPath.h
 +    src/VizEngine/Renderer/ForwardPlusRenderPath.h
-     src/VizEngine/Renderer/LightManager.h
      src/VizEngine/Renderer/SceneRenderer.h
-     
+     src/VizEngine/Renderer/LightManager.h
 ```
 
 ### Build and Run
