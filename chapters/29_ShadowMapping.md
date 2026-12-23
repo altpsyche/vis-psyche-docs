@@ -64,7 +64,7 @@ Pass 2: Render from Camera (Shading Pass)
 │   ├── Transform position to light space
 │   ├── Sample shadow map depth
 │   ├── Compare fragment depth to shadow map
-│   └── Apply shadow (0.0 = shadowed, 1.0 = lit)
+│   └── Apply shadow (0.0 = lit, 1.0 = shadowed)
 └── Render scene with shadows
 ```
 
@@ -150,7 +150,7 @@ Shadow mapping has three common artifacts:
 
 **Problem**: Self-shadowing creates stripes/dots on surfaces facing the light.
 
-**Cause**: Limited depth precision. The shadow map stores discrete depth values, but when comparing, rounding errors cause surfaces to shadow themselves.
+**Cause**: Limited resolution. One shadow map texel covers a patch of the surface, but it stores only one depth. On a surface tilted to the light, part of the patch lies farther from the light than the stored depth, so the surface shadows itself.
 
 ```
 Surface        Shadow Map Grid
@@ -215,27 +215,36 @@ bool m_ShowShadowMap = false;
 
 Shadow acne correction requires OpenGL's polygon offset feature. Add two methods to `Renderer` now — they'll be used in Step 6.
 
-**Add to `VizEngine/src/VizEngine/OpenGL/Renderer.h`** (after `ClearDepth`):
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
-```cpp
-// Shadow mapping helpers
-void EnablePolygonOffset(float factor, float units);
-void DisablePolygonOffset();
+```diff
+         void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
+
++        // Shadow mapping helpers
++        void EnablePolygonOffset(float factor, float units);
++        void DisablePolygonOffset();
++
+         // Viewport stack for safe state management
+         void PushViewport();
 ```
 
-**Add to `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
-```cpp
-void Renderer::EnablePolygonOffset(float factor, float units)
-{
-    glEnable(GL_POLYGON_OFFSET_FILL);
-    glPolygonOffset(factor, units);
-}
+```diff
+     }
 
-void Renderer::DisablePolygonOffset()
-{
-    glDisable(GL_POLYGON_OFFSET_FILL);
-}
++    void Renderer::EnablePolygonOffset(float factor, float units)
++    {
++        glEnable(GL_POLYGON_OFFSET_FILL);
++        glPolygonOffset(factor, units);
++    }
++
++    void Renderer::DisablePolygonOffset()
++    {
++        glDisable(GL_POLYGON_OFFSET_FILL);
++    }
++
+ }  // namespace VizEngine
 ```
 
 > [!NOTE]
@@ -247,45 +256,68 @@ void Renderer::DisablePolygonOffset()
 
 The shadow map is a **depth-only framebuffer** (no color attachment).
 
-**Update `Sandbox/src/SandboxApp.cpp` in `OnCreate()`:**
+First add the member variables.
 
-Add to existing framebuffer setup:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// =========================================================================
-// Create Shadow Map Framebuffer (for depth rendering from light's POV)
-// =========================================================================
-int shadowMapResolution = 2048;  // Common: 1024, 2048, 4096
+```diff
+ 	bool m_ShowFramebufferTexture = true;
 
-// Create depth texture (GL_DEPTH_COMPONENT24 for 24-bit precision)
-m_ShadowMapDepth = std::make_shared<VizEngine::Texture>(
-    shadowMapResolution, shadowMapResolution,
-    GL_DEPTH_COMPONENT24,   // Internal format (24-bit depth)
-    GL_DEPTH_COMPONENT,     // Format
-    GL_FLOAT                // Data type
-);
++	// Shadow mapping
++	std::shared_ptr<VizEngine::Framebuffer> m_ShadowMapFramebuffer;
++	std::shared_ptr<VizEngine::Texture> m_ShadowMapDepth;
++	std::shared_ptr<VizEngine::Shader> m_ShadowDepthShader;
++	glm::mat4 m_LightSpaceMatrix = glm::mat4(1.0f);
++	bool m_ShowShadowMap = false;
++
+ 	// Duck model assets (for spawning)
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
+```
 
-// Configure shadow map texture sampling
-// Use GL_CLAMP_TO_BORDER so areas outside the shadow map aren't shadowed
-m_ShadowMapDepth->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
-float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };  // White = max depth = no shadow
-m_ShadowMapDepth->SetBorderColor(borderColor);
+Then create the framebuffer at the end of `OnCreate()`.
 
-// Create framebuffer and attach depth texture
-m_ShadowMapFramebuffer = std::make_shared<VizEngine::Framebuffer>(
-    shadowMapResolution, shadowMapResolution
-);
-m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Verify framebuffer is complete
-if (!m_ShadowMapFramebuffer->IsComplete())
-{
-    VP_ERROR("Shadow map framebuffer is not complete!");
-}
-else
-{
-    VP_INFO("Shadow map framebuffer created: {}x{}", shadowMapResolution, shadowMapResolution);
-}
+```diff
+ 		{
+ 			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
++		}
++
++		// =========================================================================
++		// Create Shadow Map Framebuffer (for depth rendering from light's POV)
++		// =========================================================================
++		int shadowMapResolution = 2048;  // Common: 1024, 2048, 4096
++
++		// Create depth texture (GL_DEPTH_COMPONENT24 for 24-bit precision)
++		m_ShadowMapDepth = std::make_shared<VizEngine::Texture>(
++			shadowMapResolution, shadowMapResolution,
++			GL_DEPTH_COMPONENT24,   // Internal format (24-bit depth)
++			GL_DEPTH_COMPONENT,     // Format
++			GL_FLOAT                // Data type
++		);
++
++		// Configure shadow map texture sampling
++		// Use GL_CLAMP_TO_BORDER so areas outside the shadow map aren't shadowed
++		m_ShadowMapDepth->SetWrap(GL_CLAMP_TO_BORDER, GL_CLAMP_TO_BORDER);
++		float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };  // White = max depth = no shadow
++		m_ShadowMapDepth->SetBorderColor(borderColor);
++
++		// Create framebuffer and attach depth texture
++		m_ShadowMapFramebuffer = std::make_shared<VizEngine::Framebuffer>(
++			shadowMapResolution, shadowMapResolution
++		);
++		m_ShadowMapFramebuffer->AttachDepthTexture(m_ShadowMapDepth);
++
++		// Verify framebuffer is complete
++		if (!m_ShadowMapFramebuffer->IsComplete())
++		{
++			VP_ERROR("Shadow map framebuffer is not complete!");
++		}
++		else
++		{
++			VP_INFO("Shadow map framebuffer created: {}x{}", shadowMapResolution, shadowMapResolution);
+ 		}
+ 	}
 ```
 
 > [!NOTE]
@@ -303,43 +335,53 @@ else
 
 Create a helper function to compute the light-space transformation matrix.
 
-**Add to `Sandbox/src/SandboxApp.cpp` (private section or helper):**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
-{
-    // Step 1: Create view matrix looking from light toward scene
-    glm::vec3 lightDir = light.GetDirection();  // Normalized direction
-    
-    // Position light "behind" the scene (directional lights are infinitely far)
-    glm::vec3 lightPos = -lightDir * 15.0f;
-    
-    // Handle degenerate up vector (when light direction is vertical)
-    glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
-    if (glm::abs(glm::dot(lightDir, up)) > 0.999f)
-    {
-        up = glm::vec3(0.0f, 0.0f, 1.0f);
-    }
+```diff
+ 	}
 
-    glm::mat4 lightView = glm::lookAt(
-        lightPos,                      // Light position (behind scene)
-        glm::vec3(0.0f, 0.0f, 0.0f),  // Look at origin (scene center)
-        up                            // Up vector
-    );
-    
-    // Step 2: Create orthographic projection
-    // Coverage determines how much of the scene gets shadows
-    float orthoSize = 15.0f;  // Adjust based on scene size
-
-    glm::mat4 lightProjection = glm::ortho(
-        -orthoSize, orthoSize,   // Left, right
-        -orthoSize, orthoSize,   // Bottom, top
-        0.1f, 30.0f              // Near, far planes
-    );
-    
-    // Step 3: Combine into light-space matrix
-    return lightProjection * lightView;
-}
+ private:
++	// =========================================================================
++	// Helpers
++	// =========================================================================
++	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
++	{
++		// Step 1: Create view matrix looking from light toward scene
++		glm::vec3 lightDir = light.GetDirection();  // Normalized direction
++
++		// Position light "behind" the scene (directional lights are infinitely far)
++		glm::vec3 lightPos = -lightDir * 15.0f;
++
++		// Handle degenerate up vector (when light direction is vertical)
++		glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
++		if (glm::abs(glm::dot(lightDir, up)) > 0.999f)
++		{
++			up = glm::vec3(0.0f, 0.0f, 1.0f);
++		}
++
++		glm::mat4 lightView = glm::lookAt(
++			lightPos,                      // Light position (behind scene)
++			glm::vec3(0.0f, 0.0f, 0.0f),   // Look at origin (scene center)
++			up                             // Up vector
++		);
++
++		// Step 2: Create orthographic projection
++		// Coverage determines how much of the scene gets shadows
++		float orthoSize = 15.0f;  // Adjust based on scene size
++
++		glm::mat4 lightProjection = glm::ortho(
++			-orthoSize, orthoSize,   // Left, right
++			-orthoSize, orthoSize,   // Bottom, top
++			0.1f, 30.0f              // Near, far planes
++		);
++
++		// Step 3: Combine into light-space matrix
++		return lightProjection * lightView;
++	}
++
+ 	// Scene
+ 	VizEngine::Scene m_Scene;
+ 	VizEngine::Camera m_Camera;
 ```
 
 > [!TIP]
@@ -383,11 +425,15 @@ void main()
 > [!IMPORTANT]
 > The fragment shader is intentionally empty. When rendering to a depth-only framebuffer, OpenGL automatically writes `gl_FragCoord.z` to the depth attachment. We don't need to output anything manually.
 
-**Load the shader in `SandboxApp::OnCreate()`:**
+Load the shader in `OnCreate()`.
 
-```cpp
-// Load shadow depth shader
-m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
+ 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
++		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
+ 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
 ```
 
 ---
@@ -396,228 +442,150 @@ m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/sha
 
 Modify the existing lit shader to sample the shadow map and apply shadows to lighting.
 
+The vertex shader passes the light-space position on.
+
 **Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-Add uniforms and shadow calculation to the fragment shader:
+```diff
+ out vec4 v_Color;
+ out vec2 v_TexCoord;
++out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
 
-```glsl
-#shader fragment
-#version 460 core
+ uniform mat4 u_Model;
+ uniform mat4 u_MVP;
++uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
 
-layout(location = 0) out vec4 FragColor;
+ void main()
+ {
+-    // Fragment position in world space
+-    v_FragPos = vec3(u_Model * aPos);
++    // World position for lighting and shadow calculations
++    vec4 worldPos = u_Model * aPos;
++    v_FragPos = worldPos.xyz;
 
-// Existing inputs
-in vec3 v_Normal;
-in vec2 v_TexCoord;
-in vec3 v_FragPos;
+     // Transform normal to world space
+...
+     v_Color = aColor;
+     v_TexCoord = aTexCoord;
++
++    // Transform position to light space for shadow mapping
++    v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
 
-// New input for shadow mapping
-in vec4 v_FragPosLightSpace;
-
-// Existing uniforms
-uniform vec3 u_LightDirection;
-uniform vec3 u_LightAmbient;
-uniform vec3 u_LightDiffuse;
-uniform vec3 u_LightSpecular;
-uniform vec3 u_ViewPos;
-
-// Object properties
-uniform vec4 u_ObjectColor;
-uniform sampler2D u_MainTex;
-uniform float u_Shininess;
-
-// Shadow mapping
-uniform sampler2D u_ShadowMap;
-
-// Calculate shadow with PCF (0.0 = fully lit, 1.0 = in shadow)
-float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
-{
-    // Perspective divide to get NDC coordinates
-    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
-    
-    // Transform from [-1, 1] to [0, 1] range for texture sampling
-    projCoords = projCoords * 0.5 + 0.5;
-    
-    // Outside shadow map bounds = no shadow
-    if (projCoords.z > 1.0)
-        return 0.0;
-    if (projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
-        return 0.0;
-    
-    float currentDepth = projCoords.z;
-    
-    // Slope-scaled bias to prevent shadow acne
-    float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);
-    
-    // PCF: Sample 3x3 kernel for soft shadows
-    float shadow = 0.0;
-    vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);
-    
-    for (int x = -1; x <= 1; ++x)
-    {
-        for (int y = -1; y <= 1; ++y)
-        {
-            vec2 offset = vec2(x, y) * texelSize;
-            float closestDepth = texture(u_ShadowMap, projCoords.xy + offset).r;
-            shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
-        }
-    }
-    shadow /= 9.0;
-    
-    return shadow;
-}
-
-void main()
-{
-    // Sample texture
-    vec4 texColor = texture(u_MainTex, v_TexCoord);
-    
-    // Base color: texture * vertex color * object color
-    vec3 baseColor = texColor.rgb * v_Color.rgb * u_ObjectColor.rgb;
-    
-    // Normalize interpolated normal
-    vec3 norm = normalize(v_Normal);
-    vec3 lightDir = normalize(-u_LightDirection);
-    
-    // Ambient lighting (always present, even in shadow)
-    vec3 ambient = u_LightAmbient * baseColor;
-    
-    // Diffuse lighting
-    float diff = max(dot(norm, lightDir), 0.0);
-    vec3 diffuse = u_LightDiffuse * diff * baseColor;
-    
-    // Specular lighting (Blinn-Phong)
-    vec3 viewDir = normalize(u_ViewPos - v_FragPos);
-    vec3 halfDir = normalize(lightDir + viewDir);
-    float spec = pow(max(dot(norm, halfDir), 0.0), u_Shininess);
-    vec3 specular = u_LightSpecular * spec;
-    
-    // Calculate shadow (0.0 = lit, 1.0 = shadowed)
-    float shadow = CalculateShadow(v_FragPosLightSpace, norm, lightDir);
-    
-    // Apply shadow to diffuse and specular (NOT to ambient)
-    vec3 result = ambient + (1.0 - shadow) * (diffuse + specular);
-    
-    FragColor = vec4(result, texColor.a * u_ObjectColor.a);
-}
+     gl_Position = u_MVP * aPos;
 ```
 
-**Update vertex shader to pass light-space position:**
+The fragment shader gets the shadow map and the shadow calculation. The rest of the lighting stays as it is.
 
-```glsl
-#shader vertex
-#version 460 core
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-layout (location = 0) in vec4 aPos;
-layout (location = 1) in vec3 aNormal;
-layout (location = 2) in vec4 aColor;
-layout (location = 3) in vec2 aTexCoord;
+```diff
+ in vec4 v_Color;
+ in vec2 v_TexCoord;
++in vec4 v_FragPosLightSpace;
 
-out vec3 v_FragPos;
-out vec3 v_Normal;
-out vec4 v_Color;
-out vec2 v_TexCoord;
-out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
+ // Light
+...
+ // Material
+ uniform float u_Roughness;  // 0 = smooth/mirror-like, 1 = rough/matte
++
++// Shadow mapping
++uniform sampler2D u_ShadowMap;
++
++// Calculate shadow (0.0 = lit, 1.0 = in shadow)
++float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
++{
++    // Perspective divide to get NDC coordinates
++    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
++
++    // Transform from [-1, 1] to [0, 1] range for texture sampling
++    projCoords = projCoords * 0.5 + 0.5;
++
++    // Outside shadow map bounds = no shadow
++    if (projCoords.z > 1.0)
++        return 0.0;
++    if (projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
++        return 0.0;
++
++    float currentDepth = projCoords.z;
++
++    // Slope-scaled bias to prevent shadow acne
++    float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);
++
++    // Compare with the closest depth the light can see
++    float closestDepth = texture(u_ShadowMap, projCoords.xy).r;
++    float shadow = currentDepth - bias > closestDepth ? 1.0 : 0.0;
++
++    return shadow;
++}
 
-uniform mat4 u_Model;
-uniform mat4 u_MVP;
-uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
+ void main()
+...
+     vec3 specular = u_LightSpecular * spec;
 
-void main()
-{
-    // World position for lighting and shadow calculations
-    vec4 worldPos = u_Model * aPos;
-    v_FragPos = worldPos.xyz;
-    
-    // Transform normal to world space
-    v_Normal = mat3(transpose(inverse(u_Model))) * aNormal;
-    
-    v_Color = aColor;
-    v_TexCoord = aTexCoord;
-    
-    // Transform position to light space for shadow mapping
-    v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
-    
-    gl_Position = u_MVP * aPos;
-}
+-    // Combine
+-    vec3 result = ambient + diffuse + specular;
++    // === SHADOW ===
++    float shadow = CalculateShadow(v_FragPosLightSpace, norm, lightDir);
++
++    // Combine: the shadow removes diffuse and specular, NOT ambient
++    vec3 result = ambient + (1.0 - shadow) * (diffuse + specular);
+
+     FragColor = vec4(result, texColor.a * u_ObjectColor.a);
 ```
 
 > [!NOTE]
-> We use **slope-scaled bias** in `CalculateShadow()`. Surfaces facing away from the light need more bias to prevent acne. The formula `max(0.005 * (1.0 - dot(normal, lightDir)), 0.001)` adjusts bias based on surface angle.
+> We use **slope-scaled bias** in `CalculateShadow()`. Surfaces at a steep angle to the light need more bias to prevent acne. The formula `max(0.005 * (1.0 - dot(normal, lightDir)), 0.001)` adjusts bias based on surface angle.
 
 ---
 
 ## Step 5: Two-Pass Rendering in SandboxApp
 
-Update `OnRender()` to perform the two rendering passes.
+Update `OnRender()` so the shadow pass runs first.
 
-**Update `Sandbox/src/SandboxApp.cpp` in `OnRender()`:**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-void OnRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
-    
-    // =========================================================================
-    // Compute Light-Space Matrix (once per frame)
-    // =========================================================================
-    m_LightSpaceMatrix = ComputeLightSpaceMatrix(m_Light);
-    
-    // =========================================================================
-    // Pass 1: Render scene from light's perspective to shadow map
-    // =========================================================================
-    m_ShadowMapFramebuffer->Bind();
-    renderer.SetViewport(0, 0, m_ShadowMapFramebuffer->GetWidth(), m_ShadowMapFramebuffer->GetHeight());
-    renderer.ClearDepth();  // Clear depth buffer (no color attachment)
-    
-    // Use shadow depth shader
-    m_ShadowDepthShader->Bind();
-    m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
-    
-    // Render scene geometry (only need depth, no lighting)
-    m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
-    
-    m_ShadowMapFramebuffer->Unbind();
-    
-    // =========================================================================
-    // Pass 2: Render scene normally with shadows
-    // =========================================================================
-    
-    // Clear screen
-    renderer.Clear(m_ClearColor);
-    
-    // Use lit shader
-    m_DefaultLitShader->Bind();
-    
-    // Set lighting uniforms (existing code)
-    m_DefaultLitShader->SetVec3("u_LightDirection", m_Light.GetDirection());
-    m_DefaultLitShader->SetVec3("u_LightAmbient", m_Light.Ambient);
-    m_DefaultLitShader->SetVec3("u_LightDiffuse", m_Light.Diffuse);
-    m_DefaultLitShader->SetVec3("u_LightSpecular", m_Light.Specular);
-    m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
-    
-    // NEW: Set shadow mapping uniforms
-    m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
-    
-    // Bind shadow map to texture slot 1
-    if (m_ShadowMapDepth)
-    {
-        m_ShadowMapDepth->Bind(1);
-        m_DefaultLitShader->SetInt("u_ShadowMap", 1);
-    }
-    else
-    {
-        m_DefaultLitShader->SetInt("u_ShadowMap", 0);
-    }
-    
-    // Render scene with shadows
-    m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
-}
+```diff
+ 		if (m_WindowWidth <= 0 || m_WindowHeight <= 0) return;
+
++		// =========================================================================
++		// Pass 1: Render scene from light's perspective to shadow map
++		// =========================================================================
++		m_LightSpaceMatrix = ComputeLightSpaceMatrix(m_Light);
++
++		m_ShadowMapFramebuffer->Bind();  // Also sets the viewport to 2048x2048
++		renderer.ClearDepth();           // Clear depth buffer (no color attachment)
++
++		// Render scene geometry (only need depth, no lighting)
++		m_ShadowDepthShader->Bind();
++		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
++		m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
++
++		m_ShadowMapFramebuffer->Unbind();
++
++		// =========================================================================
++		// Pass 2: Render scene normally with shadows
++		// =========================================================================
+ 		// Set light uniforms
+ 		m_DefaultLitShader->Bind();
+...
+ 		m_DefaultLitShader->SetVec3("u_LightSpecular", m_Light.Specular);
+ 		m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
++
++		// Set shadow mapping uniforms (shadow map in texture slot 1)
++		m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
++		m_ShadowMapDepth->Bind(1);
++		m_DefaultLitShader->SetInt("u_ShadowMap", 1);
+
+ 		// =========================================================================
 ```
 
+> [!NOTE]
+> The console now warns once each that `u_MainTex`, `u_MVP`, `u_ObjectColor` and `u_Roughness` were not found. `Scene::Render()` sets them for every shader, and the depth shader does not need them. The warnings are harmless.
+
+Everything after these lines stays: the offscreen pass and the screen pass from Chapter 27 both draw with the lit shader, so both show the shadows. The screen pass sets the viewport back to the window size, which this chapter needs too, because `m_ShadowMapFramebuffer->Bind()` changed it.
+
 > [!IMPORTANT]
-> **Texture slot management**: Material textures typically use slot 0 (`u_Texture`). The shadow map uses slot 1 (`u_ShadowMap`). Ensure these don't conflict.
+> **Texture slot management**: The object texture uses slot 0 (`u_MainTex`). The shadow map uses slot 1 (`u_ShadowMap`). Ensure these don't conflict.
 
 ---
 
@@ -625,25 +593,22 @@ void OnRender() override
 
 For better quality, use OpenGL's built-in polygon offset during the depth pass.
 
-**Update Pass 1 in `OnRender()`:**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// Pass 1: Render to shadow map with polygon offset
-m_ShadowMapFramebuffer->Bind();
-renderer.SetViewport(0, 0, m_ShadowMapFramebuffer->GetWidth(), m_ShadowMapFramebuffer->GetHeight());
-renderer.ClearDepth();
+```diff
+ 		renderer.ClearDepth();           // Clear depth buffer (no color attachment)
 
-// Enable polygon offset to reduce shadow acne
-renderer.EnablePolygonOffset(2.0f, 4.0f);  // Factor, units
++		// Enable polygon offset to reduce shadow acne
++		renderer.EnablePolygonOffset(2.0f, 4.0f);  // Factor, units
++
+ 		// Render scene geometry (only need depth, no lighting)
+ 		m_ShadowDepthShader->Bind();
+...
+ 		m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
 
-m_ShadowDepthShader->Bind();
-m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
-m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
-
-// Disable polygon offset
-renderer.DisablePolygonOffset();
-
-m_ShadowMapFramebuffer->Unbind();
++		// Every later pass needs unshifted depth
++		renderer.DisablePolygonOffset();
+ 		m_ShadowMapFramebuffer->Unbind();
 ```
 
 > [!TIP]
@@ -657,48 +622,42 @@ m_ShadowMapFramebuffer->Unbind();
 
 ## Step 7: Add PCF for Soft Shadows
 
-**Percentage Closer Filtering (PCF)** samples multiple shadow map texels and averages the results, creating soft shadow edges.
+**Percentage Closer Filtering (PCF)** compares the fragment with multiple shadow map texels and averages the results, creating soft shadow edges.
 
-**Update `CalculateShadow()` in `defaultlit.shader`:**
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-```glsl
-float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
-{
-    // Perspective divide
-    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
-    projCoords = projCoords * 0.5 + 0.5;
-    
-    // Outside shadow map bounds = no shadow
-    if (projCoords.z > 1.0)
-        return 0.0;
-    if (projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
-        return 0.0;
-    
-    float currentDepth = projCoords.z;
-    float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);
-    
-    // PCF: Sample 3x3 kernel and average
-    float shadow = 0.0;
-    vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);  // Size of one texel
-    
-    for (int x = -1; x <= 1; ++x)
-    {
-        for (int y = -1; y <= 1; ++y)
-        {
-            // Sample neighboring texel
-            vec2 offset = vec2(x, y) * texelSize;
-            float closestDepth = texture(u_ShadowMap, projCoords.xy + offset).r;
-            
-            // Accumulate shadow comparison
-            shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
-        }
-    }
-    
-    // Average over 9 samples
-    shadow /= 9.0;
-    
-    return shadow;
-}
+```diff
+ uniform sampler2D u_ShadowMap;
+
+-// Calculate shadow (0.0 = lit, 1.0 = in shadow)
++// Calculate shadow with PCF (0.0 = lit, 1.0 = in shadow, in between = soft edge)
+ float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
+ {
+...
+     float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);
+
+-    // Compare with the closest depth the light can see
+-    float closestDepth = texture(u_ShadowMap, projCoords.xy).r;
+-    float shadow = currentDepth - bias > closestDepth ? 1.0 : 0.0;
++    // PCF: Sample 3x3 kernel and average
++    float shadow = 0.0;
++    vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);  // Size of one texel
+
+-    return shadow;
++    for (int x = -1; x <= 1; ++x)
++    {
++        for (int y = -1; y <= 1; ++y)
++        {
++            // Sample neighboring texel and accumulate the comparison
++            vec2 offset = vec2(x, y) * texelSize;
++            float closestDepth = texture(u_ShadowMap, projCoords.xy + offset).r;
++            shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
++        }
++    }
++
++    // Average over 9 samples
++    return shadow / 9.0;
+ }
 ```
 
 > [!NOTE]
@@ -710,55 +669,59 @@ float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
 
 Add a debug panel to visualize the shadow map depth texture.
 
-**Update `Sandbox/src/SandboxApp.cpp` in `OnImGuiRender()`:**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// =========================================================================
-// Shadow Map Preview (toggle with F3)
-// =========================================================================
-if (m_ShowShadowMap)
-{
-    uiManager.StartFixedWindow("Shadow Map Debug", 360.0f, 420.0f);
-    
-    unsigned int shadowTexID = m_ShadowMapDepth->GetID();
-    float displaySize = 320.0f;
-    
-    uiManager.Image(
-        reinterpret_cast<void*>(static_cast<uintptr_t>(shadowTexID)),
-        displaySize,
-        displaySize
-    );
-    
-    uiManager.Separator();
-    uiManager.Text("Shadow Map: %dx%d", 
-        m_ShadowMapFramebuffer->GetWidth(), 
-        m_ShadowMapFramebuffer->GetHeight()
-    );
-    uiManager.Checkbox("Show Shadow Map", &m_ShowShadowMap);
-    
-    uiManager.EndWindow();
-}
+```diff
+ 		// =========================================================================
++		// Shadow Map Preview (toggle with F3)
++		// =========================================================================
++		if (m_ShowShadowMap)
++		{
++			uiManager.StartFixedWindow("Shadow Map Debug", 360.0f, 420.0f);
++
++			unsigned int shadowTexID = m_ShadowMapDepth->GetID();
++			float displaySize = 320.0f;
++			uiManager.Image(
++				reinterpret_cast<void*>(static_cast<uintptr_t>(shadowTexID)),
++				displaySize,
++				displaySize
++			);
++
++			uiManager.Separator();
++			uiManager.Text("Shadow Map: %dx%d",
++				m_ShadowMapFramebuffer->GetWidth(),
++				m_ShadowMapFramebuffer->GetHeight()
++			);
++			uiManager.Checkbox("Show Shadow Map", &m_ShowShadowMap);
++
++			uiManager.EndWindow();
++		}
++
++		// =========================================================================
+ 		// Scene Objects Panel
+ 		// =========================================================================
 ```
 
-**Add F3 toggle in `OnEvent()`:**
+Add an F3 toggle to the key handler in `OnEvent()`.
 
-```cpp
-// F3 toggles Shadow Map Preview
-dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
-    [this](VizEngine::KeyPressedEvent& event) {
-        if (event.GetKeyCode() == VizEngine::KeyCode::F3 && !event.IsRepeat())
-        {
-            m_ShowShadowMap = !m_ShowShadowMap;
-            VP_INFO("Shadow Map Preview: {}", m_ShowShadowMap ? "ON" : "OFF");
-            return true;  // Consumed
-        }
-        return false;
-    }
-);
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 					return true;  // Consumed
+ 				}
++				// F3 toggles Shadow Map Preview
++				if (event.GetKeyCode() == VizEngine::KeyCode::F3 && !event.IsRepeat())
++				{
++					m_ShowShadowMap = !m_ShowShadowMap;
++					VP_INFO("Shadow Map Preview: {}", m_ShowShadowMap ? "ON" : "OFF");
++					return true;  // Consumed
++				}
+ 				return false;
+ 			}
 ```
 
 > [!TIP]
-> The shadow map depth texture appears mostly white (near light) with darker areas (far from light). Objects closer to the light appear lighter. This visualization helps debug shadow coverage and resolution issues.
+> The preview is red, because a depth texture has only one channel and ImGui shows it as red. Dark areas are near the light, bright areas are far from it, and full red (1.0) means nothing was drawn there. This visualization helps debug shadow coverage and resolution issues.
 
 ---
 
@@ -766,7 +729,7 @@ dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| **Shadow acne** (stripes on surfaces) | Depth precision errors | Increase polygon offset or shader bias |
+| **Shadow acne** (stripes on surfaces) | One texel stores one depth for a patch of surface | Increase polygon offset or shader bias |
 | **Peter panning** (shadows detached) | Bias too large | Decrease polygon offset or bias values |
 | **No shadows visible** | Shadow map not bound or wrong texture slot | Verify `m_ShadowMapDepth->Bind(1)` and `SetInt("u_ShadowMap", 1)` |
 | **Shadows cut off at edges** | Orthographic bounds too small | Increase `orthoSize` in light projection |
@@ -790,7 +753,7 @@ Choose resolution based on quality needs and performance budget:
 | **4096×4096** | High-end, close-up shadows | Expensive |
 
 > [!TIP]
-> Start with 1024×1024. If shadows look too blocky, increase to 2048. Only use 4096 if targeting high-end systems.
+> Start with 2048×2048, as in this chapter. Go down to 1024 if the shadow pass is too slow, and use 4096 only if targeting high-end systems.
 
 ### 2. Depth Bias Tuning
 
@@ -841,14 +804,28 @@ This is beyond the scope of this chapter but is the industry standard for open-w
 
 ---
 
-## Testing
+## Step 9: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
 
 1. **Build and run** the application
 2. **Verify Pass 1** completes without errors (check console logs)
 3. **Check shadows appear** on the ground and between objects
 4. **Test F3 toggle** to view shadow map depth texture
 5. **Observe shadow quality**:
-   - Soft edges (if PCF is enabled)
+   - Soft edges from PCF
    - No obvious acne or peter panning
    - Shadows update as light direction changes
 6. **Adjust bias** if artifacts are visible
