@@ -54,6 +54,26 @@ dist/
     └── index.html        # Standalone HTML with dark theme
 ```
 
+## Checking the Code in the Chapters
+
+`build/replay.py` does what a reader does. It applies the code blocks of the chapters in order to an empty source tree, and can configure and build the result at any chapter boundary. It needs Python 3, CMake, a compiler, and this repository as a submodule of the engine repository, with the engine's submodules checked out. It does not use the network.
+
+```bash
+# Apply all chapters, and report every block that does not fit
+python build/replay.py --out /tmp/replay
+
+# Build the engine as it is at the end of Chapter 24
+python build/replay.py --out /tmp/replay --to 24 --build
+
+# Build several boundaries, or all of them
+python build/replay.py --out /tmp/replay --at 2,5,9-13,42b --build
+python build/replay.py --out /tmp/replay --at all --build --discard-builds
+```
+
+The output folder must be outside both repositories. Each boundary gets its own folder there, such as `ch24/`, with the program in `ch24/build/bin/`. The build logs are in `logs/`.
+
+The exit code is 1 if an instruction failed or a build failed. "Worked around" means that the file does not have the lines the book shows, but the tool found the place anyway. A reader has the same problem, so fix the chapter. `--strict` makes these count as errors too.
+
 ## Project Structure
 
 ```
@@ -65,6 +85,7 @@ vis-psyche-docs/
 ├── images/                # Diagrams and figures (PNG)
 ├── build/                 # Build system
 │   ├── build.py           # Main build script
+│   ├── replay.py          # Rebuilds the reader's code from the chapters
 │   ├── chapters.yaml      # Chapter order manifest
 │   ├── metadata.yaml      # Book metadata (title, author, styling)
 │   ├── requirements.txt   # Python dependencies
