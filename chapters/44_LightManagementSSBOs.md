@@ -950,25 +950,44 @@ std::shared_ptr<Shader> m_ShadowDepthShader;
 std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
 ```
 
+Then give `Process` one more parameter:
+
+```cpp
+ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
+                   bool drawInstanced = true);
+```
+
 ### ShadowPass.cpp
 
-In the constructor, load it after the regular depth shader:
+Add `#include <exception>` at the top. In the constructor, load the new shader after the regular depth shader:
 
 ```cpp
 // Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
-m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
-if (!m_InstancedShadowDepthShader->IsValid())
+// The Shader constructor throws on failure, so catch it here.
+try
 {
-    VP_CORE_ERROR("ShadowPass: Failed to load instanced shadow depth shader, instanced objects will not cast shadows");
-    m_InstancedShadowDepthShader = nullptr;
+    m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
+}
+catch (const std::exception& e)
+{
+    VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
 }
 ```
 
-In `Process`, replace the comment about skipped objects above the existing loop with `// Regular objects: one u_Model per draw`. The loop itself stays the same and still skips instanced objects. After it, and before `DisablePolygonOffset()`, add a second loop:
+Add the `bool drawInstanced` parameter to the definition of `Process` as well. Then turn on depth clamping, right after `EnablePolygonOffset()`:
+
+```cpp
+// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
+glEnable(GL_DEPTH_CLAMP);
+```
+
+The light sits only 15 units from the origin, and the cube grid is wide. When the light is low, cubes on its side of the grid end up behind its near plane. Normally they would be clipped and lose their shadows. With `GL_DEPTH_CLAMP` they are drawn at the nearest depth instead, which still shadows everything below them.
+
+Next, replace the comment about skipped objects above the existing loop with `// Regular objects: one u_Model per draw`. The loop itself stays the same and still skips instanced objects. After it, and before `DisablePolygonOffset()`, add a second loop:
 
 ```cpp
 // Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
-if (m_InstancedShadowDepthShader)
+if (drawInstanced && m_InstancedShadowDepthShader)
 {
     m_InstancedShadowDepthShader->Bind();
     m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
@@ -989,14 +1008,32 @@ if (m_InstancedShadowDepthShader)
 }
 ```
 
+Turn clamping off again after the second loop:
+
+```cpp
+glDisable(GL_DEPTH_CLAMP);
+renderer.DisablePolygonOffset();
+```
+
 Two loops mean one shader switch per frame, however the scene is ordered. The second loop runs before `DisablePolygonOffset()`, so instanced casters get the same depth bias as everything else.
 
 > [!NOTE]
 > `instanced.shader` ignores `ObjectTransform`, so the shadow shader does too. If you add `u_Model` to one, add it to both, or the shadows will drift away from the cubes.
 
+### SceneRenderer.cpp
+
+`SetInstancedShader()` is optional, and without it `ForwardRenderPath` does not draw instanced objects. They must not cast shadows then either, so update the call from Step 4:
+
+```cpp
+// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
+const bool drawInstanced = m_InstancedShader != nullptr;
+shadowData = m_ShadowPass->Process(
+    scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
+```
+
 ### Check it
 
-Turn on **Show Instancing Demo** in the OpenGL Essentials panel. A grid of cube shadows should appear on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units from its center.
+Turn on **Show Instancing Demo** in the OpenGL Essentials panel. A grid of cube shadows should appear on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
 
 The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
 

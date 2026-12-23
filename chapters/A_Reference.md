@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 43, VizPsyche has:
+As of Chapter 44, VizPsyche has:
 
 ### Core Systems
 - CMake build system (cross-platform ready)
@@ -24,6 +24,7 @@ As of Chapter 43, VizPsyche has:
 - Texture3D — 3D LUT for color grading
 - Framebuffer — off-screen render-to-texture
 - Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing
+- ShaderStorageBuffer — SSBO wrapper for arbitrary-length arrays in shaders (Ch44)
 - GLFWManager — window, context, event routing
 - ErrorHandling — OpenGL debug callback
 - CubemapUtils — equirectangular-to-cubemap, irradiance map, pre-filtered environment map, BRDF LUT generation
@@ -42,6 +43,7 @@ As of Chapter 43, VizPsyche has:
 ### Lighting
 - DirectionalLight — parallel rays with ambient/diffuse/specular
 - PointLight — positional light with distance attenuation
+- LightManager — owns the scene lights and uploads point lights to an SSBO, with no fixed light cap (Ch44)
 
 ### Rendering Features
 - Shadow mapping — directional light shadow maps at configurable resolution (Ch29)
@@ -141,6 +143,7 @@ As of Chapter 43, VizPsyche has:
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35) |
+| `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
 | `OpenGL/Commons.h` | Shared texture slot constants |
@@ -162,6 +165,7 @@ As of Chapter 43, VizPsyche has:
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
+| `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
@@ -296,6 +300,7 @@ VizEngine (namespace)
 │   │     AttachDepthTexture(), AttachDepthStencilTexture(), IsComplete()
 │   ├── Renderer: Clear(), Draw(), DrawInstanced(), SetViewport(),
 │   │     SetDepthFunc(), SetStencilTest(), SetBlend(), SetFaceCulling()
+│   ├── ShaderStorageBuffer: SetData(), Bind(bindingPoint), Unbind(bindingPoint) [Ch44]
 │   ├── GLFWManager: PollEvents(), SwapBuffers(), WindowShouldClose(),
 │   │     SetEventCallback(), GetWidth(), GetHeight(), GetWindow()
 │   ├── ErrorHandling: HandleErrors() → debug callback
@@ -352,8 +357,13 @@ VizEngine (namespace)
 │   │
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
-│   │   ├── Process(scene, light, renderer) → ShadowData
+│   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
 │   │   ├── IsValid(), GetResolution(), GetShadowMap()
+│   │
+│   ├── LightManager [Ch44]
+│   │   ├── AddPointLight(), ClearPointLights(), GetPointLightCount()
+│   │   ├── SetDirectionalLight(), ClearDirectionalLight(), GetDirectionalLight(), HasDirectionalLight()
+│   │   └── Upload(), Bind(bindingPoint = 0)
 │   │
 │   └── PostProcessPipeline
 │       ├── PostProcessPipeline(width, height)

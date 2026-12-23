@@ -18,7 +18,7 @@ void SetAOTexture(std::shared_ptr<Texture> texture);
 
 Nothing calls them yet. The render loop passes only the albedo texture, and `defaultlit.shader` has no samplers for the other two.
 
-The duck hides this, because its material has one texture and a metallic factor of 0. Most glTF models are not like that. The Khronos **Flight Helmet** stores all its detail in textures and sets no scalar factors. glTF's default for both `metallicFactor` and `roughnessFactor` is **1.0**, so without the maps every part is treated as fully metallic and fully rough.
+The duck hides this, because its material has one texture and a metallic factor of 0. Most glTF models are not like that. The Khronos **Flight Helmet** stores all its detail in textures and sets no scalar factors. glTF's default for both `metallicFactor` and `roughnessFactor` is **1.0**, because the maps are expected to scale them down. Our loader reads the roughness factor but not the metallic one, so every part is drawn as fully rough and non-metallic, even the metal ones.
 
 There is a second problem in the albedo path. Color textures are stored gamma-encoded, we light with the encoded values, and the tone mapping pass from **Chapter 39** encodes the result again. Every textured surface comes out pale.
 
