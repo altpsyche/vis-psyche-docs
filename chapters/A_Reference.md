@@ -147,7 +147,7 @@ As of Chapter 44, VizPsyche has:
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
 | `OpenGL/Commons.h` | Shared texture slot constants |
-| `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch31); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
+| `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch30); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
 | `OpenGL/FullscreenQuad.h` | NDC-space quad for post-processing passes (Ch39) |
 
 ### Renderer
@@ -159,7 +159,7 @@ As of Chapter 44, VizPsyche has:
 | `Renderer/UnlitMaterial.h` | Flat color/texture material, no lighting (Ch42) |
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
-| `Renderer/Skybox.h` | HDR cubemap skybox rendering (Ch31) |
+| `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
 | `Renderer/Bloom.h` | Threshold + dual kawase blur + composite (Ch40) |
 | `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → render path → skybox → outlines → post-process (Ch43) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
@@ -257,7 +257,8 @@ VizEngine (namespace)
 │   ├── MeshPtr                        [Ch15]
 │   ├── ObjectTransform                [Ch15]
 │   ├── Color, Roughness, TexturePtr   [Ch15] — direct material (Option 1)
-│   ├── Normal/MetallicRoughness/OcclusionTexturePtr [Ch42b]
+│   ├── NormalTexturePtr               [Ch34]
+│   ├── MetallicRoughness/OcclusionTexturePtr [Ch42b]
 │   ├── Metallic                       [Ch37] — PBR direct property
 │   ├── MaterialRef (shared_ptr)       [Ch42] — production material (Option 2)
 │   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
@@ -299,7 +300,10 @@ VizEngine (namespace)
 │   ├── Framebuffer: Bind(), Unbind(), AttachColorTexture(),
 │   │     AttachDepthTexture(), AttachDepthStencilTexture(), IsComplete()
 │   ├── Renderer: Clear(), Draw(), DrawInstanced(), SetViewport(),
-│   │     SetDepthFunc(), SetStencilTest(), SetBlend(), SetFaceCulling()
+│   │     SetDepthFunc(), SetDepthMask(), SetColorMask() [Ch32],
+│   │     EnableStencilTest(), SetStencilFunc/Op/Mask(), ClearStencil() [Ch32],
+│   │     EnableFaceCulling(), SetCullFace() [Ch32], EnableBlending(), SetBlendFunc() [Ch33],
+│   │     EnablePolygonOffset(), DisablePolygonOffset() [Ch29]
 │   ├── ShaderStorageBuffer: SetData(), Bind(bindingPoint), Unbind(bindingPoint) [Ch44]
 │   ├── GLFWManager: PollEvents(), SwapBuffers(), WindowShouldClose(),
 │   │     SetEventCallback(), GetWidth(), GetHeight(), GetWindow()
@@ -375,9 +379,8 @@ VizEngine (namespace)
 │
 ├── Renderer Features
 │   ├── Skybox
-│   │   ├── Skybox(hdrPath)
-│   │   ├── Draw(camera, renderer), IsValid()
-│   │   └── GetCubemapTexture()
+│   │   ├── Skybox(cubemap)
+│   │   └── Render(camera)
 │   │
 │   └── Bloom
 │       ├── Bloom(width, height)
@@ -392,9 +395,11 @@ VizEngine (namespace)
 │   └── MouseMovedEvent, MouseScrolledEvent, MouseButtonPressedEvent, MouseButtonReleasedEvent
 │
 ├── UIManager
-│   ├── BeginFrame(), EndFrame()
-│   ├── StartWindow(), EndWindow()
-│   └── Render()
+│   ├── BeginFrame(), Render()
+│   ├── StartWindow(), StartFixedWindow() [Ch27], EndWindow()
+│   ├── Text(), Button(), Checkbox(), SliderFloat(), ColorEdit4(), ...
+│   ├── Image() [Ch27], CollapsingHeader() [Ch32]
+│   └── OnEvent() [Ch26]
 │
 └── ErrorHandling (static)
     └── HandleErrors() → sets up OpenGL debug callback
@@ -633,7 +638,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 
 ### Foundations (Ch1-15)
 1. Add a second object — create another Mesh and Transform, draw both
-2. Implement `Mesh::CreateSphere()` with configurable segments
+2. Implement `Mesh::CreateCylinder()` with configurable segments
 3. Implement a simple scene serializer — save/load SceneObject positions to JSON
 
 ### Rendering (Ch17-35)

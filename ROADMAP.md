@@ -99,16 +99,16 @@ At the end of Part XI, the engine contains:
 |----|-------|--------|--------|
 | 27 | Framebuffers | Render targets, MRT, attachments | Complete
 | 28 | Advanced Texture Configuration | Filtering, wrap modes, border colors | Complete
-| 29 | Shadow Mapping | Depth from light, PCF, cascades | Complete
-| 30 | Cubemaps and HDR | Environment mapping, reflections | Complete
-| 31 | Skybox Rendering | Environment mapping, reflections | Complete
+| 29 | Shadow Mapping | Depth from light, bias, PCF | Complete
+| 30 | Cubemaps and HDR | HDR images, equirectangular to cubemap conversion | Complete
+| 31 | Skybox Rendering | Cubemap background, view matrix without translation, depth trick | Complete
 
 **Part X: OpenGL Essentials** Complete
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 32 | Depth & Stencil Testing | Depth functions, stencil buffer, outlines, mirrors | Complete
-| 33 | Blending & Transparency | Alpha blending, sorting, order-independent transparency | Complete
+| 32 | Depth & Stencil Testing | Depth functions, stencil buffer, face culling, outlines | Complete
+| 33 | Blending & Transparency | Blend functions, alpha blending, back-to-front sorting | Complete
 | 34 | Normal Mapping | Tangent space, TBN matrix, surface detail without geometry | Complete
 | 35 | Instancing | GPU instancing, instance buffers, rendering many objects | Complete
 
