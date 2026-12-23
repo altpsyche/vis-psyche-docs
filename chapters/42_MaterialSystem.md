@@ -21,25 +21,24 @@ m_DefaultLitShader->SetFloat("u_Metallic", obj.Metallic);
 m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
 m_DefaultLitShader->SetFloat("u_AO", 1.0f);
 m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
-// ... shadow uniforms, IBL uniforms, light uniforms, etc.
+// ... texture bindings, normal map, alpha, etc.
 ```
 
 **Consequences**:
-- **Duplication**: Same uniform-setting code repeated across render passes
+- **Duplication**: Every new kind of object needs its own copy of this code
 - **Error-prone**: Miss one uniform? Silent rendering bugs
 - **Inflexible**: Adding a new material property requires editing multiple places
 - **Not scalable**: 1000 objects = 15,000 uniform calls per frame
 
 **The solution**: A **Material System** that:
 1. Encapsulates shader and material parameters together
-2. Provides a single `Bind()` call that sets all uniforms
+2. Provides a single `Bind()` call that sets all uniforms of the surface
 3. Supports different material types (lit, unlit, transparent)
 4. Prepares for the ECS `MeshRenderer` component (Part XIII)
 
 ```cpp
-// After: One line
+// After: One call for the whole surface
 material->Bind();
-material->SetTransform(model);
 ```
 
 ---
@@ -151,14 +150,21 @@ Application Code                     GPU
 
 Before implementing materials, we define standardized texture slot assignments. This prevents slot collisions between different texture types and makes the code self-documenting.
 
-**The constants are defined in** `VizEngine/src/VizEngine/OpenGL/Commons.h`:
+These are the numbers from the last chapters. They go into `Commons.h`. Until now, this file only included the OpenGL headers. The Sandbox cannot include GLFW, so that part has to go:
+
+**Replace `VizEngine/src/VizEngine/OpenGL/Commons.h` with:**
 
 ```cpp
+// VizEngine/src/VizEngine/OpenGL/Commons.h
+
+#pragma once
+
 namespace VizEngine
 {
     /**
      * Standard texture slot assignments for PBR rendering.
      * Use these constants to avoid slot collisions between materials and manual binding.
+     * Shaders with several samplers repeat these numbers in layout(binding = N).
      */
     namespace TextureSlots
     {
@@ -191,8 +197,70 @@ namespace VizEngine
 }
 ```
 
+Four engine files got their OpenGL functions through `Commons.h`. They now include glad directly:
+
+**Update `VizEngine/src/VizEngine/OpenGL/VertexBuffer.cpp`:**
+
+```diff
+ #include "VertexBuffer.h"
+-#include "Commons.h"
++#include <glad/glad.h>
+ #include "VizEngine/Log.h"
+```
+
+**Update `VizEngine/src/VizEngine/OpenGL/IndexBuffer.cpp`:**
+
+```diff
+ #include "IndexBuffer.h"
+-#include "Commons.h"
++#include <glad/glad.h>
+ #include "VizEngine/Log.h"
+```
+
+**Update `VizEngine/src/VizEngine/OpenGL/VertexArray.cpp`:**
+
+```diff
+ #include "VertexArray.h"
+-#include "Commons.h"
++#include <glad/glad.h>
+ #include "VizEngine/Log.h"
+```
+
+**Update `VizEngine/src/VizEngine/OpenGL/ErrorHandling.cpp`:**
+
+```diff
+ #include "ErrorHandling.h"
+-#include "Commons.h"
++#include <glad/glad.h>
+ #include "VizEngine/Log.h"
+```
+
+A shader cannot include a C++ header, so the numbers in `layout(binding = N)` stay. Add a comment that names the other place:
+
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
+
+```diff
+ uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
+
+-// Every sampler gets its own fixed texture unit.
++// Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
+ // Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
+```
+
+**Update `VizEngine/src/resources/shaders/tonemapping.shader`:**
+
+```diff
+ // Uniforms
+ // ============================================================================
+-layout(binding = 9) uniform sampler2D u_HDRBuffer;  // Fixed texture unit
++// Fixed texture units (same numbers as TextureSlots in Commons.h), so an unused sampler never shares unit 0
++layout(binding = 9) uniform sampler2D u_HDRBuffer;
+ uniform int u_ToneMappingMode;  // 0=Reinhard, 1=ReinhardExt, 2=Exposure, 3=ACES, 4=Uncharted2
+ uniform float u_Exposure;       // For exposure-based and manual control
+```
+
 > [!TIP]
-> **Why standardized slots?** OpenGL has 16 texture units (0-15). By defining constants, we ensure materials, IBL, shadows, and post-processing never accidentally use the same slot. This eliminates a common source of rendering bugs.
+> **Why standardized slots?** OpenGL guarantees at least 16 texture units per shader stage (0-15). By defining constants, we ensure materials, IBL, shadows, and post-processing never accidentally use the same slot. This eliminates a common source of rendering bugs.
 
 ---
 
@@ -200,7 +268,7 @@ namespace VizEngine
 
 We need a type-safe way to store different parameter types (float, vec3, vec4, int, textures).
 
-**Create** `VizEngine/src/VizEngine/Renderer/MaterialParameter.h`:
+**Create `VizEngine/src/VizEngine/Renderer/MaterialParameter.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/MaterialParameter.h
@@ -258,7 +326,7 @@ namespace VizEngine
 
 ## Step 2: Create RenderMaterial Base Class
 
-**Create** `VizEngine/src/VizEngine/Renderer/RenderMaterial.h`:
+**Create `VizEngine/src/VizEngine/Renderer/RenderMaterial.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/RenderMaterial.h
@@ -406,7 +474,7 @@ namespace VizEngine
 
 ## Step 3: Implement RenderMaterial Base Class
 
-**Create** `VizEngine/src/VizEngine/Renderer/RenderMaterial.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/RenderMaterial.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/RenderMaterial.cpp
@@ -419,7 +487,7 @@ namespace VizEngine
 namespace VizEngine
 {
     RenderMaterial::RenderMaterial(std::shared_ptr<Shader> shader, const std::string& name)
-        : m_Shader(shader), m_Name(name)
+        : m_Name(name), m_Shader(shader)
     {
         if (!m_Shader)
         {
@@ -596,7 +664,7 @@ namespace VizEngine
 
 The PBR material pre-configures all the uniforms needed for our `defaultlit.shader`.
 
-**Create** `VizEngine/src/VizEngine/Renderer/PBRMaterial.h`:
+**Create `VizEngine/src/VizEngine/Renderer/PBRMaterial.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/PBRMaterial.h
@@ -706,11 +774,10 @@ namespace VizEngine
 
 > [!NOTE]
 > **Why no transform methods?** Transform matrices (`u_Model`, `u_View`, `u_Projection`, `u_NormalMatrix`) are per-frame/per-object rendering concerns, not surface properties. Renderers set them directly on the shader via `shader->SetMatrix4fv()`. This separation prevents type-mismatch bugs (e.g., accidentally storing a mat4 for a mat3 uniform) and keeps the material focused on what it represents: surface appearance.
-```
 
 ---
 
-**Create** `VizEngine/src/VizEngine/Renderer/PBRMaterial.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/PBRMaterial.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/PBRMaterial.cpp
@@ -786,6 +853,17 @@ namespace VizEngine
     float PBRMaterial::GetAO() const
     {
         return m_AO;
+    }
+
+    void PBRMaterial::SetAlpha(float alpha)
+    {
+        m_Alpha = glm::clamp(alpha, 0.0f, 1.0f);
+        SetFloat("u_Alpha", m_Alpha);
+    }
+
+    float PBRMaterial::GetAlpha() const
+    {
+        return m_Alpha;
     }
 
     // =========================================================================
@@ -944,13 +1022,15 @@ namespace VizEngine
 }
 ```
 
+The metallic-roughness, AO and emissive setters are ready for later. Our shader has no samplers for these maps yet. **Chapter 42b** adds the first two.
+
 ---
 
 ## Step 5: Create Unlit Material
 
-For UI elements, skyboxes, and debug rendering, we need a simple unlit material.
+For debug rendering and effects, we need a simple unlit material. It uses `unlit.shader` from the first part of the book.
 
-**Create** `VizEngine/src/VizEngine/Renderer/UnlitMaterial.h`:
+**Create `VizEngine/src/VizEngine/Renderer/UnlitMaterial.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/UnlitMaterial.h
@@ -989,7 +1069,7 @@ namespace VizEngine
 }
 ```
 
-**Create** `VizEngine/src/VizEngine/Renderer/UnlitMaterial.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/UnlitMaterial.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/UnlitMaterial.cpp
@@ -1002,14 +1082,14 @@ namespace VizEngine
     UnlitMaterial::UnlitMaterial(std::shared_ptr<Shader> shader, const std::string& name)
         : RenderMaterial(shader, name)
     {
-        SetVec4("u_Color", m_Color);
+        SetVec4("u_ObjectColor", m_Color);
         SetBool("u_UseTexture", false);
     }
 
     void UnlitMaterial::SetColor(const glm::vec4& color)
     {
         m_Color = color;
-        SetVec4("u_Color", color);
+        SetVec4("u_ObjectColor", color);
     }
 
     glm::vec4 UnlitMaterial::GetColor() const
@@ -1021,13 +1101,13 @@ namespace VizEngine
     {
         if (texture)
         {
-            SetTexture("u_Texture", texture, 0);
+            SetTexture("u_MainTex", texture, 0);
             SetBool("u_UseTexture", true);
         }
         else
         {
             // Clear the stored texture slot to prevent BindTextures from binding stale texture
-            RenderMaterial::SetTexture("u_Texture", nullptr, 0);
+            RenderMaterial::SetTexture("u_MainTex", nullptr, 0);
             SetBool("u_UseTexture", false);
         }
     }
@@ -1044,13 +1124,31 @@ namespace VizEngine
 }
 ```
 
+The shader always reads a texture so far. Add a switch, so a material without a texture works too:
+
+**Update `VizEngine/src/resources/shaders/unlit.shader`:**
+
+```diff
+ uniform vec4 u_ObjectColor;
+ uniform sampler2D u_MainTex;
++uniform bool u_UseTexture = true;  // UnlitMaterial turns this off when it has no texture
+
+ void main()
+ {
+     // Sample texture and multiply with vertex color and object color
+-    vec4 texColor = texture(u_MainTex, v_TexCoord);
++    vec4 texColor = u_UseTexture ? texture(u_MainTex, v_TexCoord) : vec4(1.0);
+     vec3 combinedColor = v_Color.rgb * u_ObjectColor.rgb * texColor.rgb;
+     FragColor = vec4(combinedColor, texColor.a * u_ObjectColor.a);
+```
+
 ---
 
 ## Step 6: Material Factory
 
 Provide convenient factory methods for creating common material types.
 
-**Create** `VizEngine/src/VizEngine/Renderer/MaterialFactory.h`:
+**Create `VizEngine/src/VizEngine/Renderer/MaterialFactory.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/MaterialFactory.h
@@ -1160,7 +1258,7 @@ namespace VizEngine
 }
 ```
 
-**Create** `VizEngine/src/VizEngine/Renderer/MaterialFactory.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/MaterialFactory.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/MaterialFactory.cpp
@@ -1170,6 +1268,8 @@ namespace VizEngine
 #include "UnlitMaterial.h"
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/Log.h"
+
+#include <exception>
 
 namespace VizEngine
 {
@@ -1181,10 +1281,14 @@ namespace VizEngine
     {
         if (!s_DefaultPBRShader)
         {
-            s_DefaultPBRShader = std::make_shared<Shader>("resources/shaders/defaultlit.shader");
-            if (!s_DefaultPBRShader->IsValid())
+            try
             {
-                VP_CORE_ERROR("MaterialFactory: Failed to load default PBR shader");
+                s_DefaultPBRShader = std::make_shared<Shader>("resources/shaders/defaultlit.shader");
+            }
+            catch (const std::exception& e)
+            {
+                VP_CORE_ERROR("MaterialFactory: Exception loading default PBR shader: {}", e.what());
+                s_DefaultPBRShader = nullptr;
             }
         }
         return s_DefaultPBRShader;
@@ -1194,10 +1298,14 @@ namespace VizEngine
     {
         if (!s_DefaultUnlitShader)
         {
-            s_DefaultUnlitShader = std::make_shared<Shader>("resources/shaders/unlit.shader");
-            if (!s_DefaultUnlitShader->IsValid())
+            try
             {
-                VP_CORE_ERROR("MaterialFactory: Failed to load default unlit shader");
+                s_DefaultUnlitShader = std::make_shared<Shader>("resources/shaders/unlit.shader");
+            }
+            catch (const std::exception& e)
+            {
+                VP_CORE_ERROR("MaterialFactory: Exception loading default unlit shader: {}", e.what());
+                s_DefaultUnlitShader = nullptr;
             }
         }
         return s_DefaultUnlitShader;
@@ -1209,25 +1317,47 @@ namespace VizEngine
 
     std::shared_ptr<PBRMaterial> MaterialFactory::CreatePBR(const std::string& name)
     {
-        return CreatePBR(GetDefaultPBRShader(), name);
+        auto shader = GetDefaultPBRShader();
+        if (!shader)
+        {
+            VP_CORE_ERROR("MaterialFactory::CreatePBR: Default PBR shader not available");
+            return nullptr;
+        }
+        return CreatePBR(shader, name);
     }
 
     std::shared_ptr<PBRMaterial> MaterialFactory::CreatePBR(
         std::shared_ptr<Shader> shader,
         const std::string& name)
     {
+        if (!shader)
+        {
+            VP_CORE_ERROR("MaterialFactory::CreatePBR: Null shader provided");
+            return nullptr;
+        }
         return std::make_shared<PBRMaterial>(shader, name);
     }
 
     std::shared_ptr<UnlitMaterial> MaterialFactory::CreateUnlit(const std::string& name)
     {
-        return CreateUnlit(GetDefaultUnlitShader(), name);
+        auto shader = GetDefaultUnlitShader();
+        if (!shader)
+        {
+            VP_CORE_ERROR("MaterialFactory::CreateUnlit: Default unlit shader not available");
+            return nullptr;
+        }
+        return CreateUnlit(shader, name);
     }
 
     std::shared_ptr<UnlitMaterial> MaterialFactory::CreateUnlit(
         std::shared_ptr<Shader> shader,
         const std::string& name)
     {
+        if (!shader)
+        {
+            VP_CORE_ERROR("MaterialFactory::CreateUnlit: Null shader provided");
+            return nullptr;
+        }
         return std::make_shared<UnlitMaterial>(shader, name);
     }
 
@@ -1238,9 +1368,12 @@ namespace VizEngine
     std::shared_ptr<PBRMaterial> MaterialFactory::CreateGold(const std::string& name)
     {
         auto material = CreatePBR(name);
-        material->SetAlbedo(glm::vec3(1.0f, 0.766f, 0.336f));  // Gold color
-        material->SetMetallic(1.0f);
-        material->SetRoughness(0.3f);
+        if (material)
+        {
+            material->SetAlbedo(glm::vec3(1.0f, 0.766f, 0.336f));  // Gold color
+            material->SetMetallic(1.0f);
+            material->SetRoughness(0.3f);
+        }
         return material;
     }
 
@@ -1249,57 +1382,72 @@ namespace VizEngine
         const std::string& name)
     {
         auto material = CreatePBR(name);
-        material->SetAlbedo(color);
-        material->SetMetallic(0.0f);
-        material->SetRoughness(0.5f);
+        if (material)
+        {
+            material->SetAlbedo(color);
+            material->SetMetallic(0.0f);
+            material->SetRoughness(0.5f);
+        }
         return material;
     }
 
     std::shared_ptr<PBRMaterial> MaterialFactory::CreateChrome(const std::string& name)
     {
         auto material = CreatePBR(name);
-        material->SetAlbedo(glm::vec3(0.95f, 0.95f, 0.95f));  // Near-white for chrome
-        material->SetMetallic(1.0f);
-        material->SetRoughness(0.1f);
+        if (material)
+        {
+            material->SetAlbedo(glm::vec3(0.95f, 0.95f, 0.95f));  // Near-white for chrome
+            material->SetMetallic(1.0f);
+            material->SetRoughness(0.1f);
+        }
         return material;
     }
 
     std::shared_ptr<PBRMaterial> MaterialFactory::CreateCopper(const std::string& name)
     {
         auto material = CreatePBR(name);
-        material->SetAlbedo(glm::vec3(0.955f, 0.637f, 0.538f));  // Copper color
-        material->SetMetallic(1.0f);
-        material->SetRoughness(0.35f);
+        if (material)
+        {
+            material->SetAlbedo(glm::vec3(0.955f, 0.637f, 0.538f));  // Copper color
+            material->SetMetallic(1.0f);
+            material->SetRoughness(0.35f);
+        }
         return material;
     }
+
+    // =========================================================================
+    // Cache Management
+    // =========================================================================
 
     void MaterialFactory::ClearCache()
     {
         s_DefaultPBRShader = nullptr;
         s_DefaultUnlitShader = nullptr;
+        VP_CORE_INFO("MaterialFactory: Shader cache cleared");
     }
 }
 ```
+
+> [!WARNING]
+> The default shaders are cached in static variables. If you create materials without passing a shader, call `MaterialFactory::ClearCache()` in `OnDestroy()`. Otherwise the shaders are destroyed after the OpenGL context is gone. Such a shader is also a separate copy: set the camera and light uniforms on `material->GetShader()` before you draw.
 
 ---
 
 ## Step 7: Update CMakeLists.txt
 
-Add the new material files to the build:
-
-**Update** `VizEngine/CMakeLists.txt`:
+In the `VIZENGINE_SOURCES` section (Renderer subsection), add:
 
 ```cmake
-# In VIZENGINE_HEADERS (Renderer subsection)
-    src/VizEngine/Renderer/MaterialParameter.h
-
-# In VIZENGINE_SOURCES (Renderer subsection)
     src/VizEngine/Renderer/RenderMaterial.cpp
     src/VizEngine/Renderer/PBRMaterial.cpp
     src/VizEngine/Renderer/UnlitMaterial.cpp
     src/VizEngine/Renderer/MaterialFactory.cpp
+```
 
-# In VIZENGINE_HEADERS (Renderer subsection)
+In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
+
+```cmake
+    src/VizEngine/Renderer/MaterialParameter.h
     src/VizEngine/Renderer/RenderMaterial.h
     src/VizEngine/Renderer/PBRMaterial.h
     src/VizEngine/Renderer/UnlitMaterial.h
@@ -1312,136 +1460,263 @@ Add the new material files to the build:
 
 Export the new material classes in the main header:
 
-**Update** `VizEngine/src/VizEngine.h`:
+**Update `VizEngine/src/VizEngine.h`:**
 
-```cpp
-// Add after existing includes:
+```diff
+ #include "VizEngine/Renderer/Bloom.h"
 
-// Material System (Chapter 42)
-#include "VizEngine/Renderer/MaterialParameter.h"
-#include "VizEngine/Renderer/RenderMaterial.h"
-#include "VizEngine/Renderer/PBRMaterial.h"
-#include "VizEngine/Renderer/UnlitMaterial.h"
-#include "VizEngine/Renderer/MaterialFactory.h"
++// Material System (Chapter 42)
++#include "VizEngine/Renderer/MaterialParameter.h"
++#include "VizEngine/Renderer/RenderMaterial.h"
++#include "VizEngine/Renderer/PBRMaterial.h"
++#include "VizEngine/Renderer/UnlitMaterial.h"
++#include "VizEngine/Renderer/MaterialFactory.h"
++
+ // Core types
+ #include "VizEngine/Core/Camera.h"
 ```
 
 ---
 
-## Step 9: Refactor SandboxApp with Materials
+## Step 9: Give SceneObject a Material Reference
 
-Now we'll refactor `SandboxApp.cpp` to use the new Material System.
+Our demo scene uses one shared material and copies the values of each object into it. A larger project gives every object its own material. Add an optional reference for this:
 
-### Option A: Gradual Integration (Recommended)
+**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
 
-For an incremental migration, create materials once and reuse them:
+```diff
+ namespace VizEngine
+ {
++    class RenderMaterial;
++
+     /**
+      * SceneObject bundles everything needed to render an object in the scene.
+...
+         std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
 
-**In** `SandboxApp.cpp`, add members:
++        // Optional reference to a material of its own (Chapter 42)
++        std::shared_ptr<RenderMaterial> MaterialRef;
++
+         // Instancing (Chapter 35)
+         int InstanceCount = 0;                       // 0 = normal draw, >0 = instanced draw
+...
+         bool Active = true;                          // Enable/disable rendering
+         std::string Name = "Object";                 // Display name for UI
++
++        bool HasMaterialRef() const { return MaterialRef != nullptr; }
 
-```cpp
-private:
-    // ... existing members ...
-
-    // Material System (Chapter 42)
-    std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
+         SceneObject() = default;
 ```
 
-**In** `OnCreate()`, initialize the material:
+The reference is a hook for later: nothing in our render code reads it yet. A forward declaration is enough here, because `SceneObject` only stores a pointer.
 
-```cpp
-// =========================================================================
-// Material System Setup (Chapter 42)
-// =========================================================================
-VP_INFO("Setting up material system...");
+---
 
-m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(
-    m_DefaultLitShader, "Scene PBR Material"
-);
+## Step 10: Refactor SandboxApp with Materials
 
-// Configure shared settings (IBL, shadows, etc.)
-if (m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
-{
-    m_PBRMaterial->SetIrradianceMap(m_IrradianceMap);
-    m_PBRMaterial->SetPrefilteredMap(m_PrefilteredMap);
-    m_PBRMaterial->SetBRDFLUT(m_BRDFLut);
-    m_PBRMaterial->SetUseIBL(true);
+Create one material at startup. Everything that is the same for all objects is set once:
 
-    // Lower hemisphere fallback (prevents black reflections on flat surfaces)
-    m_PBRMaterial->SetLowerHemisphereColor(glm::vec3(0.1f, 0.1f, 0.15f));
-    m_PBRMaterial->SetLowerHemisphereIntensity(0.5f);
-}
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-if (m_ShadowMapDepth)
-{
-    m_PBRMaterial->SetShadowMap(m_ShadowMapDepth);
-}
+```diff
+ #include <VizEngine.h>
++#include <VizEngine/OpenGL/Commons.h>
+ #include <VizEngine/OpenGL/Texture3D.h>
+...
+ 				m_UseIBL = false;
+ 			}
+ 		}
++
++		// =========================================================================
++		// Material System Setup (Chapter 42)
++		// =========================================================================
++		m_PBRMaterial = std::make_shared<VizEngine::PBRMaterial>(m_DefaultLitShader, "Scene PBR Material");
++
++		// Textures that are the same for every object
++		m_PBRMaterial->SetIrradianceMap(m_IrradianceMap);
++		m_PBRMaterial->SetPrefilteredMap(m_PrefilteredMap);
++		m_PBRMaterial->SetBRDFLUT(m_BRDFLut);
++		m_PBRMaterial->SetShadowMap(m_ShadowMapDepth);
 
-VP_INFO("Material system initialized");
+ 		// =========================================================================
+...
+ 	float m_Brightness = 0.0f;
+
++	// Material System (Chapter 42)
++	std::shared_ptr<VizEngine::PBRMaterial> m_PBRMaterial;
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
-### Option B: Full Refactor
+Then use it in the two helpers from **Chapter 37**. Note the separation of concerns: the material owns surface properties and texture bindings, while transforms and camera/light uniforms are set directly on the shader.
 
-For complete integration, replace the render loop. Note the separation of concerns: the material owns surface properties and texture bindings, while transforms and camera/light uniforms are set directly on the shader.
+- `SetupDefaultLitShader()` keeps the camera, the lights, the light-space matrix and the IBL intensity. The texture bindings go away, because the material does them.
+- `RenderSingleObject()` fills the material, binds it, and sets the matrices.
 
-```cpp
-void RenderSceneObjects()
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // Set per-frame uniforms directly on the shader (not through material)
-    auto shader = m_PBRMaterial->GetShader();
-    shader->Bind();
-    shader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-    shader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-    shader->SetVec3("u_ViewPos", m_Camera.GetPosition());
-    shader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
+```diff
+ 		m_DefaultLitShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
 
-    // Lighting uniforms directly on shader
-    shader->SetInt("u_LightCount", 4);
-    for (int i = 0; i < 4; ++i)
-    {
-        shader->SetVec3("u_LightPositions[" + std::to_string(i) + "]", m_PBRLightPositions[i]);
-        shader->SetVec3("u_LightColors[" + std::to_string(i) + "]", m_PBRLightColors[i]);
-    }
-    shader->SetBool("u_UseDirLight", true);
-    shader->SetVec3("u_DirLightDirection", m_Light.GetDirection());
-    shader->SetVec3("u_DirLightColor", m_Light.Diffuse);
+-		// Shadow mapping (shadow map in texture unit 8)
++		// Shadow mapping
+ 		m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
+-		m_ShadowMapDepth->Bind(8);
+-		m_DefaultLitShader->SetInt("u_ShadowMap", 8);
 
-    // Render each object
-    for (auto& obj : m_Scene)
-    {
-        if (!obj.Active || !obj.MeshPtr) continue;
+-		// Image-based lighting (texture units 5, 6, 7)
+-		if (m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
+-		{
+-			m_IrradianceMap->Bind(5);
+-			m_DefaultLitShader->SetInt("u_IrradianceMap", 5);
++		// Image-based lighting
++		bool useIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
++		m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);  // maxMipLevels - 1
++		m_DefaultLitShader->SetFloat("u_IBLIntensity", m_IBLIntensity);
 
-        // Per-object surface properties (via material)
-        m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
-        m_PBRMaterial->SetAlpha(obj.Color.a);
-        m_PBRMaterial->SetMetallic(obj.Metallic);
-        m_PBRMaterial->SetRoughness(obj.Roughness);
-        m_PBRMaterial->SetAO(1.0f);
+-			m_PrefilteredMap->Bind(6);
+-			m_DefaultLitShader->SetInt("u_PrefilteredMap", 6);
+-
+-			m_BRDFLut->Bind(7);
+-			m_DefaultLitShader->SetInt("u_BRDF_LUT", 7);
+-
+-			m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);  // maxMipLevels - 1
+-			m_DefaultLitShader->SetBool("u_UseIBL", true);
+-			m_DefaultLitShader->SetFloat("u_IBLIntensity", m_IBLIntensity);
+-		}
+-		else
+-		{
+-			m_DefaultLitShader->SetBool("u_UseIBL", false);
+-			m_DefaultLitShader->SetFloat("u_IBLIntensity", 0.0f);
+-		}
+-
+-		// Lower hemisphere fallback for dark reflections
+-		m_DefaultLitShader->SetVec3("u_LowerHemisphereColor", m_LowerHemisphereColor);
+-		m_DefaultLitShader->SetFloat("u_LowerHemisphereIntensity", m_LowerHemisphereIntensity);
++		// Settings that belong to the material
++		m_PBRMaterial->SetUseIBL(useIBL);
++		m_PBRMaterial->SetLowerHemisphereColor(m_LowerHemisphereColor);
++		m_PBRMaterial->SetLowerHemisphereIntensity(m_LowerHemisphereIntensity);
+ 	}
+...
+ 	void RenderSingleObject(VizEngine::SceneObject& obj, VizEngine::Renderer& renderer)
+ 	{
+-		m_DefaultLitShader->Bind();
++		// Surface properties go into the material
++		m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
++		m_PBRMaterial->SetAlpha(obj.Color.a);
++		m_PBRMaterial->SetMetallic(obj.Metallic);
++		m_PBRMaterial->SetRoughness(obj.Roughness);
++		m_PBRMaterial->SetAO(1.0f);
 
-        if (obj.TexturePtr)
-            m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
-        else
-            m_PBRMaterial->SetAlbedoTexture(nullptr);
+-		// Matrices
++		// Shared material: every map is set or cleared per object
++		m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
++		m_PBRMaterial->SetNormalTexture(m_EnableNormalMaps ? obj.NormalTexturePtr : nullptr);
++
++		// Bind shader and textures, upload all parameters
++		m_PBRMaterial->Bind();
++
++		// Transforms belong to the object, not to the material
+ 		glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+ 		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
+ 		m_DefaultLitShader->SetMatrix4fv("u_Model", model);
+ 		m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+-
+-		// Material
+-		m_DefaultLitShader->SetVec3("u_Albedo", glm::vec3(obj.Color));
+-		m_DefaultLitShader->SetFloat("u_Alpha", obj.Color.a);
+-		m_DefaultLitShader->SetFloat("u_Metallic", obj.Metallic);
+-		m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
+-		m_DefaultLitShader->SetFloat("u_AO", 1.0f);
+-
+-		// Albedo texture (texture unit 0)
+-		if (obj.TexturePtr)
+-		{
+-			obj.TexturePtr->Bind(0);
+-			m_DefaultLitShader->SetInt("u_AlbedoTexture", 0);
+-		}
+-		m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
+-
+-		// Normal map (texture unit 1)
+-		bool useNormalMap = m_EnableNormalMaps && obj.NormalTexturePtr;
+-		if (useNormalMap)
+-		{
+-			obj.NormalTexturePtr->Bind(1);
+-			m_DefaultLitShader->SetInt("u_NormalTexture", 1);
+-		}
+-		m_DefaultLitShader->SetBool("u_UseNormalMap", useNormalMap);
 
-        // Bind material (shader + textures + PBR uniform upload)
-        m_PBRMaterial->Bind();
+ 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
+```
 
-        // Per-object transforms directly on shader (after Bind ensures shader is active)
-        glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-        glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-        shader->SetMatrix4fv("u_Model", model);
-        shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+All other helpers call `RenderSingleObject()`, so opaque objects, transparent objects and the outline now use the material.
 
-        // Draw
-        obj.MeshPtr->Bind();
-        renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
-    }
-}
+The tone mapping pass has its own shader and stays as it is. Only replace the numbers with the new constants:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			m_ToneMappingShader->Bind();
+
+-			// HDR texture (texture unit 9)
+-			m_HDRColorTexture->Bind(9);
+-			m_ToneMappingShader->SetInt("u_HDRBuffer", 9);
++			// HDR texture
++			m_HDRColorTexture->Bind(VizEngine::TextureSlots::HDRBuffer);
++			m_ToneMappingShader->SetInt("u_HDRBuffer", VizEngine::TextureSlots::HDRBuffer);
+
+ 			// Tone mapping parameters
+...
+ 			m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
+
+-			// Bloom (texture unit 10)
++			// Bloom
+ 			m_ToneMappingShader->SetBool("u_EnableBloom", bloomTexture != nullptr);
+ 			m_ToneMappingShader->SetFloat("u_BloomIntensity", m_BloomIntensity);
+ 			if (bloomTexture)
+ 			{
+-				bloomTexture->Bind(10);
+-				m_ToneMappingShader->SetInt("u_BloomTexture", 10);
++				bloomTexture->Bind(VizEngine::TextureSlots::BloomTexture);
++				m_ToneMappingShader->SetInt("u_BloomTexture", VizEngine::TextureSlots::BloomTexture);
+ 			}
+
+-			// Color grading (texture unit 11)
++			// Color grading
+ 			bool enableColorGrading = m_EnableColorGrading && m_ColorGradingLUT;
+ 			m_ToneMappingShader->SetBool("u_EnableColorGrading", enableColorGrading);
+...
+ 			if (enableColorGrading)
+ 			{
+-				m_ColorGradingLUT->Bind(11);
+-				m_ToneMappingShader->SetInt("u_ColorGradingLUT", 11);
++				m_ColorGradingLUT->Bind(VizEngine::TextureSlots::ColorGradingLUT);
++				m_ToneMappingShader->SetInt("u_ColorGradingLUT", VizEngine::TextureSlots::ColorGradingLUT);
+ 			}
 ```
 
 > [!NOTE]
 > **Normal Matrix Optimization**: The normal matrix is computed as `transpose(inverse(mat3(model)))` once per object on the CPU, avoiding expensive per-vertex inverse() calls in the shader. See **Chapter 37** for details.
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The picture is the same as before. That is the goal of a refactoring.
 
 ---
 
@@ -1458,8 +1733,8 @@ void RenderSceneObjects()
 | Metric | Before (Manual) | After (Material) |
 |--------|-----------------|------------------|
 | **Uniform calls/object** | ~15 | ~15 (same, but encapsulated) |
-| **Code lines/render** | 30+ | 5-10 |
-| **State change overhead** | Scattered | Batched in Bind() |
+| **Shader calls in our code** | One per uniform | One `Bind()` |
+| **Texture units** | Chosen at every call | Fixed in the material |
 
 > [!NOTE]
 > The Material System doesn't immediately improve GPU performance—it's an **architectural improvement** that enables future optimizations like material sorting and instancing.
@@ -1486,7 +1761,7 @@ void RenderSceneObjects()
 
 ### Parameter Management
 
-1. **Set once, bind many**: Set view/projection matrices once per frame, not per object
+1. **Set once, bind many**: Set view/projection matrices once per pass, not per object
 2. **Group by frequency**: Separate per-frame, per-material, and per-object parameters
 3. **Default values**: Always set sensible defaults in material constructors
 
@@ -1514,7 +1789,7 @@ void RenderSceneObjects()
 
 > **Part XII (Chapters 43-50)** builds on the Material System to create three swappable render paths (Forward, Forward+, Deferred) and screen-space effects (SSAO, SSR). The material/renderer separation established here ensures each render path can use PBRMaterial without storing inappropriate state.
 
-> In **Chapter 51: ECS with EnTT**, we'll create a `MeshRendererComponent` that stores a `std::shared_ptr<Material>`. The renderer will iterate over entities with `MeshRendererComponent` and call `material->Bind()` for each.
+> In **Chapter 51: ECS with EnTT**, we'll create a `MeshRendererComponent` that stores a `std::shared_ptr<RenderMaterial>`. The renderer will iterate over entities with `MeshRendererComponent` and call `material->Bind()` for each.
 
 > **Chapter 52: Core Components** will introduce `MaterialComponent` as a reusable building block, enabling material assignment in the scene editor.
 
@@ -1531,18 +1806,14 @@ At this point, your engine has:
 **Material abstraction** that encapsulates shader + parameters + textures
 **Type-safe parameters** using C++17 `std::variant` for compile-time safety
 **PBRMaterial class** pre-configured for metallic-roughness workflow
-**UnlitMaterial class** for UI and debug rendering
+**UnlitMaterial class** for debug rendering
 **MaterialFactory** with convenient presets (Gold, Chrome, Plastic)
-**Clean render interface**: `material->Bind()` replaces 15+ manual uniform calls
+**Clean render interface**: `material->Bind()` uploads all surface uniforms and textures
 **Lower hemisphere fallback** prevents black reflections on flat metallic surfaces
 
 **Architectural comparison**:
 - **Before**: Shader uniforms scattered across render code
-- **After**: RenderMaterials encapsulate all rendering state
-
-**Code cleanup**:
-- **Before**: 30+ lines per object for uniform setup
-- **After**: 5-10 lines with material interface
+- **After**: RenderMaterials encapsulate the surface properties and their textures
 
 The Material System is the **bridge** between manual rendering (Chapters 1-41) and the composable SceneRenderer architecture (Chapter 43+). You now have the abstraction layer needed for swappable render paths and screen-space effects.
 
