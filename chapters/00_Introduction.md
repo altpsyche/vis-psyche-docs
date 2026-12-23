@@ -8,8 +8,10 @@
 
 This book takes you from an empty folder to a working engine capable of:
 
-- Rendering textured, lit 3D models
+- Rendering textured, lit 3D models with physically based materials
 - Loading industry-standard glTF files
+- Shadows, skyboxes, and image-based lighting
+- HDR post-processing: bloom, tone mapping, and color grading
 - Interactive camera controls
 - Real-time debug UI
 
@@ -38,10 +40,12 @@ VizPsyche/
 ├── VizEngine/                 ← The engine (DLL)
 │   ├── src/VizEngine/
 │   │   ├── Core/              ← Camera, Mesh, Scene, Model
+│   │   ├── Events/            ← Window and input events
 │   │   ├── OpenGL/            ← Buffer, Shader, Texture wrappers
+│   │   ├── Renderer/          ← Materials, shadows, post-processing
 │   │   └── GUI/               ← ImGui integration
-│   ├── vendor/                ← Third-party libraries
-│   └── resources/             ← Shaders, textures
+│   ├── src/resources/         ← Shaders, textures
+│   └── vendor/                ← Third-party libraries
 ├── Sandbox/                   ← Your application (uses the engine)
 └── CMakeLists.txt             ← Build system
 ```
@@ -69,6 +73,10 @@ VizPsyche/
 - **Lighting** — Blinn-Phong illumination model
 - **Model Loading** — glTF format with PBR materials
 - **Input** — Keyboard, mouse, camera controls
+- **Shadows & Environment** — Shadow mapping, cubemaps, skyboxes
+- **Physically Based Rendering** — Cook-Torrance, image-based lighting
+- **Post-Processing** — HDR, bloom, color grading
+- **Render Architecture** — Material system, scene renderer, light management
 
 ---
 
@@ -78,13 +86,15 @@ Before starting, ensure you have:
 
 | Requirement | Version | Check Command |
 |-------------|---------|---------------|
-| **Windows** | 10 or 11 | – |
-| **Visual Studio** | 2022 (17.0+) | Open VS Installer |
-| **CMake** | 3.16+ | `cmake --version` |
+| **Operating system** | Windows 10/11 or Linux | – |
+| **Compiler (Windows)** | Visual Studio 2022 (17.0+) | Open VS Installer |
+| **Compiler (Linux)** | GCC 11+ or Clang 14+ | `g++ --version` |
+| **CMake** | 3.21+ | `cmake --version` |
 | **Git** | 2.30+ | `git --version` |
+| **GPU and driver** | OpenGL 4.6 | Chapter 2 prints the version |
 
 > [!IMPORTANT]
-> **Visual Studio Workload Required:** During installation, select **"Desktop development with C++"** workload.
+> **Visual Studio Workload Required:** On Windows, select the **"Desktop development with C++"** workload during installation.
 
 If you're missing any of these, **Chapter 1** walks through installation.
 
@@ -122,6 +132,10 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part VI** (Ch 18–20) | glTF models load and display |
 | **Part VII** (Ch 21–22) | Fly-camera with WASD + mouse |
 | **Part VIII** (Ch 23–26) | Engine/App separation, events |
+| **Part IX** (Ch 27–31) | Framebuffers, shadows, HDR skybox |
+| **Part X** (Ch 32–35) | Outlines, transparency, normal maps, instancing |
+| **Part XI** (Ch 36–42b) | PBR, image-based lighting, bloom, color grading, materials |
+| **Part XII** (Ch 43–44) | Scene renderer, any number of point lights |
 
 ### Architecture Evolution after Part VIII
 
@@ -161,8 +175,15 @@ Part VIII: Separated Concerns
 
 ## Platform Note
 
+The book covers two setups:
+
+- **Windows** with Visual Studio 2022
+- **Linux** with GCC or Clang
+
+The code is the same on both. Where a command differs, both versions are shown. On Windows, type the commands in **PowerShell**.
+
 > [!CAUTION]
-> **This book targets Windows with Visual Studio 2022.** The engine architecture (CMake, OpenGL) supports cross-platform development, but platform-specific code is Windows-only for now. Future appendices may cover Linux and macOS.
+> **macOS is not supported.** The engine needs OpenGL 4.6, and macOS stops at OpenGL 4.1.
 
 ---
 
@@ -214,6 +235,33 @@ Part VIII: Application Lifecycle
 ├── Ch 25: Event System
 └── Ch 26: Advanced Lifecycle
 
+Part IX: Advanced Techniques
+├── Ch 27: Framebuffers
+├── Ch 28: Advanced Texture Configuration
+├── Ch 29: Shadow Mapping
+├── Ch 30: Cubemaps and HDR
+└── Ch 31: Skybox Rendering
+
+Part X: OpenGL Essentials
+├── Ch 32: Depth & Stencil Testing
+├── Ch 33: Blending & Transparency
+├── Ch 34: Normal Mapping
+└── Ch 35: Instancing
+
+Part XI: Physically Based Rendering
+├── Ch 36: PBR Theory
+├── Ch 37: PBR Implementation
+├── Ch 38: Image-Based Lighting
+├── Ch 39: HDR Pipeline
+├── Ch 40: Bloom
+├── Ch 41: Color Grading
+├── Ch 42: Material System
+└── Ch 42b: glTF Material Maps
+
+Part XII: Multi-Path Rendering & Screen-Space Effects
+├── Ch 43: Scene Renderer Architecture
+└── Ch 44: Light Management & SSBOs
+
 Appendices
 └── A: Code Reference
 ```
@@ -247,13 +295,20 @@ When modifying existing files, we show `diff` blocks:
  )
 ```
 
+Add the lines marked `+` and delete the lines marked `-`. The other lines are already in your file and show where the change goes. A line with only `...` means some unchanged code is left out.
+
 ### Commands
 
-Terminal commands are shown with the shell prompt:
+Terminal commands are shown in their own blocks. Building differs slightly between the platforms, so both versions are given:
 
 ```bash
+# Windows
 cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Debug
+
+# Linux
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
 ```
 
 ### Callouts

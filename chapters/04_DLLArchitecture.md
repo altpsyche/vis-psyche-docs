@@ -50,7 +50,7 @@ target_include_directories(VizEngine
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include
 )
@@ -71,9 +71,17 @@ endif()
 
 # Link Libraries
 target_link_libraries(VizEngine
-    PRIVATE glfw $<$<PLATFORM_ID:Windows>:opengl32>
+    PRIVATE
+        glfw
+        $<$<PLATFORM_ID:Windows>:opengl32>
+        $<$<PLATFORM_ID:Linux>:GL>
 )
 ```
+
+`SHARED` makes a DLL on Windows and a `.so` shared library on Linux. The book says "DLL" for both.
+
+> [!NOTE]
+> The GLM include path ends in `glm/glm`, not `glm`. The repository keeps its headers in an inner `glm` folder, and pointing at that folder lets us write `#include "glm.hpp"`.
 
 ---
 
@@ -110,6 +118,7 @@ target_link_libraries(VizEngine
 
 #pragma once
 
+#include <memory>
 #include "Core.h"
 
 namespace VizEngine
@@ -230,8 +239,6 @@ namespace VizEngine
 
 #include "Application.h"
 
-std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication();
-
 int main()
 {
     auto app = VizEngine::CreateApplication();
@@ -273,16 +280,9 @@ set(SANDBOX_SOURCES src/SandboxApp.cpp)
 add_executable(Sandbox ${SANDBOX_SOURCES})
 
 target_link_libraries(Sandbox PRIVATE VizEngine)
-
-# Copy DLL
-if(WIN32)
-    add_custom_command(TARGET Sandbox POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:VizEngine>
-            $<TARGET_FILE_DIR:Sandbox>
-    )
-endif()
 ```
+
+Windows looks for a DLL next to the program that needs it. We don't have to copy anything, because `CMAKE_RUNTIME_OUTPUT_DIRECTORY` in the root `CMakeLists.txt` already puts `VizEngine.dll` and `Sandbox.exe` in the same folder.
 
 ---
 
@@ -313,10 +313,15 @@ std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication()
 ## Step 8: Build and Run
 
 ```bash
-cd C:\dev\VizPsyche
+# Windows
 cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Debug
 .\build\bin\Debug\Sandbox.exe
+
+# Linux
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/bin/Sandbox
 ```
 
 Expected output:
@@ -327,7 +332,7 @@ Expected output:
 [VizEngine] OpenGL 4.6.0 ...
 ```
 
-Press Escape to close.
+An empty dark window opens. Press Escape to close it.
 
 ---
 
@@ -359,7 +364,7 @@ Press Escape to close.
 
 | Problem | Solution |
 |---------|----------|
-| "VizEngine.dll not found" | Check post-build copy command |
+| "VizEngine.dll not found" | Check `CMAKE_RUNTIME_OUTPUT_DIRECTORY` in the root `CMakeLists.txt` |
 | "unresolved external" | Add `VizEngine_API` to class |
 | Submodule empty | `git submodule update --init` |
 

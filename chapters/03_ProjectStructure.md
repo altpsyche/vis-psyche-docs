@@ -22,20 +22,23 @@ Restructure the Hello Triangle into a proper project layout with Git submodules 
 ## Step 1: Create Directory Structure
 
 ```bash
-cd C:\dev\VizPsyche
-
 # Create engine directories
 mkdir -p VizEngine/src/VizEngine
-mkdir -p VizEngine/include
 mkdir -p VizEngine/vendor
 
 # Create application directory
 mkdir -p Sandbox/src
 
 # Move GLAD to engine
-move include VizEngine/include
-move src/glad.c VizEngine/src/glad.c
+mv include VizEngine/include
+mv src/glad.c VizEngine/src/glad.c
+
+# Remove the Hello Triangle source and, on Windows, the downloaded GLFW
+rm -r src
+rm -r vendor
 ```
+
+These commands work in PowerShell and in a Linux shell. On Linux there is no `vendor` folder yet, so skip the last line.
 
 After restructuring:
 
@@ -66,6 +69,19 @@ Instead of manually downloading, use Git submodules:
 
 ```bash
 git submodule add https://github.com/glfw/glfw.git VizEngine/vendor/glfw
+```
+
+From now on we build GLFW from source. On Linux this needs the X11 and Wayland development packages:
+
+```bash
+# Debian, Ubuntu
+sudo apt install libwayland-dev libxkbcommon-dev xorg-dev
+
+# Fedora
+sudo dnf install wayland-devel libxkbcommon-devel libXcursor-devel libXi-devel libXinerama-devel libXrandr-devel
+
+# Arch
+sudo pacman -S wayland libxkbcommon libxcursor libxi libxinerama libxrandr
 ```
 
 ### Add GLM (Math Library)
@@ -133,6 +149,9 @@ if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             RESULT_VARIABLE GIT_SUBMOD_RESULT
         )
+        if(NOT GIT_SUBMOD_RESULT EQUAL "0")
+            message(WARNING "git submodule update failed: ${GIT_SUBMOD_RESULT}")
+        endif()
     endif()
 endif()
 
@@ -158,6 +177,9 @@ message(STATUS "  Version: ${PROJECT_VERSION}")
 message(STATUS "  C++ Standard: ${CMAKE_CXX_STANDARD}")
 message(STATUS "")
 ```
+
+> [!NOTE]
+> The project does not configure yet: `VizEngine/` and `Sandbox/` have no `CMakeLists.txt`. Chapter 4 adds both, and the build works again at the end of that chapter.
 
 ---
 

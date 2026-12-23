@@ -75,7 +75,7 @@ target_include_directories(VizEngine
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm/glm>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/vendor/spdlog/include>  # NEW
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include
@@ -98,7 +98,8 @@ target_compile_definitions(VizEngine
 if(MSVC)
     target_compile_options(VizEngine PRIVATE
         /W4
-        /utf-8
+        /utf-8              # Required by spdlog
+        /Zc:preprocessor    # Required for __VA_OPT__ in Log.h
         /wd4251
         /wd4275
     )
@@ -115,7 +116,22 @@ target_link_libraries(VizEngine
     PRIVATE
         glfw
         $<$<PLATFORM_ID:Windows>:opengl32>
+        $<$<PLATFORM_ID:Linux>:GL>
 )
+```
+
+The Sandbox will include `Log.h` too, so it needs the same compiler options.
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+ target_link_libraries(Sandbox PRIVATE VizEngine)
++
++if(MSVC)
++    target_compile_options(Sandbox PRIVATE /W4 /utf-8 /Zc:preprocessor)
++else()
++    target_compile_options(Sandbox PRIVATE -Wall -Wextra -Wpedantic)
++endif()
 ```
 
 ---
@@ -235,14 +251,11 @@ The logging system includes assertion macros for enforcing invariants during dev
 
 **Example usage:**
 ```cpp
-Renderer& Engine::GetRenderer()
-{
-    VP_CORE_ASSERT(m_Renderer, "Renderer not initialized. Call Init() and verify success.");
-    return *m_Renderer;
-}
+GLFWwindow* window = glfwCreateWindow(1280, 720, "VizEngine", nullptr, nullptr);
+VP_CORE_ASSERT(window, "Window not created. Check the OpenGL version.");
 
 // Can also be used without message:
-VP_CORE_ASSERT(m_Window);
+VP_CORE_ASSERT(window);
 ```
 
 **Key behaviors:**
@@ -354,8 +367,6 @@ Initialize logging before creating the application.
 #include "Application.h"
 #include "Log.h"
 
-std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication();
-
 int main()
 {
     // Initialize logging FIRST
@@ -364,11 +375,11 @@ int main()
 
     // Create and run application (ownership transferred via unique_ptr)
     auto app = VizEngine::CreateApplication();
-    app->Run();
-    // No delete needed - unique_ptr handles cleanup automatically
+    int result = app->Run();
+    app.reset();  // Destroy the application before the last log message
 
     VP_CORE_INFO("VizEngine shutdown");
-    return 0;
+    return result;
 }
 ```
 
@@ -401,7 +412,7 @@ namespace VizEngine
         VP_CORE_TRACE("Application destructor");
     }
 
-    void Application::Run()
+    int Application::Run()
     {
         VP_CORE_INFO("Starting main loop...");
 
@@ -409,7 +420,7 @@ namespace VizEngine
         if (!glfwInit())
         {
             VP_CORE_CRITICAL("Failed to initialize GLFW!");
-            return;
+            return -1;
         }
         VP_CORE_TRACE("GLFW initialized");
 
@@ -424,7 +435,7 @@ namespace VizEngine
         {
             VP_CORE_CRITICAL("Failed to create window!");
             glfwTerminate();
-            return;
+            return -1;
         }
         VP_CORE_INFO("Window created: 1280x720");
 
@@ -434,7 +445,7 @@ namespace VizEngine
         if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
         {
             VP_CORE_CRITICAL("Failed to initialize GLAD!");
-            return;
+            return -1;
         }
         VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
 
@@ -455,6 +466,7 @@ namespace VizEngine
 
         glfwTerminate();
         VP_CORE_INFO("Main loop ended");
+        return 0;
     }
 
 }  // namespace VizEngine
@@ -500,8 +512,13 @@ std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication()
 ## Step 8: Build and Run
 
 ```bash
+# Windows
 cmake --build build --config Debug
 .\build\bin\Debug\Sandbox.exe
+
+# Linux
+cmake --build build
+./build/bin/Sandbox
 ```
 
 ---
@@ -526,8 +543,8 @@ After pressing Escape:
 
 ```
 [HH:MM:SS] [VizPsyche] [info] Main loop ended
-[HH:MM:SS] [VizPsyche] [trace] Application destructor
 [HH:MM:SS] [Client] [info] Sandbox destroyed!
+[HH:MM:SS] [VizPsyche] [trace] Application destructor
 [HH:MM:SS] [VizPsyche] [info] VizEngine shutdown
 ```
 
@@ -608,6 +625,7 @@ git commit -m "Chapter 5: Logging system with spdlog"
 | "spdlog/spdlog.h not found" | Include path wrong | Check spdlog submodule and CMake include dirs |
 | No output / blank console | Log not initialized | Ensure `Log::Init()` called in EntryPoint |
 | "unresolved external symbol Log" | Static members not defined | Ensure Log.cpp has static member definitions |
+| Many "ISO C forbids conversion" warnings (Linux) | `-Wpedantic` checks the generated `glad.c` | Harmless, ignore them |
 | Colors don't show | Windows terminal issue | Use Windows Terminal or enable ANSI in cmd |
 
 ---

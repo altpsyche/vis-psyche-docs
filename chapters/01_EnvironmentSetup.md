@@ -10,13 +10,27 @@ Before writing any engine code, we need a properly configured development enviro
 
 | Tool | Purpose | Minimum Version |
 |------|---------|-----------------|
-| **Visual Studio 2022** | C++ compiler and IDE | 17.0 |
-| **CMake** | Build system generator | 3.16 |
+| **Visual Studio 2022** (Windows) | C++ compiler and IDE | 17.0 |
+| **GCC** or **Clang** (Linux) | C++ compiler | GCC 11 or Clang 14 |
+| **CMake** | Build system generator | 3.21 |
 | **Git** | Version control | 2.30 |
+
+On **Windows**, follow Steps 1 to 3. On **Linux**, install everything with your package manager, then go to Step 4:
+
+```bash
+# Debian, Ubuntu
+sudo apt install build-essential cmake git
+
+# Fedora
+sudo dnf install gcc-c++ cmake git
+
+# Arch
+sudo pacman -S base-devel cmake git
+```
 
 ---
 
-## Step 1: Install Visual Studio 2022
+## Step 1: Install Visual Studio 2022 (Windows)
 
 Visual Studio provides the C++ compiler (MSVC) and debugger.
 
@@ -55,7 +69,7 @@ Microsoft (R) C/C++ Optimizing Compiler Version 19.xx.xxxxx for x64
 
 ---
 
-## Step 2: Install CMake
+## Step 2: Install CMake (Windows)
 
 CMake generates Visual Studio project files from our `CMakeLists.txt`.
 
@@ -85,11 +99,11 @@ Expected output:
 cmake version 3.28.1
 ```
 
-(Version should be 3.16 or higher)
+(Version should be 3.21 or higher. The Visual Studio 2022 generator does not exist in older versions.)
 
 ---
 
-## Step 3: Install Git
+## Step 3: Install Git (Windows)
 
 Git manages our source code and downloads dependencies via submodules.
 
@@ -133,11 +147,18 @@ C:\Users\John Doe\My Projects\VizPsyche   ← Spaces cause issues
 ### Create the Directory
 
 ```bash
+# Windows
 mkdir C:\dev
 cd C:\dev
 mkdir VizPsyche
 cd VizPsyche
+
+# Linux
+mkdir -p ~/dev/VizPsyche
+cd ~/dev/VizPsyche
 ```
+
+Every later command in this book runs from this folder, the **project root**.
 
 ### Initialize Git Repository
 
@@ -150,6 +171,8 @@ You should see:
 ```
 Initialized empty Git repository in C:/dev/VizPsyche/.git/
 ```
+
+(On Linux, the path starts with your home directory.)
 
 ---
 
@@ -168,7 +191,7 @@ git config user.email "your.email@example.com"
 
 Create a file to exclude build artifacts from version control.
 
-**Create `C:\dev\VizPsyche\.gitignore`:**
+**Create `VizPsyche/.gitignore`:**
 
 ```gitignore
 # Build directories
@@ -190,6 +213,9 @@ cmake-build-*/
 *.pdb
 *.ilk
 *.exp
+*.o
+*.so
+*.a
 
 # OS files
 Thumbs.db
@@ -214,10 +240,11 @@ Before proceeding, verify each tool:
 
 | Check | Command | Expected Result |
 |-------|---------|-----------------|
-| MSVC compiler | `cl` (in Developer Command Prompt) | Shows compiler version |
-| CMake | `cmake --version` | Version 3.16+ |
+| Compiler (Windows) | `cl` (in Developer Command Prompt) | Shows compiler version |
+| Compiler (Linux) | `g++ --version` or `clang++ --version` | GCC 11+ or Clang 14+ |
+| CMake | `cmake --version` | Version 3.21+ |
 | Git | `git --version` | Version 2.30+ |
-| Project directory | `cd C:\dev\VizPsyche` | Directory exists |
+| Project directory | `cd C:\dev\VizPsyche` or `cd ~/dev/VizPsyche` | Directory exists |
 | Git initialized | `git status` | Shows "On branch main/master" |
 
 ---
@@ -238,8 +265,8 @@ Before proceeding, verify each tool:
 **Milestone: Environment Ready**
 
 You should have:
-- Visual Studio 2022 with C++ workload
-- CMake 3.16+ accessible from terminal
+- A C++20 compiler: Visual Studio 2022 with the C++ workload, GCC, or Clang
+- CMake 3.21+ accessible from terminal
 - Git 2.30+ accessible from terminal
 - Empty `VizPsyche` project directory with Git initialized
 - `.gitignore` committed

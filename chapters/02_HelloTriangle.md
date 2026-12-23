@@ -58,11 +58,26 @@ VizPsyche/
 
 GLFW handles window creation and input.
 
-### Download Pre-built Binaries
+### Linux: Install the Package
+
+```bash
+# Debian, Ubuntu
+sudo apt install libglfw3-dev
+
+# Fedora
+sudo dnf install glfw-devel
+
+# Arch
+sudo pacman -S glfw
+```
+
+CMake finds the package by itself, so you can go on to Step 3.
+
+### Windows: Download Pre-built Binaries
 
 1. Go to [glfw.org/download](https://www.glfw.org/download.html)
 2. Download **64-bit Windows binaries**
-3. Extract to `VizPsyche/vendor/glfw-3.3.x/`
+3. Extract the ZIP, rename the folder to `glfw-` plus its version, and move it to `VizPsyche/vendor/`. The examples use `glfw-3.3.9`.
 
 Your structure:
 
@@ -103,11 +118,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Output directory
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# Find GLFW library (adjust path if different version)
-set(GLFW_DIR ${CMAKE_SOURCE_DIR}/vendor/glfw-3.3.9)
-set(GLFW_INCLUDE ${GLFW_DIR}/include)
-set(GLFW_LIB ${GLFW_DIR}/lib-vc2022/glfw3.lib)
-
 # Source files
 set(SOURCES
     src/main.cpp
@@ -120,18 +130,21 @@ add_executable(HelloTriangle ${SOURCES})
 # Include directories
 target_include_directories(HelloTriangle PRIVATE
     ${CMAKE_SOURCE_DIR}/include
-    ${GLFW_INCLUDE}
 )
 
-# Link libraries
-target_link_libraries(HelloTriangle PRIVATE
-    ${GLFW_LIB}
-    opengl32
-)
-
-# Windows-specific
 if(WIN32)
+    # Use the downloaded GLFW (adjust path if different version)
+    set(GLFW_DIR ${CMAKE_SOURCE_DIR}/vendor/glfw-3.3.9)
+    target_include_directories(HelloTriangle PRIVATE ${GLFW_DIR}/include)
+    target_link_libraries(HelloTriangle PRIVATE
+        ${GLFW_DIR}/lib-vc2022/glfw3.lib
+        opengl32
+    )
     target_compile_definitions(HelloTriangle PRIVATE NOMINMAX)
+else()
+    # Use the installed GLFW package. GLAD needs the dl library to find OpenGL.
+    find_package(glfw3 3.3 REQUIRED)
+    target_link_libraries(HelloTriangle PRIVATE glfw ${CMAKE_DL_LIBS})
 endif()
 ```
 
@@ -178,6 +191,7 @@ void main()
 // Callback for window resize
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
+    (void)window;  // Unused
     glViewport(0, 0, width, height);
 }
 
@@ -354,21 +368,35 @@ int main()
 ### Generate Build Files
 
 ```bash
-cd C:\dev\VizPsyche
+# Windows
 cmake -B build -G "Visual Studio 17 2022"
+
+# Linux
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
 ```
 
 ### Build
 
 ```bash
+# Windows
 cmake --build build --config Debug
+
+# Linux
+cmake --build build
 ```
 
 ### Run
 
 ```bash
+# Windows
 .\build\bin\Debug\HelloTriangle.exe
+
+# Linux
+./build/bin/HelloTriangle
 ```
+
+> [!NOTE]
+> Visual Studio keeps Debug and Release builds side by side, so its programs land in `build/bin/Debug/`. On Linux, the build type is chosen when you configure, and programs land directly in `build/bin/`.
 
 ---
 
@@ -412,7 +440,7 @@ VizPsyche/
 ├── src/
 │   ├── glad.c
 │   └── main.cpp
-└── vendor/
+└── vendor/                   ← Windows only
     └── glfw-3.3.9/
         ├── include/
         └── lib-vc2022/
@@ -434,6 +462,7 @@ git commit -m "Chapter 2: Hello Triangle renders"
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | "Cannot find glfw3.lib" | Wrong GLFW path in CMake | Check `GLFW_DIR` matches your extracted folder |
+| "Could not find glfw3" (Linux) | GLFW package missing | Install the package from Step 2 |
 | Black window, no triangle | Shader error | Check console for compilation errors |
 | "Failed to initialize GLAD" | Context not created | Ensure `glfwMakeContextCurrent()` called before GLAD |
 | Window immediately closes | Missing render loop | Ensure `while (!glfwWindowShouldClose)` loop exists |
