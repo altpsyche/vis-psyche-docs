@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 47, VizPsyche has:
+As of Chapter 48, VizPsyche has:
 
 ### Core Systems
 - CMake build system (cross-platform ready)
@@ -74,6 +74,7 @@ As of Chapter 47, VizPsyche has:
 - DeferredRenderPath — G-buffer geometry pass, tiled lighting in screen space, forward pass for instanced and transparent objects (Ch47)
 - ShadowPass — shadow map generation from directional light perspective
 - DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
+- SSAOEffect — screen-space ambient occlusion with a bilateral blur; the render paths run it before their lighting (Ch48)
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
@@ -173,6 +174,7 @@ As of Chapter 47, VizPsyche has:
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
+| `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
@@ -189,10 +191,13 @@ As of Chapter 47, VizPsyche has:
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
-| `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47) |
+| `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48) |
 | `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path (Ch47) |
 | `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
 | `resources/shaders/deferred_lighting.shader` | Fullscreen lighting pass of the deferred path (Ch47) |
+| `resources/shaders/view_position.glsl` | View-space position from depth, included by the SSAO shaders (Ch48) |
+| `resources/shaders/ssao.shader` | Hemisphere samples tested against the depth buffer (Ch48) |
+| `resources/shaders/ssao_blur.shader` | Bilateral blur of the ambient occlusion (Ch48) |
 | `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
 | `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
@@ -369,7 +374,9 @@ VizEngine (namespace)
 │   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   ├── GetShadowPass() → ShadowPass*
 │   │   ├── SetEnableDepthPrepass(), GetEnableDepthPrepass() [Ch45]
-│   │   └── GetDepthPrepass() → DepthNormalPrepass* [Ch45]
+│   │   ├── GetDepthPrepass() → DepthNormalPrepass* [Ch45]
+│   │   ├── SetEnableSSAO(), GetEnableSSAO() [Ch48]
+│   │   └── GetSSAO() → SSAOEffect* [Ch48]
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
@@ -393,6 +400,12 @@ VizEngine (namespace)
 │   │   ├── ShadowPass(resolution = 2048)
 │   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
 │   │   ├── IsValid(), GetResolution(), GetShadowMap()
+│   │
+│   ├── SSAOEffect [Ch48]
+│   │   ├── SSAOEffect(width, height), MaxSamples = 64
+│   │   ├── Process(camera, renderer, quad, depth, normals) → shared_ptr<Texture>
+│   │   ├── OnResize(width, height), IsValid(), GetTexture()
+│   │   └── Set/Get: Radius, Bias, Power, SampleCount, EnableBlur
 │   │
 │   ├── DepthNormalPrepass [Ch45]
 │   │   ├── DepthNormalPrepass(width, height, depthTexture)
@@ -453,7 +466,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist as of Chapter 47. A path whose shaders fail to load logs a warning and falls back to Forward.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist since Chapter 47. A path whose shaders fail to load logs a warning and falls back to Forward.
 
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
@@ -489,6 +502,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
+| SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -672,6 +686,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | DepthNormalPrepass, early-Z, `invariant gl_Position` | [45 Depth & Normal Prepass](45_DepthNormalPrepass.md) |
 | Compute shaders, memory barriers, light range, ForwardPlusRenderPath | [46 Forward+ Rendering](46_ForwardPlusRendering.md) |
 | G-buffer, MRT, position from depth, shader `#include`, DeferredRenderPath | [47 Deferred Rendering](47_DeferredRendering.md) |
+| Ambient occlusion, hemisphere sampling, bilateral blur, SSAOEffect | [48 SSAO](48_SSAO.md) |
 
 ---
 

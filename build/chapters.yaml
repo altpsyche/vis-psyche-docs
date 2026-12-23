@@ -52,6 +52,7 @@ chapters:
   - chapters/45_DepthNormalPrepass.md
   - chapters/46_ForwardPlusRendering.md
   - chapters/47_DeferredRendering.md
+  - chapters/48_SSAO.md
 
 appendices:
   - chapters/A_Reference.md

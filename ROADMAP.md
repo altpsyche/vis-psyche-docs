@@ -19,13 +19,13 @@
 
 ## Current State
 
-At the end of Chapter 47, the engine contains:
+At the end of Chapter 48, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Camera, Input, Light, Material, Mesh, Model, Scene, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
@@ -137,19 +137,18 @@ At the end of Chapter 47, the engine contains:
 | 45 | Depth & Normal Prepass | Multi-pass foundation, early-Z, shared depth texture, world-space normals, invariant positions | Complete
 | 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers, light range | Complete
 | 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass, shader includes | Complete
-| 48 | SSAO | Screen-space ambient occlusion, hemisphere sampling, bilateral blur | Planned
+| 48 | SSAO | Screen-space ambient occlusion, hemisphere sampling, bilateral blur | Complete
 | 49 | Screen-Space Reflections | Ray marching, roughness-based blending, IBL fallback | Planned
-| 50 | Render Path Comparison | Split-screen comparison, GPU timer queries, performance analysis | Planned
+| 50 | Render Path Comparison | Split-screen comparison, GPU timer queries, performance analysis, Sandbox UI cleanup | Planned
 
 > **Why Scene Renderer First?** Before implementing new rendering techniques (Forward+, Deferred, SSAO, SSR), we extract the monolithic render code from SandboxApp into a composable SceneRenderer with swappable render paths. This architecture (Strategy Pattern) ensures each new technique plugs in cleanly without duplicating pipeline code.
 
 **What the planned chapters still need**
 
-The engine at the end of Chapter 47 does not have these yet. Each chapter introduces what it needs.
+The engine at the end of Chapter 48 does not have these yet. Each chapter introduces what it needs.
 
-- **Ch 48**: the prepass normals are in world space, and its depth texture is also attached to the HDR framebuffer, so SSAO must draw into a framebuffer of its own. `PostProcessPipeline` has no place for an effect before bloom. The SSAO result must reach the ambient term in the lighting shader, not the finished image. That term is in `pbr_lighting.glsl` for all three paths (Ch 47), but `instanced.shader` has its own. In the deferred path, depth and normals exist only after the geometry pass, so SSAO must run inside `Execute()`, before the lighting pass.
-- **Ch 49**: reflections need roughness and metallic per pixel. The G-buffer has them in its material texture, except for instanced objects (alpha 0), but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
-- **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new.
+- **Ch 49**: `view_position.glsl` (Ch 48) gives the view-space position of a pixel. Reflections need roughness and metallic per pixel. The G-buffer has them in its material texture, except for instanced objects (alpha 0), but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
+- **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new. The chapter also removes the "Offscreen Render" preview (F2) from the Sandbox: the split screen replaces it, and it draws the whole scene a second time with the plain forward shader, which would distort any frame rate comparison. It also tidies the Sandbox UI, which has one window per feature and no default positions, so the windows open on top of each other: one settings window with collapsible sections, one window for the debug views (shadow map, normals, G-buffer, heatmap), and an overlay with frame rate, active path and GPU timings. `UIManager` needs a way to set default window positions.
 
 > **Why Three Render Paths?** Each path has distinct strengths: Forward is simple and handles transparency well, Forward+ scales to hundreds of lights via compute shader culling, Deferred provides free depth+normals for screen-space effects. Comparing all three teaches when to use each in production.
 
@@ -246,6 +245,10 @@ The engine at the end of Chapter 47 does not have these yet. Each chapter introd
 | 81 | Viewport and Gizmos | Framebuffer viewport, transform handles | Planned
 | 82 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
 | 83 | Undo System | Command pattern, history, macros | Planned
+
+**What the planned chapters still need**
+
+- **Ch 78**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
 
 **Deliverable**: Functional level editor with asset management.
 

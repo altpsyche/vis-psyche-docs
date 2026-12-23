@@ -2246,7 +2246,7 @@ All three paths light the scene, but their ambient light is flat: a corner recei
 
 **Chapter 48: SSAO** darkens the places where little ambient light arrives. It works in screen space from depth and normals. Every path can provide them now, either from the prepass or from the G-buffer.
 
-> **Next:** Chapter 48: SSAO (planned)
+> **Next:** [Chapter 48: SSAO](48_SSAO.md)
 
 > **Previous:** [Chapter 46: Forward+ Rendering](46_ForwardPlusRendering.md)
 

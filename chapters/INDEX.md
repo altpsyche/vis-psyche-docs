@@ -78,7 +78,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 45: Depth & Normal Prepass](45_DepthNormalPrepass.md)
 - [Chapter 46: Forward+ Rendering](46_ForwardPlusRendering.md)
 - [Chapter 47: Deferred Rendering](47_DeferredRendering.md)
-- Chapter 48: SSAO (planned)
+- [Chapter 48: SSAO](48_SSAO.md)
 - Chapter 49: Screen-Space Reflections (planned)
 - Chapter 50: Render Path Comparison (planned)
 
