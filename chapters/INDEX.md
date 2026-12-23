@@ -70,6 +70,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 40: Bloom](40_Bloom.md)
 - [Chapter 41: Color Grading](41_ColorGrading.md)
 - [Chapter 42: Material System](42_MaterialSystem.md)
+- [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
 
 ### Part XII: Multi-Path Rendering & Screen-Space Effects
 - [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)

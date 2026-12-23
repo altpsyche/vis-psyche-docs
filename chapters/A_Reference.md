@@ -161,7 +161,7 @@ As of Chapter 43, VizPsyche has:
 | `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → render path → skybox → outlines → post-process (Ch43) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
@@ -177,7 +177,8 @@ As of Chapter 43, VizPsyche has:
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | Cook-Torrance PBR with IBL and shadows |
-| `resources/shaders/depth.shader` | Shadow map depth-only pass |
+| `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
+| `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
 | `resources/shaders/outline.shader` | Stencil-based object outline |
 | `resources/shaders/instanced.shader` | Hardware-instanced PBR variant |
 | `resources/shaders/equirect_to_cube.shader` | Equirectangular HDR → cubemap |
@@ -252,6 +253,7 @@ VizEngine (namespace)
 │   ├── MeshPtr                        [Ch15]
 │   ├── ObjectTransform                [Ch15]
 │   ├── Color, TexturePtr              [Ch15] — direct material (Option 1)
+│   ├── Normal/MetallicRoughness/OcclusionTexturePtr [Ch42b]
 │   ├── Roughness, Metallic            [Ch17] — PBR direct properties
 │   ├── MaterialRef (shared_ptr)       [Ch42] — production material (Option 2)
 │   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
@@ -606,7 +608,9 @@ cmake --build build --config Debug
 | Bloom, threshold, dual kawase blur | [40 Bloom](40_Bloom.md) |
 | Color grading, 3D LUT, Texture3D | [41 Color Grading](41_ColorGrading.md) |
 | RenderMaterial, PBRMaterial, MaterialFactory | [42 Material System](42_MaterialSystem.md) |
+| Normal, metallic-roughness and occlusion maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
 | SceneRenderer, RenderPath, ShadowPass, PostProcessPipeline | [43 Scene Renderer Architecture](43_SceneRendererArchitecture.md) |
+| ShaderStorageBuffer, LightManager, instanced shadows | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
 
 ---
 

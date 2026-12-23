@@ -828,6 +828,11 @@ namespace VizEngine
 		else
 			material.SetAlbedoTexture(nullptr);
 
+		// glTF material maps (Chapter 42b): set or cleared per object
+		material.SetNormalTexture(obj.NormalTexturePtr);
+		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+		material.SetAOTexture(obj.OcclusionTexturePtr);
+
 		// Bind material: shader + textures + PBR uniform upload
 		material.Bind();
 
@@ -1658,6 +1663,11 @@ namespace VizEngine
 			else
 				m_PBRMaterial->SetAlbedoTexture(nullptr);
 
+			// glTF material maps (Chapter 42b): set or cleared per object
+			m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
+			m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+			m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+
 			// Bind material (shader + textures + PBR uniforms)
 			m_PBRMaterial->Bind();
 
@@ -1983,6 +1993,11 @@ if (m_Framebuffer && m_ShowFramebufferTexture && m_PBRMaterial)
         else
             m_PBRMaterial->SetAlbedoTexture(nullptr);
 
+        // glTF material maps (Chapter 42b): set or cleared per object
+        m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
+        m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
+        m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+
         m_PBRMaterial->Bind();
 
         glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
@@ -2198,6 +2213,6 @@ In **Chapter 44: Light Management & SSBOs**, we'll introduce Shader Storage Buff
 
 > **Next:** [Chapter 44: Light Management & SSBOs](44_LightManagementSSBOs.md)
 
-> **Previous:** [Chapter 42: Material System](42_MaterialSystem.md)
+> **Previous:** [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
 
 > **Index:** [Table of Contents](INDEX.md)

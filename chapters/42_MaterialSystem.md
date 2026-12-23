@@ -1550,11 +1550,13 @@ The Material System is the **bridge** between manual rendering (Chapters 1-41) a
 
 ## What's Next
 
+In **Chapter 42b: glTF Material Maps**, we'll put the unused `PBRMaterial` texture setters to work and bind a glTF model's normal, metallic-roughness and occlusion maps.
+
 In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths (Strategy Pattern). This is the foundation for Forward+, Deferred, and screen-space effects in Chapters 44-50.
 
 In **Chapter 51: ECS with EnTT**, we'll integrate the industry-standard EnTT library to create a proper Entity-Component System. Materials will become components attached to entities, and a RenderSystem will automatically render all entities with `MeshRendererComponent`.
 
-> **Next:** [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
+> **Next:** [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
 
 > **Previous:** [Chapter 41: Color Grading](41_ColorGrading.md)
 

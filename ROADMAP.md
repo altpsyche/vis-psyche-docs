@@ -125,14 +125,14 @@ At the end of Part XI, the engine contains:
 | 40 | Bloom | Bright pass, Gaussian blur, composite | Complete
 | 41 | Color Grading | 3D LUT, parametric controls, saturation/contrast | Complete
 | 42 | Material System | Material abstraction, parameter binding, shader variants | Complete
-| 42b | glTF Material Maps | Normal, metallic-roughness and occlusion maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Planned (code ahead of the book) |
+| 42b | glTF Material Maps | Normal, metallic-roughness and occlusion maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Complete
 
 **Part XII: Multi-Path Rendering & Screen-Space Effects** In Progress
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 43 | Scene Renderer Architecture | SceneRenderer, RenderPath strategy, ShadowPass, PostProcessPipeline | Complete
-| 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout, instanced shadow depth shader | Planned
+| 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout, instanced shadow depth shader | Complete
 | 45 | Depth & Normal Prepass | Multi-pass foundation, early-Z, depth+normal FBO | Planned
 | 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers | Planned
 | 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass | Planned

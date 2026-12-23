@@ -2,7 +2,7 @@
 
 # Chapter 44: Light Management & SSBOs
 
-Replace raw light pointer arrays with a `LightManager` that owns its data and streams point lights to the GPU via a Shader Storage Buffer Object, removing the hard cap of four lights.
+Replace raw light pointer arrays with a `LightManager` that owns its data and streams point lights to the GPU via a Shader Storage Buffer Object, removing the hard cap of four lights. Then give instanced objects shadows with a second depth shader.
 
 ---
 
@@ -68,8 +68,9 @@ uniform int u_LightCount;
 | **LightManager** | Owns `DirectionalLight` (value) and `vector<PointLight>`. Converts to `GPUPointLight`, uploads via dirty flag. |
 | **RenderPassData** update | Replace four raw pointer fields with `LightManager* Lights`. |
 | **SceneRenderer** update | Create and own `LightManager`. New API: `SetDirectionalLight(const&)`, `AddPointLight`, `ClearPointLights`. |
-| **ForwardRenderPath** update | Bind SSBO; set `u_PointLightCount` uniform. |
+| **ForwardRenderPath** update | Set `u_PointLightCount` uniform. |
 | **defaultlit.shader** update | `layout(std430, binding=0) readonly buffer LightBuffer`; tri-factor attenuation. |
+| **ShadowPass** update | `shadow_depth_instanced.shader` and a second draw loop, so instanced objects cast shadows. |
 
 ---
 
@@ -648,13 +649,13 @@ void SceneRenderer::ClearPointLights()
 
 The shadow pass doesn't read the point light SSBO, but `Bind(0)` establishes the binding point for the duration of the frame. Once `glBindBufferBase` is called, the binding persists until explicitly changed. The forward pass executes after the shadow pass and reads the already-bound SSBO—no rebind needed.
 
-`ForwardRenderPath::SetupLighting` calls `data.Lights->Bind(0)` again as a defensive measure (in case a future render path or post-process step rebinds point 0), but for the forward path it's a no-op.
+If a later pass ever rebinds point 0, the render path that reads the lights must call `data.Lights->Bind(0)` again. Nothing does that yet.
 
 ---
 
 ## Step 5: Wire ForwardRenderPath
 
-`SetupLighting` previously ran a loop building uniform strings like `"u_LightPositions[2]"`. That loop is gone. One bind call and one integer uniform replaces it.
+`SetupLighting` previously ran a loop building uniform strings like `"u_LightPositions[2]"`. That loop is gone. `SceneRenderer` has already bound the SSBO, so one integer uniform replaces it.
 
 **Modify** `VizEngine/src/VizEngine/Renderer/ForwardRenderPath.cpp`:
 
@@ -683,7 +684,6 @@ for (int i = 0; i < lightCount; ++i)
 // Just tell the shader how many entries are valid.
 if (data.Lights)
 {
-    data.Lights->Bind(0);
     shader->SetInt("u_PointLightCount", data.Lights->GetPointLightCount());
 }
 else
@@ -892,6 +892,116 @@ if (uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x))
 
 ---
 
+## Step 8: Instanced Shadows
+
+One gap is left from **Chapter 43**. `ShadowPass` skips every object with an `InstanceCount`, so the instanced cubes from **Chapter 35** float above the ground with no shadow.
+
+The reason is where the model matrix lives. `shadow_depth.shader` reads it from the `u_Model` uniform, one per draw. Instanced objects store one matrix per instance in vertex attributes 6 to 9. They need their own vertex shader.
+
+### The shader
+
+**Create** `VizEngine/src/resources/shaders/shadow_depth_instanced.shader`:
+
+```glsl
+#shader vertex
+#version 460 core
+
+// Chapter 44: shadow_depth.shader for instanced draws
+layout(location = 0) in vec4 aPos;
+
+// Per-instance model matrix, same locations as instanced.shader (Chapter 35)
+layout(location = 6) in vec4 aInstanceModel0;
+layout(location = 7) in vec4 aInstanceModel1;
+layout(location = 8) in vec4 aInstanceModel2;
+layout(location = 9) in vec4 aInstanceModel3;
+
+uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
+
+void main()
+{
+    mat4 instanceModel = mat4(
+        aInstanceModel0,
+        aInstanceModel1,
+        aInstanceModel2,
+        aInstanceModel3
+    );
+
+    gl_Position = u_LightSpaceMatrix * instanceModel * aPos;
+}
+
+
+#shader fragment
+#version 460 core
+
+void main()
+{
+    // Depth is written automatically, no color output needed
+}
+```
+
+It uses the same attribute locations as `instanced.shader`, so `LinkInstanceBuffer` needs no change.
+
+### ShadowPass.h
+
+Add a second shader next to `m_ShadowDepthShader`:
+
+```cpp
+std::shared_ptr<Shader> m_ShadowDepthShader;
+std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
+```
+
+### ShadowPass.cpp
+
+In the constructor, load it after the regular depth shader:
+
+```cpp
+// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
+m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
+if (!m_InstancedShadowDepthShader->IsValid())
+{
+    VP_CORE_ERROR("ShadowPass: Failed to load instanced shadow depth shader, instanced objects will not cast shadows");
+    m_InstancedShadowDepthShader = nullptr;
+}
+```
+
+In `Process`, replace the comment about skipped objects above the existing loop with `// Regular objects: one u_Model per draw`. The loop itself stays the same and still skips instanced objects. After it, and before `DisablePolygonOffset()`, add a second loop:
+
+```cpp
+// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
+if (m_InstancedShadowDepthShader)
+{
+    m_InstancedShadowDepthShader->Bind();
+    m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
+
+    for (auto& obj : scene)
+    {
+        if (!obj.Active || !obj.MeshPtr) continue;
+        if (obj.InstanceCount <= 0) continue;
+
+        obj.MeshPtr->Bind();
+        renderer.DrawInstanced(
+            obj.MeshPtr->GetVertexArray(),
+            obj.MeshPtr->GetIndexBuffer(),
+            *m_InstancedShadowDepthShader,
+            obj.InstanceCount
+        );
+    }
+}
+```
+
+Two loops mean one shader switch per frame, however the scene is ordered. The second loop runs before `DisablePolygonOffset()`, so instanced casters get the same depth bias as everything else.
+
+> [!NOTE]
+> `instanced.shader` ignores `ObjectTransform`, so the shadow shader does too. If you add `u_Model` to one, add it to both, or the shadows will drift away from the cubes.
+
+### Check it
+
+Turn on **Show Instancing Demo** in the OpenGL Essentials panel. A grid of cube shadows should appear on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units from its center.
+
+The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
+
+---
+
 ## CMakeLists.txt
 
 Add the four new files to the explicit source list in `VizEngine/CMakeLists.txt`:
@@ -923,6 +1033,7 @@ src/VizEngine/Renderer/LightManager.h
 | Inverse-square attenuation in shader | Tri-factor attenuation via SSBO data |
 | `SetDirectionalLight(DirectionalLight*)` | `SetDirectionalLight(const DirectionalLight&)` |
 | `SetPointLights(vec3*, vec3*, int)` | `AddPointLight / ClearPointLights` |
+| Instanced objects cast no shadows | `shadow_depth_instanced.shader` draws them into the shadow map |
 
 The `SceneRenderer` now owns everything it needs for a frame. No raw pointers into application memory.
 
@@ -933,3 +1044,9 @@ The `SceneRenderer` now owns everything it needs for a frame. No raw pointers in
 Chapter 44 removes the light cap from the forward path. The same SSBO binding point 0 is available to Forward+ (Chapter 46) and Deferred (Chapter 47)—those paths read the same `LightBuffer` block and add tile-based or screen-space culling on top of it.
 
 Before those advanced paths, **Chapter 45: Depth Prepass** adds an optional geometry pass that writes depth before the main render. Forward+ requires it; it also enables screen-space effects (SSAO, SSR) that need a camera-space depth buffer before shading begins.
+
+> **Next:** Chapter 45: Depth & Normal Prepass (planned)
+
+> **Previous:** [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
+
+> **Index:** [Table of Contents](INDEX.md)
