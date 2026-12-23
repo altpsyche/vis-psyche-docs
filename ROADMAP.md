@@ -19,13 +19,14 @@
 
 ## Current State
 
-At the end of Part XI, the engine contains:
+At the end of Chapter 44, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Camera, Input, Light, Material, Mesh, Model, Scene, Transform |
-| **OpenGL** | Buffers, Shader, Texture, Renderer, Framebuffer, GLFWManager |
-| **Renderer** | PBRMaterial, RenderMaterial, MaterialFactory, Bloom, Skybox |
+| **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GLFWManager |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ShadowPass (with instanced shadows), PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
+| **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 
@@ -141,6 +142,17 @@ At the end of Part XI, the engine contains:
 | 50 | Render Path Comparison | Split-screen comparison, GPU timer queries, performance analysis | Planned
 
 > **Why Scene Renderer First?** Before implementing new rendering techniques (Forward+, Deferred, SSAO, SSR), we extract the monolithic render code from SandboxApp into a composable SceneRenderer with swappable render paths. This architecture (Strategy Pattern) ensures each new technique plugs in cleanly without duplicating pipeline code.
+
+**What the planned chapters still need**
+
+The engine at the end of Chapter 44 does not have these yet. Each chapter introduces what it needs.
+
+- **Ch 45**: `SceneRenderer` never calls `NeedsDepthPrepass()`, so the chapter adds that call and fills `PrepassOutput`. The prepass needs an instanced shader, as the shadow pass got in Ch 44. It must use the normal maps and leave out transparent objects.
+- **Ch 46**: `Shader` only compiles vertex and fragment stages. Compute shaders, `glDispatchCompute` and memory barriers are new engine code. The attenuation of a point light never reaches zero, so tile culling also needs a range per light. `GPUPointLight` has room for it in the unused `Position.w`.
+- **Ch 47**: transparent and instanced objects still need a forward pass after the deferred lighting pass. The outlines use the stencil buffer of the HDR framebuffer, so the geometry pass must share its depth-stencil texture or copy it.
+- **Ch 48**: `PostProcessPipeline` has no place for an effect before bloom. The SSAO result must reach the ambient term in the lighting shader, not the finished image.
+- **Ch 49**: reflections need roughness and metallic per pixel. The G-buffer has them, but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
+- **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new.
 
 > **Why Three Render Paths?** Each path has distinct strengths: Forward is simple and handles transparency well, Forward+ scales to hundreds of lights via compute shader culling, Deferred provides free depth+normals for screen-space effects. Comparing all three teaches when to use each in production.
 
@@ -280,7 +292,7 @@ At the end of Part XI, the engine contains:
 | VIII | Application Lifecycle | 23–26 | Complete |
 | IX | Advanced Techniques | 27–31 | Complete |
 | X | OpenGL Essentials | 32–35 | Complete |
-| XI | Physically Based Rendering | 36–42 | Complete |
+| XI | Physically Based Rendering | 36–42b | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | In Progress |
 | XIII | Entity-Component System | 51–53 | Planned |
 | XIV | Engine Infrastructure | 54–59 | Planned |
@@ -376,7 +388,7 @@ void OnRender() {
 | OpenGL Essentials before PBR | Depth/stencil, blending, normal mapping are prerequisites |
 | Scene Renderer before Deferred | Architecture enables clean render path plug-in |
 | Forward+ before Deferred | Compute shaders + tile culling are simpler than full G-buffer |
-| Deferred before SSR | G-buffer provides position/normal data for screen-space effects |
+| Deferred before SSR | G-buffer provides depth, normals, roughness and metallic; the forward paths only have depth and normals from the prepass |
 | Dedicated modern API theory | Deep understanding, not just NVRHI usage |
 | Separate shader permutations chapter | Complex system affecting entire pipeline |
 | Render graph as its own part | Modern architecture, enables async compute |
@@ -387,7 +399,7 @@ void OnRender() {
 ---
 
 ## Also need to work on Cross-platform support
- - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. Chapters 0-22 give the build steps for Windows and Linux.
+ - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. The chapters give the build steps for Windows and Linux.
  - Start with the Build System
  - Add cross-platform support for debug break.
  - Etc
@@ -395,7 +407,7 @@ void OnRender() {
 ## Future Considerations
 
 - **Scripting**: Lua or C# integration
-- **Cross-Platform**: Linux and macOS support
+- **Cross-Platform**: macOS support (its OpenGL stops at 4.1, so this needs NVRHI)
 - **Networking**: Multiplayer foundations
 - **Ray Tracing**: NVRHI supports DXR and VK_KHR_ray_tracing
 - **Mesh Shaders**: Modern geometry pipeline
