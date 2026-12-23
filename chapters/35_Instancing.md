@@ -32,7 +32,7 @@ The instanced variant of `glDrawElements` takes one additional parameter -- the 
 glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr, instanceCount);
 ```
 
-The GPU executes the vertex shader `indexCount * instanceCount` times. Each invocation receives the built-in variable `gl_InstanceID` (0 to instanceCount-1), which you can use to index into per-instance data.
+The GPU executes the vertex shader up to `indexCount * instanceCount` times. Each invocation receives the built-in variable `gl_InstanceID` (0 to instanceCount-1), which you can use to index into per-instance data.
 
 ### glVertexAttribDivisor
 
@@ -93,37 +93,42 @@ The Sandbox demo generates a grid of transforms, uploads them to a VBO, links th
 
 Add the instanced draw call to the `Renderer` class. It mirrors the existing `Draw` method but calls `glDrawElementsInstanced` with an instance count.
 
-**Header (`Renderer.h`):**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.h
+```diff
+         void SetBlendEquation(unsigned int mode);
 
-// =====================================================================
-// Chapter 35: Instancing
-// =====================================================================
-
-void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
-                   const Shader& shader, int instanceCount) const;
++        // =====================================================================
++        // Chapter 35: Instancing
++        // =====================================================================
++
++        void DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
++                           const Shader& shader, int instanceCount) const;
++
+         // Viewport stack for safe state management
+         void PushViewport();
 ```
 
-**Implementation (`Renderer.cpp`):**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.cpp
+```diff
+     }
 
-// =========================================================================
-// Chapter 35: Instancing
-// =========================================================================
-
-void Renderer::DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
-                             const Shader& shader, int instanceCount) const
-{
-    shader.Bind();
-    va.Bind();
-    ib.Bind();
-
-    glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
-}
++    // =========================================================================
++    // Chapter 35: Instancing
++    // =========================================================================
++
++    void Renderer::DrawInstanced(const VertexArray& va, const IndexBuffer& ib,
++                                 const Shader& shader, int instanceCount) const
++    {
++        shader.Bind();
++        va.Bind();
++        ib.Bind();
++
++        glDrawElementsInstanced(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr, instanceCount);
++    }
++
+ }  // namespace VizEngine
 ```
 
 The method is intentionally simple. It binds the shader, VAO, and IBO -- exactly like `Draw` -- but calls the instanced variant. The GPU uses the per-instance attribute data already configured on the VAO to differentiate each instance.
@@ -140,41 +145,45 @@ The existing `LinkVertexBuffer` always starts attribute indices at 0 and uses a 
 1. Start at an arbitrary attribute index (e.g., 6, after the mesh's own attributes)
 2. Set `glVertexAttribDivisor` to 1 for each attribute
 
-**Header (`VertexArray.h`):**
+**Update `VizEngine/src/VizEngine/OpenGL/VertexArray.h`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/VertexArray.h
+```diff
+         void LinkVertexBuffer(const VertexBuffer& vb, const VertexBufferLayout& layout) const;
 
-// Chapter 35: Links a per-instance VBO with glVertexAttribDivisor
-void LinkInstanceBuffer(const VertexBuffer& instanceBuffer, const VertexBufferLayout& layout,
-                        unsigned int startAttribIndex) const;
++        // Chapter 35: Links a per-instance VBO with glVertexAttribDivisor
++        void LinkInstanceBuffer(const VertexBuffer& instanceBuffer, const VertexBufferLayout& layout,
++                                unsigned int startAttribIndex) const;
++
+         unsigned int GetID() const { return m_vao; }
 ```
 
-**Implementation (`VertexArray.cpp`):**
+**Update `VizEngine/src/VizEngine/OpenGL/VertexArray.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/VertexArray.cpp
+```diff
+     }
 
-// Chapter 35: Links a per-instance VBO with glVertexAttribDivisor
-void VertexArray::LinkInstanceBuffer(const VertexBuffer& instanceBuffer,
-                                      const VertexBufferLayout& layout,
-                                      unsigned int startAttribIndex) const
-{
-    Bind();
-    instanceBuffer.Bind();
-    const auto& elements = layout.GetElements();
-    unsigned int offset = 0;
-    for (unsigned int i = 0; i < elements.size(); i++)
-    {
-        unsigned int attribIndex = startAttribIndex + i;
-        const auto& element = elements[i];
-        glEnableVertexAttribArray(attribIndex);
-        glVertexAttribPointer(attribIndex, element.count, element.type, element.normalised,
-                              layout.GetStride(), reinterpret_cast<const void*>(static_cast<size_t>(offset)));
-        glVertexAttribDivisor(attribIndex, 1);  // Advance once per instance
-        offset += element.count * VertexBufferElement::GetSizeOfType(element.type);
-    }
-}
++    // Chapter 35: Links a per-instance VBO with glVertexAttribDivisor
++    void VertexArray::LinkInstanceBuffer(const VertexBuffer& instanceBuffer,
++                                          const VertexBufferLayout& layout,
++                                          unsigned int startAttribIndex) const
++    {
++        Bind();
++        instanceBuffer.Bind();
++        const auto& elements = layout.GetElements();
++        unsigned int offset = 0;
++        for (unsigned int i = 0; i < elements.size(); i++)
++        {
++            unsigned int attribIndex = startAttribIndex + i;
++            const auto& element = elements[i];
++            glEnableVertexAttribArray(attribIndex);
++            glVertexAttribPointer(attribIndex, element.count, element.type, element.normalised,
++                                  layout.GetStride(), reinterpret_cast<const void*>(static_cast<size_t>(offset)));
++            glVertexAttribDivisor(attribIndex, 1);  // Advance once per instance
++            offset += element.count * VertexBufferElement::GetSizeOfType(element.type);
++        }
++    }
++
+ }  // namespace VizEngine
 ```
 
 ### How It Works
@@ -196,11 +205,9 @@ The stride for a `mat4` layout is `4 * 4 * sizeof(float) = 64 bytes`, which is e
 
 The instanced shader reads per-vertex mesh data from locations 0-5 (position, normal, color, texcoords, tangent, bitangent) and per-instance model matrix data from locations 6-9. It applies basic Blinn-Phong lighting.
 
-**Full shader (`instanced.shader`):**
+**Create `VizEngine/src/resources/shaders/instanced.shader`:**
 
 ```glsl
-// VizEngine/src/resources/shaders/instanced.shader
-
 #shader vertex
 #version 460 core
 
@@ -291,80 +298,137 @@ void main()
 
 - **No `u_Model` uniform.** The model matrix comes from vertex attributes, not a uniform. This is the core of instancing -- each instance has its own transform without a separate uniform upload.
 - **Normal matrix shortcut.** `mat3(instanceModel)` is only correct for uniform scaling (no shear). For non-uniform scaling you would need `transpose(inverse(mat3(instanceModel)))`, but computing that per-vertex is expensive. Uniform scaling is the common case for instanced objects.
-- **Simplified lighting.** The instanced shader uses basic Blinn-Phong rather than the full PBR pipeline. This keeps the demo focused on the instancing technique itself.
+- **Simplified lighting.** The instanced shader uses basic Blinn-Phong without textures and shadows. This keeps the demo focused on the instancing technique itself.
 
 > [!TIP]
 > You can extend this shader to support per-instance colors by adding another attribute (e.g., `layout(location = 10) in vec3 aInstanceColor`) with its own `glVertexAttribDivisor(10, 1)` call. Just add another `Push<float>(3)` to the instance layout.
 
 ---
 
-## Step 4: SetupInstancingDemo in the Sandbox
+The view and projection matrices are two separate uniforms here. The position goes through three steps: instance matrix, view, projection.
+
+---
+
+## Step 4: InstanceCount on SceneObject
+
+The scene needs to know which objects are instanced. A `SceneObject` gets a new field:
+
+**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
+
+```diff
+         std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
+
++        // Instancing (Chapter 35)
++        int InstanceCount = 0;                       // 0 = normal draw, >0 = instanced draw
++
+         // State
+         bool Active = true;                          // Enable/disable rendering
+```
+
+`Scene::Render()` draws with `u_Model`, but the transforms of an instanced object are in its instance buffer. It would draw one copy at the wrong place. We use `Scene::Render()` for the shadow pass, so that copy would cast a shadow. Skip these objects:
+
+**Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
+
+```diff
+             if (!obj.Active) continue;
+             if (!obj.MeshPtr) continue;
++            if (obj.InstanceCount > 0) continue;  // Needs a shader that reads the instance buffer (Chapter 35)
+
+             // Matrices
+```
+
+> [!NOTE]
+> The instanced cubes cast no shadows for now. That needs an instanced version of the shadow shader too. We add it in **Chapter 44**.
+
+---
+
+## Step 5: SetupInstancingDemo in the Sandbox
 
 The demo creates a dedicated cube mesh, generates a 10x10 grid of transform matrices, uploads them to a VBO, and links that VBO to the mesh's VAO.
 
-```cpp
-// Sandbox/src/SandboxApp.cpp
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-void SetupInstancingDemo()
-{
-    // Create a dedicated cube mesh for instancing (separate VAO from scene cubes)
-    m_InstancedCubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
+```diff
+ 	}
 
-    // Generate a grid of instance transforms
-    const int gridSize = 10;
-    m_InstanceCount = gridSize * gridSize;
-    std::vector<glm::mat4> instanceMatrices(m_InstanceCount);
++	// Create a grid of instanced cubes
++	void SetupInstancingDemo()
++	{
++		// Create a dedicated cube mesh for instancing (separate VAO from scene cubes)
++		m_InstancedCubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
++
++		// Generate a grid of instance transforms
++		const int gridSize = 10;
++		m_InstanceCount = gridSize * gridSize;
++		std::vector<glm::mat4> instanceMatrices(m_InstanceCount);
++
++		float spacing = 3.0f;
++		float offset = (gridSize - 1) * spacing * 0.5f;
++
++		int index = 0;
++		for (int z = 0; z < gridSize; z++)
++		{
++			for (int x = 0; x < gridSize; x++)
++			{
++				glm::mat4 model = glm::mat4(1.0f);
++				model = glm::translate(model, glm::vec3(
++					x * spacing - offset,
++					5.0f,   // Elevated above scene
++					z * spacing - offset
++				));
++				instanceMatrices[index++] = model;
++			}
++		}
++
++		// Create instance VBO with transform data
++		m_InstanceVBO = std::make_unique<VizEngine::VertexBuffer>(
++			instanceMatrices.data(),
++			static_cast<unsigned int>(m_InstanceCount * sizeof(glm::mat4))
++		);
++
++		// Setup instance attributes on the dedicated cube mesh's VAO
++		// mat4 = 4 x vec4 (locations 6, 7, 8, 9)
++		VizEngine::VertexBufferLayout instanceLayout;
++		instanceLayout.Push<float>(4);  // Column 0 (location 6)
++		instanceLayout.Push<float>(4);  // Column 1 (location 7)
++		instanceLayout.Push<float>(4);  // Column 2 (location 8)
++		instanceLayout.Push<float>(4);  // Column 3 (location 9)
++
++		m_InstancedCubeMesh->GetVertexArray().LinkInstanceBuffer(*m_InstanceVBO, instanceLayout, 6);
++
++		// Add instanced mesh to the scene so it renders through the main pipeline
++		auto& instancedObj = m_Scene.Add(m_InstancedCubeMesh, "Instanced Cubes");
++		instancedObj.InstanceCount = m_InstanceCount;
++		instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
++		instancedObj.Active = m_ShowInstancingDemo;
++		m_InstancedSceneIndex = static_cast<int>(m_Scene.Size()) - 1;
++
++		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
++	}
++
+ 	// Generate a normal map: a grid of round bumps
+ 	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
+...
+ 	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 
-    float spacing = 3.0f;
-    float offset = (gridSize - 1) * spacing * 0.5f;
-
-    int index = 0;
-    for (int z = 0; z < gridSize; z++)
-    {
-        for (int x = 0; x < gridSize; x++)
-        {
-            glm::mat4 model = glm::mat4(1.0f);
-            model = glm::translate(model, glm::vec3(
-                x * spacing - offset,
-                5.0f,   // Elevated above scene
-                z * spacing - offset
-            ));
-            instanceMatrices[index++] = model;
-        }
-    }
-
-    // Create instance VBO with transform data
-    m_InstanceVBO = std::make_unique<VizEngine::VertexBuffer>(
-        instanceMatrices.data(),
-        static_cast<unsigned int>(m_InstanceCount * sizeof(glm::mat4))
-    );
-
-    // Setup instance attributes on the dedicated cube mesh's VAO
-    // mat4 = 4 x vec4 (locations 6, 7, 8, 9)
-    VizEngine::VertexBufferLayout instanceLayout;
-    instanceLayout.Push<float>(4);  // Column 0 (location 6)
-    instanceLayout.Push<float>(4);  // Column 1 (location 7)
-    instanceLayout.Push<float>(4);  // Column 2 (location 8)
-    instanceLayout.Push<float>(4);  // Column 3 (location 9)
-
-    m_InstancedCubeMesh->GetVertexArray().LinkInstanceBuffer(*m_InstanceVBO, instanceLayout, 6);
-
-    // Add instanced mesh to the scene so it renders through the main pipeline
-    auto& instancedObj = m_Scene.Add(m_InstancedCubeMesh, "Instanced Cubes");
-    instancedObj.InstanceCount = m_InstanceCount;
-    instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
-    instancedObj.Active = m_ShowInstancingDemo;
-    m_InstancedSceneIndex = static_cast<int>(m_Scene.Size()) - 1;
-
-    VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
-}
++	// Chapter 35: Instancing
++	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
++	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
++	std::unique_ptr<VizEngine::VertexBuffer> m_InstanceVBO;
++	int m_InstanceCount = 0;
++	int m_InstancedSceneIndex = -1;  // Index into m_Scene for the instanced object
++	bool m_ShowInstancingDemo = false;
++	glm::vec3 m_InstanceColor = glm::vec3(0.4f, 0.7f, 0.9f);  // Light blue
++
+ 	// Duck model assets (for spawning)
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
 ```
 
 ### Walkthrough
 
-1. **Dedicated mesh.** A separate cube mesh is created so the instancing attributes do not interfere with the normal scene cubes (which use the PBR shader at different attribute locations).
+1. **Dedicated mesh.** A separate cube mesh is created because the instancing attributes become part of its VAO. The normal scene cubes keep a VAO without them.
 
-2. **Transform generation.** A nested loop produces a flat grid of `glm::mat4` identity matrices, each translated to a grid position. The grid is centered at the origin and elevated to `y = 5.0` so it floats above the scene's ground plane.
+2. **Transform generation.** A nested loop produces a flat grid of matrices. Each one starts as the identity matrix and is translated to a grid position. The grid is centered at the origin and elevated to `y = 5.0` so it floats above the scene's ground plane.
 
 3. **VBO creation.** The `std::vector<glm::mat4>` is uploaded directly to a `VertexBuffer`. Since `glm::mat4` is 64 bytes of tightly-packed floats, the total upload is `100 * 64 = 6400 bytes`.
 
@@ -372,115 +436,177 @@ void SetupInstancingDemo()
 
 5. **LinkInstanceBuffer.** Starting at attribute index 6, this binds the instance VBO to the VAO and sets `glVertexAttribDivisor(attrib, 1)` on locations 6, 7, 8, and 9.
 
+6. **Scene object.** The mesh becomes one entry in the scene, with its `InstanceCount`. The demo starts hidden. We remember the index of the entry in `m_InstancedSceneIndex`.
+
 > [!IMPORTANT]
 > The `startAttribIndex` of 6 must match the `layout(location = ...)` values in the instanced shader. Our mesh vertex format uses locations 0-5 (position, normal, color, texcoords, tangent, bitangent), so 6 is the first available slot.
 
-The member variables supporting this demo are:
+Load the shader in `OnCreate()`, and call `SetupInstancingDemo()` at its end:
 
-```cpp
-// Sandbox/src/SandboxApp.cpp (member declarations)
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Chapter 35: Instancing
-std::shared_ptr<VizEngine::Shader> m_InstancedShader;
-std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
-std::unique_ptr<VizEngine::VertexBuffer> m_InstanceVBO;
-int m_InstanceCount = 0;
-int m_InstancedSceneIndex = -1;  // Index into m_Scene for the instanced object
-bool m_ShowInstancingDemo = false;
-glm::vec3 m_InstanceColor = glm::vec3(0.4f, 0.7f, 0.9f);  // Light blue
-```
-
-The shader is loaded during `OnCreate`:
-
-```cpp
-// Sandbox/src/SandboxApp.cpp (in OnCreate)
-
-m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
-```
-
-And `SetupInstancingDemo()` is called at the end of `OnCreate`:
-
-```cpp
-// =========================================================================
-// Chapter 35: Instancing Demo Setup
-// =========================================================================
-SetupInstancingDemo();
+```diff
+ 		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
+ 		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
++		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
+ 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+...
+ 			VP_INFO("Skybox ready!");
+ 		}
++
++		// =========================================================================
++		// Chapter 35: Instancing Demo Setup
++		// =========================================================================
++		SetupInstancingDemo();
+ 	}
 ```
 
 ---
 
-## Step 5: Extend Scene::Render for Instanced Objects
+## Step 6: Draw the Instanced Object
 
-The instanced mesh is a `SceneObject` with `InstanceCount > 0`. Update `Scene::Render()` in `Scene.cpp` to detect this and dispatch the right draw call.
+`RenderSceneObjects()` goes over all opaque objects. When it finds an instanced one, it must use the instanced shader and the new draw call. The two other helpers skip instanced objects:
 
-**Add a parameter for the instanced shader to `Scene::Render()`** (or handle it as a second pass in `OnRender()`). The simplest approach is a second pass in `OnRender()` that renders instanced objects separately:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-**`Sandbox/src/SandboxApp.cpp` — in `OnRender()`, after `m_Scene.Render(...)`:**
+```diff
+ 	}
 
-```cpp
-// Chapter 35: Render instanced objects separately using the instanced shader
-if (m_ShowInstancingDemo && m_InstancedSceneIndex >= 0)
-{
-    auto& instancedObj = m_Scene[static_cast<size_t>(m_InstancedSceneIndex)];
-    if (instancedObj.Active && instancedObj.MeshPtr && instancedObj.InstanceCount > 0)
-    {
-        glm::mat4 model = instancedObj.ObjectTransform.GetModelMatrix();
-        m_InstancedShader->Bind();
-        m_InstancedShader->SetMatrix4fv("u_ViewProjection",
-                                        m_Camera.GetViewProjectionMatrix());
-        m_InstancedShader->SetVec4("u_ObjectColor",
-                                   glm::vec4(m_InstanceColor, 1.0f));
++	// Draw all instances of an object with one draw call
++	void RenderInstancedObject(VizEngine::SceneObject& obj, VizEngine::Renderer& renderer)
++	{
++		m_InstancedShader->Bind();
++		m_InstancedShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
++		m_InstancedShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
++		m_InstancedShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
++		m_InstancedShader->SetVec3("u_DirLightDirection", m_Light.GetDirection());
++		m_InstancedShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
++		m_InstancedShader->SetVec3("u_ObjectColor", glm::vec3(obj.Color));
++
++		renderer.DrawInstanced(
++			obj.MeshPtr->GetVertexArray(),
++			obj.MeshPtr->GetIndexBuffer(),
++			*m_InstancedShader,
++			obj.InstanceCount
++		);
++	}
++
+ 	// Draw all opaque objects with the lit shader
+ 	void RenderSceneObjects()
+...
+ 		{
+ 			if (!obj.Active || !obj.MeshPtr) continue;
++			if (obj.InstanceCount > 0)
++			{
++				RenderInstancedObject(obj, renderer);
++				continue;
++			}
+ 			if (obj.Color.a < 1.0f) continue;  // Drawn by RenderTransparentObjects()
+ 			RenderSingleObject(obj, renderer);
+...
+ 			auto& obj = m_Scene[i];
+ 			if (!obj.Active || !obj.MeshPtr) continue;
+-			if (obj.Color.a < 1.0f)
++			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
+ 				transparentIndices.push_back(i);
+ 		}
+...
+ 		auto& obj = m_Scene[static_cast<size_t>(m_SelectedObject)];
+ 		if (!obj.Active || !obj.MeshPtr) return;
++
++		// Instanced objects get no outline: their transforms are in the instance buffer, not in u_Model
++		if (obj.InstanceCount > 0) return;
 
-        renderer.DrawInstanced(
-            instancedObj.MeshPtr->GetVertexArray(),
-            instancedObj.MeshPtr->GetIndexBuffer(),
-            *m_InstancedShader,
-            instancedObj.InstanceCount
-        );
-    }
-}
+ 		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
 ```
 
-In `OnUpdate`, sync UI state to the scene object:
+Both color passes call `RenderSceneObjects()`, so the cubes also appear in the offscreen preview. `OnRender()` does not change.
 
-```cpp
-// Sandbox/src/SandboxApp.cpp (in OnUpdate)
+### Controls
 
-if (m_InstancedSceneIndex >= 0 && m_InstancedSceneIndex < static_cast<int>(m_Scene.Size()))
-{
-    auto& instancedObj = m_Scene[static_cast<size_t>(m_InstancedSceneIndex)];
-    instancedObj.Active = m_ShowInstancingDemo;
-    instancedObj.Color  = glm::vec4(m_InstanceColor, 1.0f);
-}
+`OnUpdate()` copies the UI state to the scene object. The controls go into the **OpenGL Essentials** panel:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			auto& obj = m_Scene[i];
+ 			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
++		}
++
++		// =========================================================================
++		// Sync the instancing controls to the scene object
++		// =========================================================================
++		if (m_InstancedSceneIndex >= 0 && m_InstancedSceneIndex < static_cast<int>(m_Scene.Size()))
++		{
++			auto& instancedObj = m_Scene[static_cast<size_t>(m_InstancedSceneIndex)];
++			instancedObj.Active = m_ShowInstancingDemo;
++			instancedObj.Color = glm::vec4(m_InstanceColor, 1.0f);
+ 		}
+ 	}
+...
+ 		{
+ 			uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps);
++		}
++
++		if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
++		{
++			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
++			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
++			if (m_ShowInstancingDemo)
++			{
++				uiManager.Text("Instances: %d cubes", m_InstanceCount);
++				uiManager.Text("Drawn in 1 draw call");
++			}
+ 		}
 ```
 
-> [!NOTE]
-> The instanced draw uses its own shader (`instanced.shader`) while the normal scene objects continue using `defaultlit.shader`. This is why the instanced pass is separate from `m_Scene.Render()`. A full scene renderer architecture (introduced later) will unify this behind a single render path.
+`m_InstancedSceneIndex` is a position in the scene list. When we delete an object before it, all later objects move down by one. The **Delete Object** button must correct the index:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			{
+ 				m_Scene.Remove(static_cast<size_t>(m_SelectedObject));
++
++				// Objects after the removed one moved down by one, so keep our stored index on the same object
++				if (m_InstancedSceneIndex == m_SelectedObject)
++					m_InstancedSceneIndex = -1;
++				else if (m_InstancedSceneIndex > m_SelectedObject)
++					m_InstancedSceneIndex--;
++
+ 				m_SelectedObject = std::min(m_SelectedObject, static_cast<int>(m_Scene.Size()) - 1);
+ 				if (m_SelectedObject < 0) m_SelectedObject = 0;
+```
 
 ### What Happens on the GPU
 
-1. The vertex shader runs `indexCount * 100` times (once per vertex per instance).
-2. For each invocation, `gl_InstanceID` determines which mat4 to read from the instance VBO. Because of `glVertexAttribDivisor(attrib, 1)`, all vertices within instance `i` read the same transform -- columns 6-9 from row `i` of the instance buffer.
+1. The vertex shader runs up to `indexCount * 100` times (for every vertex of every instance).
+2. All vertices of instance `i` read the same four columns: attributes 6-9 come from entry `i` of the instance buffer. This is the effect of `glVertexAttribDivisor(attrib, 1)`.
 3. Each vertex is transformed by its instance's model matrix, then by the shared view and projection matrices.
 4. The fragment shader applies basic Blinn-Phong lighting using the same `u_ObjectColor` for all instances.
 
-The ImGui panel in the "OpenGL Essentials" window lets you toggle the demo and change the instance color at runtime:
+---
 
-```cpp
-// Sandbox/src/SandboxApp.cpp (inside OnImGuiRender)
+## Step 7: Build and Run
 
-// Chapter 35: Instancing
-if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
-{
-    uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
-    uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
-    if (m_ShowInstancingDemo)
-    {
-        uiManager.Text("Instances: %d cubes", m_InstanceCount);
-        uiManager.Text("Drawn in 1 draw call");
-    }
-}
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
 ```
+
+1. The scene looks the same as before. The list in **Scene Objects** has a new entry, **Instanced Cubes**.
+2. Open **OpenGL Essentials**, then **Instancing (Ch 35)**, and turn on **Show Instancing Demo**. A grid of 10x10 light blue cubes appears above the scene.
+3. Change **Instance Color**. All cubes change together.
+4. Delete the pyramid in **Scene Objects**. The grid stays visible and the checkbox still works.
 
 ---
 
@@ -490,7 +616,7 @@ if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
 |---------|-------|----------|
 | All instances render at the origin | `glVertexAttribDivisor` not set (divisor = 0) | Ensure `LinkInstanceBuffer` calls `glVertexAttribDivisor(attrib, 1)` for each of the 4 mat4 columns |
 | Instances appear garbled/stretched | Attribute locations in shader do not match `startAttribIndex` | Verify shader `layout(location = 6..9)` matches the `startAttribIndex` of 6 passed to `LinkInstanceBuffer` |
-| Only the first instance renders | Instance VBO not bound when setting up attributes | `LinkInstanceBuffer` must call `instanceBuffer.Bind()` before `glVertexAttribPointer` |
+| Cubes missing or garbage geometry | Instance VBO not bound when setting up attributes | `LinkInstanceBuffer` must call `instanceBuffer.Bind()` before `glVertexAttribPointer` |
 | Crash or no rendering | Wrong buffer size | Ensure VBO size is `instanceCount * sizeof(glm::mat4)`, not `instanceCount * sizeof(float)` |
 | Normal matrix wrong for some instances | Non-uniform scale on instance transforms | Use `transpose(inverse(mat3(instanceModel)))` in the shader instead of `mat3(instanceModel)` |
 | Scene cubes break after adding instancing | Instance attributes bound to shared VAO | Create a **dedicated** mesh for instancing so its VAO is separate from scene objects |
