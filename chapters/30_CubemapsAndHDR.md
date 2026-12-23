@@ -12,6 +12,8 @@ Every 3D scene needs a background. Until now, we've rendered against a solid col
 
 **Skyboxes** solve this by wrapping the scene in an environment that gives the illusion of infinite space. Look in any direction, and you see the environment extending to the horizon.
 
+A skybox needs a **cubemap**: a texture with six faces, one for each direction. This chapter builds that cubemap from an HDR image. **Chapter 31** then draws it around the scene.
+
 ### Why Skyboxes Matter
 
 | Benefit | Impact |
@@ -39,11 +41,10 @@ By the end of this chapter, you'll have:
 |---------|-------------|
 | **HDR Loading** | Load `.hdr` equirectangular environment maps with `stbi_loadf()` |
 | **Cubemap Conversion** | Convert equirectangular maps to cubemaps using shaders and framebuffers |
-| **Skybox Rendering** | Render a cubemap-textured cube that follows the camera |
-| **ImGui Controls** | Toggle skybox visibility and view conversion info |
-| **Asset Integration** | Load free HDRI assets from polyhaven.com |
+| **Asset Integration** | Load a free HDRI asset from polyhaven.com |
+| **ImGui Panel** | Show the size of the converted cubemap |
 
-**End result**: A scene surrounded by a photorealistic environment that rotates with the camera but never gets closer.
+**End result**: A cubemap in GPU memory, ready for the skybox in Chapter 31. The picture on the screen does not change yet.
 
 ---
 
@@ -106,7 +107,7 @@ This makes cubemaps perfect for **environment mapping**—use the view direction
 - Load 1 equirectangular HDR image (`.hdr` file)
 - Convert to cubemap using a shader
 - Industry standard (Unreal, Unity, Blender all use this)
-- Abundant free HDR assets (polyhaven.com, hdri-haven.com)
+- Abundant free HDR assets (polyhaven.com)
 - Preserves HDR data for PBR lighting (Part XI, Chapters 36-42)
 
 ### Equirectangular Projection
@@ -126,7 +127,7 @@ Equirectangular (2D image)        Sphere (3D)           Cubemap (6 faces)
 
 **Conversion process:**
 1. For each cubemap face (6 iterations):
-   - Render a fullscreen quad facing that direction
+   - Render a cube from its center, looking in that direction
    - In fragment shader: compute direction vector for each pixel
    - Convert direction to equirectangular UV coordinates
    - Sample the equirectangular map
@@ -136,181 +137,162 @@ This is a **one-time** operation done at load time, not every frame.
 
 ---
 
-## Skybox Rendering Technique
-
-### The Challenge
-
-We want a cube texture that:
-- **Surrounds** the camera (infinite distance illusion)
-- **Rotates** with camera rotation (not translation)
-- **Never gets closer** when you move forward
-
-### The Solution
-
-**Key technique**: Remove translation from the view matrix and render cube at maximum depth.
-
-```cpp
-// Normal view matrix
-glm::mat4 view = camera.GetViewMatrix();  // Includes translation + rotation
-
-// Skybox view matrix (rotation only)
-glm::mat4 viewNoTranslation = glm::mat4(glm::mat3(view));  // Strip translation
-```
-
-**What this does:**
-- `glm::mat3(view)` extracts the upper-left 3×3 (rotation only)
-- `glm::mat4(...)` converts back to 4×4 with translation = (0, 0, 0)
-- Result: Skybox rotates with camera but never moves
-
-**Depth trick** (in vertex shader):
-```glsl
-gl_Position = projection * viewNoTranslation * vec4(position, 1.0);
-gl_Position.z = gl_Position.w;  // Set depth to maximum (far plane)
-```
-
-Setting `z = w` means after perspective divide (`z/w`), depth = 1.0 (farthest possible). The skybox renders "behind" all geometry.
-
-### Render Order
-
-**Option 1: Render last** (used in this chapter)
-```cpp
-// Disable depth writes so skybox doesn't block anything
-glDepthMask(GL_FALSE);
-RenderSkybox();
-glDepthMask(GL_TRUE);
-```
-
-**Option 2: Render first**
-```cpp
-// Clear depth buffer after skybox
-RenderSkybox();
-glClear(GL_DEPTH_BUFFER_BIT);
-RenderScene();
-```
-
-Option 1 is more common and efficient.
-
----
-
 ## Step 1: Add HDR Texture Loading Support
 
-Standard image loading (`stbi_load()`) clamps colors to [0, 1]. **HDR images** store floating-point values beyond 1.0 (bright light sources, sky).
+Standard image loading (`stbi_load()`) gives 8 bits per channel, so colors stay in [0, 1]. **HDR images** store floating-point values beyond 1.0 (bright light sources, sky).
 
 ### Update Texture.h
 
 Add support for HDR loading.
 
-**Modify `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
 
-Add new constructor after the existing one:
+```diff
+          */
+         Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType);
++
++        /**
++         * Load HDR equirectangular image (for environment maps).
++         * Uses stbi_loadf for floating-point data.
++         * @param filepath Path to .hdr file
++         * @param isHDR Set to true to load as HDR (GL_RGB16F)
++         */
++        Texture(const std::string& filepath, bool isHDR);
 
-```cpp
-/**
- * Load HDR equirectangular image (for environment maps).
- * Uses stbi_loadf for floating-point data.
- * @param filepath Path to .hdr file
- * @param isHDR Set to true to load as HDR (GL_RGB16F)
- */
-Texture(const std::string& filepath, bool isHDR);
-```
+         ~Texture();
+...
+         inline int GetHeight() const { return m_Height; }
+         inline unsigned int GetID() const { return m_texture; }
++        inline bool IsCubemap() const { return m_IsCubemap; }
++        inline bool IsHDR() const { return m_IsHDR; }
 
-Add helper methods:
-
-```cpp
-bool IsCubemap() const { return m_IsCubemap; }
-bool IsHDR() const { return m_IsHDR; }
-```
-
-Add member variables (in private section):
-
-```cpp
-bool m_IsCubemap = false;
-bool m_IsHDR = false;
+     private:
+...
+         unsigned char* m_LocalBuffer;
+         int m_Width, m_Height, m_BPP;
++        bool m_IsCubemap = false;
++        bool m_IsHDR = false;
+     };
 ```
 
 ### Update Texture.cpp
 
 Implement HDR loading.
 
-**Add to `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-After the existing constructor, add:
+```diff
+     }
 
-```cpp
-Texture::Texture(const std::string& filepath, bool isHDR)
-	: m_texture(0), m_FilePath(filepath), m_LocalBuffer(nullptr),
-	  m_Width(0), m_Height(0), m_BPP(0), m_IsHDR(isHDR)
-{
-	// stb_image loads with bottom-left origin, OpenGL expects bottom-left
-	stbi_set_flip_vertically_on_load(1);
++    Texture::Texture(const std::string& filepath, bool isHDR)
++        : m_texture(0), m_FilePath(filepath), m_LocalBuffer(nullptr),
++          m_Width(0), m_Height(0), m_BPP(0), m_IsHDR(isHDR)
++    {
++        // stb_image loads the top row first, OpenGL expects the bottom row first (flag reset at the end)
++        stbi_set_flip_vertically_on_load(1);
++
++        if (m_IsHDR)
++        {
++            // Load HDR image (floating-point data)
++            float* hdrData = stbi_loadf(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 0);
++
++            if (hdrData)
++            {
++                glGenTextures(1, &m_texture);
++                glBindTexture(GL_TEXTURE_2D, m_texture);
++
++                // Upload as 16-bit float texture (GL_RGB16F)
++                glTexImage2D(
++                    GL_TEXTURE_2D,
++                    0,                  // Mipmap level
++                    GL_RGB16F,          // Internal format (HDR)
++                    m_Width,
++                    m_Height,
++                    0,                  // Border
++                    GL_RGB,             // Format
++                    GL_FLOAT,           // Data type
++                    hdrData
++                );
++
++                // Set texture parameters
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++
++                VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
++
++                stbi_image_free(hdrData);
++            }
++            else
++            {
++                VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
++            }
++        }
++        else
++        {
++            // Regular LDR loading (delegate to existing logic)
++            // This path allows Texture(filepath, false) to work like Texture(filepath)
++            unsigned char* data = stbi_load(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 4);
++
++            if (data)
++            {
++                glGenTextures(1, &m_texture);
++                glBindTexture(GL_TEXTURE_2D, m_texture);
++
++                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++
++                VP_CORE_INFO("LDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
++
++                stbi_image_free(data);
++            }
++            else
++            {
++                VP_CORE_ERROR("Failed to load LDR texture: {}", filepath);
++            }
++        }
++
++        stbi_set_flip_vertically_on_load(0);
++        glBindTexture(GL_TEXTURE_2D, 0);
++    }
++
+     Texture::~Texture()
+     {
+```
 
-	if (m_IsHDR)
-	{
-		// Load HDR image (floating-point data)
-		float* hdrData = stbi_loadf(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 0);
+As in the other file constructor, the flip flag goes back to 0 at the end. It is global in stb_image, and glTF images must not be flipped.
 
-		if (hdrData)
-		{
-			glGenTextures(1, &m_texture);
-			glBindTexture(GL_TEXTURE_2D, m_texture);
+The class has two new members, so the move constructor and the move assignment must carry them too. Without this, a moved cubemap would be bound as a 2D texture.
 
-			// Upload as 16-bit float texture (GL_RGB16F)
-			glTexImage2D(
-				GL_TEXTURE_2D,
-				0,                  // Mipmap level
-				GL_RGB16F,          // Internal format (HDR)
-				m_Width,
-				m_Height,
-				0,                  // Border
-				GL_RGB,             // Format
-				GL_FLOAT,           // Data type
-				hdrData
-			);
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-			// Set texture parameters
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+```diff
+         , m_Height(other.m_Height)
+         , m_BPP(other.m_BPP)
++        , m_IsCubemap(other.m_IsCubemap)
++        , m_IsHDR(other.m_IsHDR)
+     {
+         other.m_texture = 0;
+         other.m_LocalBuffer = nullptr;
++        other.m_IsCubemap = false;
++        other.m_IsHDR = false;
+     }
+...
+             m_Height = other.m_Height;
+             m_BPP = other.m_BPP;
++            m_IsCubemap = other.m_IsCubemap;
++            m_IsHDR = other.m_IsHDR;
 
-			VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-
-			stbi_image_free(hdrData);
-		}
-		else
-		{
-			VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
-		}
-	}
-	else
-	{
-		// Regular LDR loading (delegate to existing logic)
-		// This path allows Texture(filepath, false) to work like Texture(filepath)
-		unsigned char* data = stbi_load(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 4);
-
-		if (data)
-		{
-			glGenTextures(1, &m_texture);
-			glBindTexture(GL_TEXTURE_2D, m_texture);
-
-			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-			VP_CORE_INFO("LDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-
-			stbi_image_free(data);
-		}
-		else
-		{
-			VP_CORE_ERROR("Failed to load LDR texture: {}", filepath);
-		}
-	}
-
-	glBindTexture(GL_TEXTURE_2D, 0);
-}
+             other.m_texture = 0;
+             other.m_LocalBuffer = nullptr;
++            other.m_IsCubemap = false;
++            other.m_IsHDR = false;
+         }
+         return *this;
 ```
 
 > [!NOTE]
@@ -322,125 +304,157 @@ Texture::Texture(const std::string& filepath, bool isHDR)
 
 We need to create empty cubemap textures for the conversion target.
 
-**Add to `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
 
-```cpp
-/**
- * Create an empty cubemap texture.
- * @param resolution Resolution per face (e.g., 512, 1024)
- * @param isHDR Use HDR format (GL_RGB16F) or LDR (GL_RGB8)
- */
-Texture(int resolution, bool isHDR);
+```diff
+          */
+         Texture(const std::string& filepath, bool isHDR);
++
++        /**
++         * Create an empty cubemap texture.
++         * @param resolution Resolution per face (e.g., 512, 1024)
++         * @param isHDR Use HDR format (GL_RGB16F) or LDR (GL_RGB8)
++         */
++        Texture(int resolution, bool isHDR);
+
+         ~Texture();
 ```
 
-**Add to `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-```cpp
-Texture::Texture(int resolution, bool isHDR)
-	: m_texture(0), m_FilePath("cubemap"), m_LocalBuffer(nullptr),
-	  m_Width(resolution), m_Height(resolution), m_BPP(3),
-	  m_IsCubemap(true), m_IsHDR(isHDR)
-{
-	glGenTextures(1, &m_texture);
-	glBindTexture(GL_TEXTURE_CUBE_MAP, m_texture);
+```diff
+     }
 
-	// Allocate storage for all 6 faces
-	GLenum internalFormat = isHDR ? GL_RGB16F : GL_RGB8;
-	GLenum format = GL_RGB;
-	GLenum type = isHDR ? GL_FLOAT : GL_UNSIGNED_BYTE;
-
-	for (unsigned int i = 0; i < 6; ++i)
-	{
-		glTexImage2D(
-			GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,  // Face target
-			0,                                    // Mipmap level
-			internalFormat,
-			m_Width,
-			m_Height,
-			0,                                    // Border
-			format,
-			type,
-			nullptr                               // No data (allocate empty)
-		);
-	}
-
-	// Set texture parameters
-	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-
-	glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-
-	VP_CORE_INFO("Empty cubemap created: {}x{} per face ({})", 
-		m_Width, m_Height, isHDR ? "HDR" : "LDR");
-}
++    Texture::Texture(int resolution, bool isHDR)
++        : m_texture(0), m_FilePath("cubemap"), m_LocalBuffer(nullptr),
++          m_Width(resolution), m_Height(resolution), m_BPP(3),
++          m_IsCubemap(true), m_IsHDR(isHDR)
++    {
++        glGenTextures(1, &m_texture);
++        glBindTexture(GL_TEXTURE_CUBE_MAP, m_texture);
++
++        // Allocate storage for all 6 faces
++        GLenum internalFormat = isHDR ? GL_RGB16F : GL_RGB8;
++        GLenum format = GL_RGB;
++        GLenum type = isHDR ? GL_FLOAT : GL_UNSIGNED_BYTE;
++
++        for (unsigned int i = 0; i < 6; ++i)
++        {
++            glTexImage2D(
++                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,  // Face target
++                0,                                    // Mipmap level
++                internalFormat,
++                m_Width,
++                m_Height,
++                0,                                    // Border
++                format,
++                type,
++                nullptr                               // No data (allocate empty)
++            );
++        }
++
++        // Set texture parameters
++        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
++
++        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
++
++        VP_CORE_INFO("Empty cubemap created: {}x{} per face ({})",
++            m_Width, m_Height, isHDR ? "HDR" : "LDR");
++    }
++
+     Texture::~Texture()
+     {
 ```
 
 > [!IMPORTANT]
 > Cubemaps use `GL_TEXTURE_CUBE_MAP` as the target and have a **wrap mode for R** (third texture coordinate). Always set all three wrap modes (S, T, R).
 
-### Update Bind() for Cubemaps
+### Update Bind() and Unbind() for Cubemaps
 
-**Modify `Texture::Bind()` in `Texture.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-```cpp
-void Texture::Bind(unsigned int slot) const
-{
-	glActiveTexture(GL_TEXTURE0 + slot);
-	
-	if (m_IsCubemap)
-		glBindTexture(GL_TEXTURE_CUBE_MAP, m_texture);
-	else
-		glBindTexture(GL_TEXTURE_2D, m_texture);
-}
-```
+```diff
+     {
+         glActiveTexture(GL_TEXTURE0 + slot);
+-        glBindTexture(GL_TEXTURE_2D, m_texture);
++
++        if (m_IsCubemap)
++            glBindTexture(GL_TEXTURE_CUBE_MAP, m_texture);
++        else
++            glBindTexture(GL_TEXTURE_2D, m_texture);
+     }
 
-**Modify `Texture::Unbind()` in `Texture.cpp`:**
-
-```cpp
-void Texture::Unbind() const
-{
-	if (m_IsCubemap)
-		glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-	else
-		glBindTexture(GL_TEXTURE_2D, 0);
-}
+     void Texture::Unbind() const
+     {
+-        glBindTexture(GL_TEXTURE_2D, 0);
++        if (m_IsCubemap)
++            glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
++        else
++            glBindTexture(GL_TEXTURE_2D, 0);
+     }
 ```
 
 ### Update Parameter Methods for Cubemaps
 
 Since cubemaps use `GL_TEXTURE_CUBE_MAP` instead of `GL_TEXTURE_2D`, we must update our configuration methods to bind the correct target.
 
-**Modify `Texture.cpp` methods (`SetFilter`, `SetWrap`, `SetBorderColor`):**
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
 
-```cpp
-void Texture::SetFilter(unsigned int minFilter, unsigned int magFilter)
-{
-	GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
-	glBindTexture(target, m_texture);
-	glTexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter);
-	glTexParameteri(target, GL_TEXTURE_MAG_FILTER, magFilter);
-	glBindTexture(target, 0);
-}
+```diff
+     void Texture::SetFilter(unsigned int minFilter, unsigned int magFilter)
+     {
+-        glBindTexture(GL_TEXTURE_2D, m_texture);
+-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+-        glBindTexture(GL_TEXTURE_2D, 0);
++        GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
++        glBindTexture(target, m_texture);
++        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, minFilter);
++        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, magFilter);
++        glBindTexture(target, 0);
+     }
 
-void Texture::SetWrap(unsigned int sWrap, unsigned int tWrap)
-{
-	GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
-	glBindTexture(target, m_texture);
-	glTexParameteri(target, GL_TEXTURE_WRAP_S, sWrap);
-	glTexParameteri(target, GL_TEXTURE_WRAP_T, tWrap);
-	glBindTexture(target, 0);
-}
+     void Texture::SetWrap(unsigned int sWrap, unsigned int tWrap)
+     {
+-        glBindTexture(GL_TEXTURE_2D, m_texture);
+-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, sWrap);
+-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, tWrap);
+-        glBindTexture(GL_TEXTURE_2D, 0);
++        GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
++        glBindTexture(target, m_texture);
++        glTexParameteri(target, GL_TEXTURE_WRAP_S, sWrap);
++        glTexParameteri(target, GL_TEXTURE_WRAP_T, tWrap);
++        glBindTexture(target, 0);
+     }
 
-void Texture::SetBorderColor(const float color[4])
-{
-	GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
-	glBindTexture(target, m_texture);
-	glTexParameterfv(target, GL_TEXTURE_BORDER_COLOR, color);
-	glBindTexture(target, 0);
-}
+     void Texture::SetBorderColor(const float color[4])
+     {
+-        glBindTexture(GL_TEXTURE_2D, m_texture);
+-        glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, color);
+-        glBindTexture(GL_TEXTURE_2D, 0);
++        GLenum target = m_IsCubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
++        glBindTexture(target, m_texture);
++        glTexParameterfv(target, GL_TEXTURE_BORDER_COLOR, color);
++        glBindTexture(target, 0);
+     }
+```
+
+### Filter Across the Face Edges
+
+`GL_LINEAR` blends neighboring texels, but by default it stops at the edge of a cube face. That leaves a visible line between two faces. OpenGL can filter across the edges for all cubemaps; the engine turns this on once, at startup.
+
+**Update `VizEngine/src/VizEngine/Engine.cpp`:**
+
+```diff
+ 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 		glEnable(GL_DEPTH_TEST);
++		glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // Filter across cubemap face edges
+
+ 		// Wire event callback
 ```
 
 ---
@@ -486,9 +500,8 @@ const float INV_PI = 0.3183099;      // 1 / π
 vec2 SampleSphericalMap(vec3 v)
 {
     // Inverse of spherical coordinates
-    // atan(y, x) gives angle in XZ plane (longitude)
-    // asin(z) gives angle from equator (latitude)
-    
+    // atan(z, x) gives angle in XZ plane (longitude)
+    // asin(y) gives angle from equator (latitude)
     vec2 uv = vec2(atan(v.z, v.x), asin(v.y));
     
     // Normalize from [-π, π] × [-π/2, π/2] to [0, 1] × [0, 1]
@@ -522,26 +535,26 @@ void main()
 
 Add the new files to the build system.
 
-**Modify `VizEngine/CMakeLists.txt`:**
-
-In the `VIZENGINE_SOURCES` section, add after `VertexBuffer.cpp`:
+In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
 
 ```cmake
     src/VizEngine/OpenGL/CubemapUtils.cpp
 ```
 
-In the `VIZENGINE_HEADERS` section, add after `VertexBufferLayout.h`:
+In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
 
 ```cmake
     src/VizEngine/OpenGL/CubemapUtils.h
 ```
 
-**Modify `VizEngine/src/VizEngine.h`:**
+**Update `VizEngine/src/VizEngine.h`:**
 
-Add to the OpenGL includes section (after `Framebuffer.h`):
+```diff
+ #include "VizEngine/OpenGL/Texture.h"
+ #include "VizEngine/OpenGL/Framebuffer.h"
++#include "VizEngine/OpenGL/CubemapUtils.h"
 
-```cpp
-#include "VizEngine/OpenGL/CubemapUtils.h"
+ // Core types
 ```
 
 > [!IMPORTANT]
@@ -606,6 +619,25 @@ namespace VizEngine
 #include <glm.hpp>
 #include <gtc/matrix_transform.hpp>
 
+#include <exception>
+
+namespace
+{
+	// The Shader constructor throws on failure. Return null instead, so the caller can continue without a cubemap
+	std::shared_ptr<VizEngine::Shader> LoadShader(const char* path)
+	{
+		try
+		{
+			return std::make_shared<VizEngine::Shader>(path);
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("CubemapUtils: {}", e.what());
+			return nullptr;
+		}
+	}
+}
+
 namespace VizEngine
 {
 	std::shared_ptr<Texture> CubemapUtils::EquirectangularToCubemap(
@@ -615,6 +647,13 @@ namespace VizEngine
 		if (!equirectangularMap)
 		{
 			VP_CORE_ERROR("Cubemap conversion: Input texture is null!");
+			return nullptr;
+		}
+
+		// A Texture whose file failed to load still exists, but has no OpenGL texture
+		if (equirectangularMap->GetID() == 0)
+		{
+			VP_CORE_ERROR("Cubemap conversion: Input texture failed to load!");
 			return nullptr;
 		}
 
@@ -670,8 +709,8 @@ namespace VizEngine
 		}
 
 		// Load conversion shader
-		auto shader = std::make_shared<Shader>("resources/shaders/equirect_to_cube.shader");
-		if (!shader->IsValid())
+		auto shader = LoadShader("resources/shaders/equirect_to_cube.shader");
+		if (!shader)
 		{
 			VP_CORE_ERROR("Cubemap conversion: Failed to load shader 'resources/shaders/equirect_to_cube.shader'");
 			glDeleteRenderbuffers(1, &rbo);
@@ -691,7 +730,7 @@ namespace VizEngine
 			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))   // -Z
 		};
 
-		// Cube vertices (positions only, for fullscreen rendering)
+		// Cube vertices (positions only, seen from the inside)
 		float cubeVertices[] = {
 			// Positions
 			-1.0f, -1.0f, -1.0f,
@@ -813,20 +852,109 @@ namespace VizEngine
 > **View Matrix Setup**: Each `lookAt()` matrix faces a cube direction:
 > - First parameter: origin (always vec3(0))
 > - Second parameter: look direction (+X, -X, +Y, -Y, +Z, -Z)
-> - Third parameter: up vector (varies per face to avoid gimbal lock)
+> - Third parameter: up vector. OpenGL stores each cubemap face with its own orientation, and these up vectors match it. For +Y and -Y it also must not be parallel to the look direction
 
 ---
 
+## Step 6: Get an HDRI
+
+We use **"Qwantani Dusk 2 Puresky"** from Poly Haven, in the 2K HDR version. It is free (CC0). Download it from the engine repository:
+
+```bash
+# Windows (PowerShell)
+mkdir VizEngine\src\resources\textures\environments
+curl.exe -L -o VizEngine\src\resources\textures\environments\qwantani_dusk_2_puresky_2k.hdr https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr
+
+# Linux
+mkdir -p VizEngine/src/resources/textures/environments
+curl -L -o VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr
+```
+
+You can also get it from its [Poly Haven page](https://polyhaven.com/a/qwantani_dusk_2_puresky): choose **2K** and **HDR**. The build copies it with the other resources.
+
+---
+
+## Step 7: Convert It in the Sandbox
+
+The conversion runs once, at the end of `OnCreate()`. A small panel shows the result.
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		{
+ 			VP_INFO("Shadow map framebuffer created: {}x{}", shadowMapResolution, shadowMapResolution);
++		}
++
++		// =========================================================================
++		// Create Cubemap from HDRI
++		// =========================================================================
++		VP_INFO("Loading environment HDRI...");
++
++		// Load HDR equirectangular map
++		auto environmentHDRI = std::make_shared<VizEngine::Texture>(
++			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
++			true  // isHDR
++		);
++
++		// Convert to cubemap (one-time operation)
++		int cubemapResolution = 512;  // 512x512 per face
++		m_SkyboxCubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(
++			environmentHDRI,
++			cubemapResolution
++		);
++
++		// Release the original HDRI (12.6 MB of GPU memory for a 2K image)
++		// The cubemap now contains all the data we need
++		environmentHDRI.reset();
++
++		if (!m_SkyboxCubemap)
++		{
++			VP_ERROR("Failed to create skybox cubemap");
+ 		}
+ 	}
+...
+ 		uiManager.EndWindow();
++
++		// =========================================================================
++		// Skybox Panel
++		// =========================================================================
++		uiManager.StartWindow("Skybox");
++
++		if (m_SkyboxCubemap)
++		{
++			uiManager.Text("Cubemap: %dx%d per face", m_SkyboxCubemap->GetWidth(), m_SkyboxCubemap->GetHeight());
++		}
++		else
++		{
++			uiManager.Text("Cubemap: Not loaded");
++		}
++
++		uiManager.EndWindow();
+ 	}
+...
+ 	bool m_ShowShadowMap = false;
+
++	// Skybox
++	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
++
+ 	// Duck model assets (for spawning)
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
+```
+
+If the file is missing, `EquirectangularToCubemap` returns null. The program logs the error and runs on without a cubemap.
+
+---
 
 ## Common Issues
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
+| **"Failed to load HDR texture"** | File missing or wrong name | Check the path from Step 6, then build again so the file is copied |
 | **Black/white cubemap** | HDR not loaded | Use `stbi_loadf()` not `stbi_load()`, check `GL_RGB16F` format |
 | **Conversion fails** | Shader not found | Verify `equirect_to_cube.shader` path is correct |
 | **Distorted cubemap** | UV formula wrong | Check `atan(v.z, v.x)` and `asin(v.y)` order in shader |
 | **Slow conversion** | Converting every frame | Convert once in `OnCreate()`, cache result |
-| **Seams between faces** | Filtering not set | Use `GL_CLAMP_TO_EDGE` for S, T, R wrap modes |
+| **Seams between faces** | No filtering across the edges | Enable `GL_TEXTURE_CUBE_MAP_SEAMLESS` and use `GL_CLAMP_TO_EDGE` for S, T, R |
 | **Memory issues** | Resolution too high | Start with 512, only use 1024+ if needed |
 | **Compilation error** | Missing includes | Add `#include "VizEngine/OpenGL/CubemapUtils.h"` |
 
@@ -836,11 +964,13 @@ namespace VizEngine
 
 ### HDR Resolution Guidelines
 
-| Source Resolution | Use Case | File Size |
-|-------------------|----------|-----------|
-| **2048×1024** | Good quality, fast loading | ~10-15 MB |
-| **4096×2048** | High quality, production | ~40-60 MB |
-| **8192×4096** | Overkill for real-time | ~150+ MB |
+| Source Resolution | Use Case | GPU Memory (RGB16F) |
+|-------------------|----------|---------------------|
+| **2048×1024** | Good quality, fast loading | ~13 MB |
+| **4096×2048** | High quality, production | ~50 MB |
+| **8192×4096** | Overkill for real-time | ~201 MB |
+
+The `.hdr` file itself is compressed and smaller. After the conversion, the source texture is no longer needed.
 
 > **Recommendation**: Start with 2K (2048×1024). Only use 4K if targeting high-end systems.
 
@@ -849,8 +979,8 @@ namespace VizEngine
 | Resolution | Quality | Memory (HDR) | Use Case |
 |------------|---------|--------------|----------|
 | **512×512** | Fast | ~9 MB | Mobile, low-end PCs |
-| **1024×1024** | Balanced | ~36 MB | Desktop, most games |
-| **2048×2048** | High | ~144 MB | High-end, close-up environments |
+| **1024×1024** | Balanced | ~38 MB | Desktop, most games |
+| **2048×2048** | High | ~151 MB | High-end, close-up environments |
 
 ### Memory Calculation
 
@@ -860,43 +990,43 @@ Cubemap memory = 6 × width × height × bytes_per_pixel
 Examples:
 - 512²  × RGB16F: 6 × 512 × 512 × 6 bytes     =  9.4 MB
 - 1024² × RGB16F: 6 × 1024 × 1024 × 6 bytes   = 37.7 MB
-- 2048² × RGB16F: 6 × 2048 × 2048 × 6 bytes   = 150.9 MB
+- 2048² × RGB16F: 6 × 2048 × 2048 × 6 bytes   = 151.0 MB
 ```
+
+The mipmaps add one third to these numbers.
 
 ### Asset Sources
 
-**Free CC0 HDRIs**:
-- [polyhaven.com/hdris](https://polyhaven.com/hdris) - Best quality, curated
-- [hdrihaven.com](https://hdrihaven.com) - Large collection
-- Both offer 1K, 2K, 4K, 8K, 16K resolutions
+**Free CC0 HDRIs**: [polyhaven.com/hdris](https://polyhaven.com/hdris) has a large, curated collection, in resolutions from 1K up to 16K and more. (The older site HDRI Haven is now part of it.)
 
 **License**: CC0 (public domain) - free for commercial use, no attribution required
 
 ---
 
-## Testing
+## Step 8: Build and Run
 
-1. **Build and run** the application
-2. **Add test code** in `SandboxApp::OnCreate()`:
-  
-```cpp
-// Test HDRI loading and conversion
-auto hdri = std::make_shared<VizEngine::Texture>(
-    "resources/textures/environments/newport_loft.hdr", 
-    true
-);
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
 
-auto cubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(hdri, 512);
-
-VP_INFO("Cubemap ready! ID: {}", cubemap->GetID());
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
 ```
 
-3. **Verify console logs**:
-   - "HDR Texture loaded: ..."
+1. **Verify console logs**:
+   - "HDR Texture loaded: ... (2048x1024, 3 channels)"
    - "Converting equirectangular map to cubemap..."
-   - "Cubemap conversion complete!"
-4. **Check performance**: Conversion should complete in < 1 second for 512×512
-5. **Verify no OpenGL errors**: Check debug output
+   - "Cubemap conversion complete (with mipmaps)!"
+2. **Check the Skybox panel**: it shows `Cubemap: 512x512 per face`
+3. **Check performance**: Conversion should complete in < 1 second for 512×512
+4. **Verify no OpenGL errors**: Check debug output
+5. **Verify the scene**: it looks the same as in Chapter 29
 
 ---
 
@@ -913,7 +1043,7 @@ You have:
 - Understood cubemap structure (6 faces, 3D sampling)
 - Learned modern HDRI workflow (industry standard)
 
-Your cubemap texture is ready to use for **skybox rendering** (Chapter 31), **environment reflections** (Chapter 37), and **image-based lighting** (Chapter 38).
+Your cubemap texture is ready to use for **skybox rendering** (Chapter 31) and **image-based lighting** with reflections (Chapter 38).
 
 ---
 

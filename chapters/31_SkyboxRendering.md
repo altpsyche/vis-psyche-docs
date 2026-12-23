@@ -30,7 +30,7 @@ By the end of this chapter, you'll have:
 | **Skybox Shader** | Specialized vertex/fragment shader with depth trick |
 | **Skybox Class** | Reusable renderer for cubemap backgrounds |
 | **Camera Integration** | View matrix transformation for infinite distance illusion |
-| **SandboxApp Integration** | Load and render skybox with toggle controls |
+| **SandboxApp Integration** | Render the skybox with toggle controls |
 | **Environment Mapping Preview** | Understanding how skyboxes enable reflections |
 
 **End result**: A scene surrounded by a photorealistic environment that enhances immersion.
@@ -46,7 +46,7 @@ We want a textured cube that:
 - **Rotates** with camera rotation (not translation)
 - **Never gets closer** when you move forward
 
-If we rendered a normal cube at the camera position, it would move as you walk forward—breaking the illusion of an infinite environment.
+If we placed a normal cube in the scene, you would walk towards its walls—breaking the illusion of an infinite environment.
 
 ### The Solution: Two Key Techniques
 
@@ -89,7 +89,7 @@ gl_Position = pos.xyww;  // Swizzle to set z = w
 // Scene first
 RenderScene();
 
-// Skybox last with depth disabled
+// Skybox last, with depth writes disabled
 glDepthMask(GL_FALSE);
 RenderSkybox();
 glDepthMask(GL_TRUE);
@@ -106,7 +106,7 @@ Option 1 is more common and efficient—skybox only renders where no geometry ex
 
 ### Depth Function 
 
-We use `glDepthFunc(GL_LEQUAL)` to allow depth = 1.0 to pass the depth test:
+`Clear()` fills the depth buffer with 1.0. The skybox also has depth 1.0, and the default `GL_LESS` would reject it everywhere. We use `glDepthFunc(GL_LEQUAL)` to allow depth = 1.0 to pass the depth test:
 
 ```cpp
 glDepthFunc(GL_LEQUAL);  // Allow z = 1.0 (skybox)
@@ -174,28 +174,32 @@ void main()
 
 Before implementing the Skybox class, add the new files to the build system.
 
-**Modify `VizEngine/CMakeLists.txt`:**
+**Update `VizEngine/CMakeLists.txt`:**
 
-In the `VIZENGINE_SOURCES` section, add after `CubemapUtils.cpp`:
-
-```cmake
-    # Renderer
-    src/VizEngine/Renderer/Skybox.cpp
+```diff
+     src/VizEngine/OpenGL/Texture.cpp
+     src/VizEngine/OpenGL/glad.c
++    # Renderer
++    src/VizEngine/Renderer/Skybox.cpp
+     src/VizEngine/OpenGL/Framebuffer.cpp
+     src/VizEngine/OpenGL/CubemapUtils.cpp
+...
+     include/glad/glad.h
+     include/KHR/khrplatform.h
++    # Renderer headers
++    src/VizEngine/Renderer/Skybox.h
+     src/VizEngine/OpenGL/Framebuffer.h
+     src/VizEngine/OpenGL/CubemapUtils.h
 ```
 
-In the `VIZENGINE_HEADERS` section, add after `CubemapUtils.h`:
+**Update `VizEngine/src/VizEngine.h`:**
 
-```cmake
-    # Renderer headers
-    src/VizEngine/Renderer/Skybox.h
-```
+```diff
+ #include "VizEngine/OpenGL/Framebuffer.h"
+ #include "VizEngine/OpenGL/CubemapUtils.h"
++#include "VizEngine/Renderer/Skybox.h"
 
-**Modify `VizEngine/src/VizEngine.h`:**
-
-Add to the includes section (after `CubemapUtils.h`):
-
-```cpp
-#include "VizEngine/Renderer/Skybox.h"
+ // Core types
 ```
 
 > [!NOTE]
@@ -219,41 +223,41 @@ Encapsulate skybox rendering logic in a reusable class.
 
 namespace VizEngine
 {
-class Texture;
-class Shader;
-class VertexArray;
-class VertexBuffer;
-class Camera;
+	class Texture;
+	class Shader;
+	class VertexArray;
+	class VertexBuffer;
+	class Camera;
 
-/**
- * Skybox renderer using cubemap textures.
- * Renders an environment cube that follows camera rotation but not translation.
- */
-class VizEngine_API Skybox
-{
-public:
-/**
- * Create skybox from cubemap texture.
- * @param cubemap Cubemap texture (must be GL_TEXTURE_CUBE_MAP)
- */
-Skybox(std::shared_ptr<Texture> cubemap);
-~Skybox() = default;
+	/**
+	 * Skybox renderer using cubemap textures.
+	 * Renders an environment cube that follows camera rotation but not translation.
+	 */
+	class VizEngine_API Skybox
+	{
+	public:
+		/**
+		 * Create skybox from cubemap texture.
+		 * @param cubemap Cubemap texture (must be GL_TEXTURE_CUBE_MAP)
+		 */
+		Skybox(std::shared_ptr<Texture> cubemap);
+		~Skybox() = default;
 
-/**
- * Render the skybox.
- * Call this after rendering the scene (with depth write disabled if needed).
- * @param camera Camera for view/projection matrices
- */
-void Render(const Camera& camera);
+		/**
+		 * Render the skybox.
+		 * Call this after rendering the opaque scene. It sets and restores the depth state itself.
+		 * @param camera Camera for view/projection matrices
+		 */
+		void Render(const Camera& camera);
 
-private:
-std::shared_ptr<Texture> m_Cubemap;
-std::unique_ptr<VertexArray> m_VAO;
-std::unique_ptr<VertexBuffer> m_VBO;
-std::shared_ptr<Shader> m_Shader;
+	private:
+		std::shared_ptr<Texture> m_Cubemap;
+		std::unique_ptr<VertexArray> m_VAO;
+		std::unique_ptr<VertexBuffer> m_VBO;
+		std::shared_ptr<Shader> m_Shader;
 
-void SetupMesh();
-};
+		void SetupMesh();
+	};
 }
 ```
 
@@ -273,6 +277,8 @@ void SetupMesh();
 #include <glad/glad.h>
 #include <glm.hpp>
 
+#include <stdexcept>
+
 namespace VizEngine
 {
 	Skybox::Skybox(std::shared_ptr<Texture> cubemap)
@@ -290,99 +296,98 @@ namespace VizEngine
 			throw std::runtime_error("Skybox: Cannot create skybox from non-cubemap texture");
 		}
 
-// Load skybox shader
-m_Shader = std::make_shared<Shader>("resources/shaders/skybox.shader");
+		// Load skybox shader
+		m_Shader = std::make_shared<Shader>("resources/shaders/skybox.shader");
 
-// Setup cube mesh
-SetupMesh();
+		// Setup cube mesh
+		SetupMesh();
 
-VP_CORE_INFO("Skybox created");
-}
+		VP_CORE_INFO("Skybox created");
+	}
 
-void Skybox::SetupMesh()
-{
-// Cube vertices (positions only)
-// Skybox cube is centered at origin with size 1
-float skyboxVertices[] = {
-// Positions          
--1.0f,  1.0f, -1.0f,
--1.0f, -1.0f, -1.0f,
- 1.0f, -1.0f, -1.0f,
- 1.0f, -1.0f, -1.0f,
- 1.0f,  1.0f, -1.0f,
--1.0f,  1.0f, -1.0f,
+	void Skybox::SetupMesh()
+	{
+		// Cube vertices (positions only)
+		// Skybox cube is centered at origin
+		float skyboxVertices[] = {
+			// Positions
+			-1.0f,  1.0f, -1.0f,
+			-1.0f, -1.0f, -1.0f,
+			 1.0f, -1.0f, -1.0f,
+			 1.0f, -1.0f, -1.0f,
+			 1.0f,  1.0f, -1.0f,
+			-1.0f,  1.0f, -1.0f,
 
--1.0f, -1.0f,  1.0f,
--1.0f, -1.0f, -1.0f,
--1.0f,  1.0f, -1.0f,
--1.0f,  1.0f, -1.0f,
--1.0f,  1.0f,  1.0f,
--1.0f, -1.0f,  1.0f,
+			-1.0f, -1.0f,  1.0f,
+			-1.0f, -1.0f, -1.0f,
+			-1.0f,  1.0f, -1.0f,
+			-1.0f,  1.0f, -1.0f,
+			-1.0f,  1.0f,  1.0f,
+			-1.0f, -1.0f,  1.0f,
 
- 1.0f, -1.0f, -1.0f,
- 1.0f, -1.0f,  1.0f,
- 1.0f,  1.0f,  1.0f,
- 1.0f,  1.0f,  1.0f,
- 1.0f,  1.0f, -1.0f,
- 1.0f, -1.0f, -1.0f,
+			 1.0f, -1.0f, -1.0f,
+			 1.0f, -1.0f,  1.0f,
+			 1.0f,  1.0f,  1.0f,
+			 1.0f,  1.0f,  1.0f,
+			 1.0f,  1.0f, -1.0f,
+			 1.0f, -1.0f, -1.0f,
 
--1.0f, -1.0f,  1.0f,
--1.0f,  1.0f,  1.0f,
- 1.0f,  1.0f,  1.0f,
- 1.0f,  1.0f,  1.0f,
- 1.0f, -1.0f,  1.0f,
--1.0f, -1.0f,  1.0f,
+			-1.0f, -1.0f,  1.0f,
+			-1.0f,  1.0f,  1.0f,
+			 1.0f,  1.0f,  1.0f,
+			 1.0f,  1.0f,  1.0f,
+			 1.0f, -1.0f,  1.0f,
+			-1.0f, -1.0f,  1.0f,
 
--1.0f,  1.0f, -1.0f,
- 1.0f,  1.0f, -1.0f,
- 1.0f,  1.0f,  1.0f,
- 1.0f,  1.0f,  1.0f,
--1.0f,  1.0f,  1.0f,
--1.0f,  1.0f, -1.0f,
+			-1.0f,  1.0f, -1.0f,
+			 1.0f,  1.0f, -1.0f,
+			 1.0f,  1.0f,  1.0f,
+			 1.0f,  1.0f,  1.0f,
+			-1.0f,  1.0f,  1.0f,
+			-1.0f,  1.0f, -1.0f,
 
--1.0f, -1.0f, -1.0f,
--1.0f, -1.0f,  1.0f,
- 1.0f, -1.0f, -1.0f,
- 1.0f, -1.0f, -1.0f,
--1.0f, -1.0f,  1.0f,
- 1.0f, -1.0f,  1.0f
-};
+			-1.0f, -1.0f, -1.0f,
+			-1.0f, -1.0f,  1.0f,
+			 1.0f, -1.0f, -1.0f,
+			 1.0f, -1.0f, -1.0f,
+			-1.0f, -1.0f,  1.0f,
+			 1.0f, -1.0f,  1.0f
+		};
 
-// Create VBO
-m_VBO = std::make_unique<VertexBuffer>(skyboxVertices, sizeof(skyboxVertices));
+		// Create VBO
+		m_VBO = std::make_unique<VertexBuffer>(skyboxVertices, sizeof(skyboxVertices));
 
-// Create VAO with layout
-VertexBufferLayout layout;
-layout.Push<float>(3);  // Position only
+		// Create VAO with layout
+		VertexBufferLayout layout;
+		layout.Push<float>(3);  // Position only
 
-m_VAO = std::make_unique<VertexArray>();
-m_VAO->LinkVertexBuffer(*m_VBO, layout);
-}
+		m_VAO = std::make_unique<VertexArray>();
+		m_VAO->LinkVertexBuffer(*m_VBO, layout);
+	}
 
-void Skybox::Render(const Camera& camera)
-{
-// Disable depth writing (skybox should not block other objects)
-glDepthFunc(GL_LEQUAL);  // Allow depth = 1.0 to pass
-glDepthMask(GL_FALSE);
+	void Skybox::Render(const Camera& camera)
+	{
+		glDepthFunc(GL_LEQUAL);  // Allow depth = 1.0 to pass
+		glDepthMask(GL_FALSE);   // Skybox should not block other objects
 
-m_Shader->Bind();
+		m_Shader->Bind();
 
-// Set uniforms
-m_Shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
-m_Shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
+		// Set uniforms
+		m_Shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
+		m_Shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 
-// Bind cubemap
-m_Cubemap->Bind(0);
-m_Shader->SetInt("u_Skybox", 0);
+		// Bind cubemap
+		m_Cubemap->Bind(0);
+		m_Shader->SetInt("u_Skybox", 0);
 
-// Render cube
-m_VAO->Bind();
-glDrawArrays(GL_TRIANGLES, 0, 36);
+		// Render cube
+		m_VAO->Bind();
+		glDrawArrays(GL_TRIANGLES, 0, 36);
 
-// Restore depth settings
-glDepthMask(GL_TRUE);
-glDepthFunc(GL_LESS);
-}
+		// Restore depth settings
+		glDepthMask(GL_TRUE);
+		glDepthFunc(GL_LESS);
+	}
 }
 ```
 
@@ -393,131 +398,121 @@ glDepthFunc(GL_LESS);
 
 ## Step 4: Integrate Skybox in SandboxApp
 
-Now we can load an HDRI, convert it, and render the skybox.
+The Sandbox already converts the HDRI into `m_SkyboxCubemap` (Chapter 30). Now it creates a `Skybox` from it.
 
-### Download a Free HDRI
+Add the member variables:
 
-Visit [polyhaven.com](https://polyhaven.com/hdris) and download a free HDRI:
-- Recommended: **"Qwantani Dusk 2 Puresky"** (2K HDR)
-- Save to: `VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr`
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-### Update SandboxApp.h
+```diff
+ 	// Skybox
+ 	std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
++	std::unique_ptr<VizEngine::Skybox> m_Skybox;
++	bool m_ShowSkybox = true;
 
-**Add to `Sandbox/src/SandboxApp.h`:**
-
-```cpp
-// Skybox members
-std::shared_ptr<VizEngine::Texture> m_EnvironmentHDRI;
-std::shared_ptr<VizEngine::Texture> m_SkyboxCubemap;
-std::unique_ptr<VizEngine::Skybox> m_Skybox;
-bool m_ShowSkybox = true;
+ 	// Duck model assets (for spawning)
 ```
 
-### Update SandboxApp.cpp
+In `OnCreate()`, create the skybox after the conversion. The constructor throws if the cubemap is null, so the check stays in front of it.
 
-**In `OnCreate()`, add after existing setup:**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// =========================================================================
-// Create Skybox from HDRI
-// =========================================================================
-VP_INFO("Loading environment HDRI...");
-
-// Load HDR equirectangular map
-m_EnvironmentHDRI = std::make_shared<VizEngine::Texture>(
-    "resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr", 
-    true  // isHDR
-);
-
-// Convert to cubemap (one-time operation)
-int cubemapResolution = 512;  // 512x512 per face
-m_SkyboxCubemap = VizEngine::CubemapUtils::EquirectangularToCubemap(
-    m_EnvironmentHDRI, 
-    cubemapResolution
-);
-
-// Release original HDRI to free memory (~6MB for 2K texture)
-// The cubemap now contains all the data we need
-m_EnvironmentHDRI.reset();
-
-// Create skybox
-m_Skybox = std::make_unique<VizEngine::Skybox>(m_SkyboxCubemap);
-
-VP_INFO("Skybox ready!");
+```diff
+ 		// =========================================================================
+-		// Create Cubemap from HDRI
++		// Create Skybox from HDRI
+ 		// =========================================================================
+ 		VP_INFO("Loading environment HDRI...");
+...
+ 		if (!m_SkyboxCubemap)
+ 		{
+-			VP_ERROR("Failed to create skybox cubemap");
++			VP_ERROR("Failed to create skybox cubemap - disabling skybox");
++			m_ShowSkybox = false;
++		}
++		else
++		{
++			m_Skybox = std::make_unique<VizEngine::Skybox>(m_SkyboxCubemap);
++			VP_INFO("Skybox ready!");
+ 		}
+ 	}
 ```
 
-**In `OnRender()`, add at the end (after scene rendering):**
+In `OnRender()`, draw the skybox after the scene, in the offscreen pass and in the screen pass:
 
-```cpp
-// Render scene with shadows
-m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Render Skybox to offscreen framebuffer
-if (m_ShowSkybox && m_Skybox)
-{
-    m_Skybox->Render(m_Camera);
-}
-
-m_Framebuffer->Unbind();
-
-// Restore camera to window aspect ratio
-m_Camera.SetAspectRatio(windowAspect);
-
-// Restore viewport to window size
-// Restore viewport to window size
-renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-
-// =========================================================================
-// Render Skybox to screen as well
-// =========================================================================
-if (m_ShowSkybox && m_Skybox)
-{
-    m_Skybox->Render(m_Camera);
-}
+```diff
+ 			renderer.Clear(m_ClearColor);
+ 			m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
++
++			// Skybox after the scene, before Unbind()
++			if (m_ShowSkybox && m_Skybox)
++			{
++				m_Skybox->Render(m_Camera);
++			}
++
+ 			m_Framebuffer->Unbind();
+...
+ 		renderer.Clear(m_ClearColor);
+ 		m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
++
++		// Skybox after the scene
++		if (m_ShowSkybox && m_Skybox)
++		{
++			m_Skybox->Render(m_Camera);
++		}
+ 	}
 ```
 
 > [!NOTE]
 > **Intentional Double Rendering:** The skybox is rendered **twice per frame**:
-> 1. Before `Unbind()` → appears in framebuffer texture (F2 preview)
-> 2. After `Unbind()` → appears on screen
+> 1. In the offscreen pass → appears in framebuffer texture (F2 preview)
+> 2. In the screen pass → appears on screen
 > 
 > This ensures the skybox is visible in both the main window and the ImGui framebuffer preview.
 > 
-> **Performance Impact:** Negligible for a cube (72 triangles total). The skybox shader is extremely lightweight.
-> 
-> **Future Refactoring:** we'll move debug framebuffers behind conditional compilation flags, transitioning to production-ready patterns. For now, the educational clarity justifies the minimal overhead.
+> **Performance Impact:** Negligible for a cube (12 triangles, 24 for both passes). The skybox shader is extremely lightweight. When the preview is hidden, the offscreen pass does not run at all.
 
-**In `OnImGuiRender()`, add skybox controls:**
+In `OnImGuiRender()`, add a checkbox to the Skybox panel:
 
-```cpp
-// =========================================================================
-// Skybox Controls
-// =========================================================================
-uiManager.BeginSection("Skybox");
-uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-if (m_SkyboxCubemap)
-{
-    uiManager.Text("Cubemap: %dx%d per face", m_SkyboxCubemap->GetWidth(), m_SkyboxCubemap->GetHeight());
-}
-else
-{
-    uiManager.Text("Cubemap: Not loaded");
-}
+```diff
+ 		// =========================================================================
+-		// Skybox Panel
++		// Skybox Panel (toggle skybox with F4)
+ 		// =========================================================================
+ 		uiManager.StartWindow("Skybox");
++		uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
 
-uiManager.EndSection();
+ 		if (m_SkyboxCubemap)
 ```
 
-> [!TIP]
-> Add F4 toggle for skybox in `OnEvent()` (similar to F1-F3):
-> ```cpp
-> if (event.GetKeyCode() == VizEngine::KeyCode::F4 && !event.IsRepeat())
-> {
->     m_ShowSkybox = !m_ShowSkybox;
->     VP_INFO("Skybox: {}", m_ShowSkybox ? "ON" : "OFF");
->     return true;
-> }
-> ```
+In `OnEvent()`, add an F4 toggle to the key handler, as for F1-F3:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		);
+
+-		// Panel hotkeys
++		// Hotkeys
+ 		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
+ 			[this](VizEngine::KeyPressedEvent& event) {
+...
+ 					m_ShowShadowMap = !m_ShowShadowMap;
+ 					VP_INFO("Shadow Map Preview: {}", m_ShowShadowMap ? "ON" : "OFF");
++					return true;  // Consumed
++				}
++				// F4 toggles Skybox
++				if (event.GetKeyCode() == VizEngine::KeyCode::F4 && !event.IsRepeat())
++				{
++					m_ShowSkybox = !m_ShowSkybox;
++					VP_INFO("Skybox: {}", m_ShowSkybox ? "ON" : "OFF");
+ 					return true;  // Consumed
+ 				}
+```
 
 ---
 
@@ -526,13 +521,13 @@ uiManager.EndSection();
 | Problem | Cause | Solution |
 |---------|-------|-------------|
 | **Black/white skybox** | HDR not loaded | Use `stbi_loadf()` not `stbi_load()`, check `GL_RGB16F` format |
-| **Skybox too dark** | HDR needs exposure | This is expected; tone mapping in Chapter 39 will fix this |
-| **Skybox moves with camera** | Translation not removed | Verify `mat4(mat3(u_View))` in shader |
-| **Skybox clipped** | Depth function wrong | Use `glDepthFunc(GL_LEQUAL)` during skybox render |
-| **Seams between faces** | Filtering not set | Set `GL_CLAMP_TO_EDGE` for S, T, **and R** wrap modes |
+| **Bright areas look flat and white** | HDR values above 1.0 are clipped on the screen | This is expected; tone mapping in Chapter 39 will fix this |
+| **You can walk up to the skybox** | Translation not removed | Verify `mat4(mat3(u_View))` in shader |
+| **Skybox missing** | Depth function wrong | Use `glDepthFunc(GL_LEQUAL)` during skybox render |
+| **Seams between faces** | No filtering across the edges | Enable `GL_TEXTURE_CUBE_MAP_SEAMLESS` in `Engine::Init` (Chapter 30) |
 | **Distorted conversion** | UV formula wrong | Check `atan(v.z, v.x)` and `asin(v.y)` order |
 | **Slow conversion** | Converting every frame | Convert once in `OnCreate()`, cache result |
-| **Compilation error** | Missing includes | Add `#include "VizEngine/OpenGL/CubemapUtils.h"` |
+| **Compilation error** | Missing includes | Add `#include "VizEngine/Renderer/Skybox.h"` to `VizEngine.h` |
 | **Cubemap shows solid color** | Face ordering wrong | Check `captureViews[]` matrices match face constants |
 
 ---
@@ -557,7 +552,7 @@ While this chapter focuses on skyboxes, cubemaps have another major use: **envir
 
 ### Reflection on Surfaces
 
-In **Chapter 37 (PBR Implementation)**, we'll use the same skybox cubemap to create reflections on metallic surfaces:
+A metallic surface mirrors its surroundings. A shader can imitate that with one more cubemap lookup (a sketch, not a step for this chapter):
 
 ```glsl
 // Calculate reflection direction
@@ -571,7 +566,7 @@ vec3 reflection = texture(u_EnvironmentMap, R).rgb;
 vec3 color = mix(baseColor, reflection, metallic);
 ```
 
-This creates realistic environment reflections "for free" using the skybox cubemap.
+This reflects the sky, but not the other objects in the scene. It is also always perfectly sharp, even on a rough surface.
 
 ### Image-Based Lighting (IBL)
 
@@ -585,20 +580,35 @@ This makes objects lit by the environment itself, creating photorealistic lighti
 
 ---
 
-## Testing
+## Step 5: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
 
 1. **Build and run** the application
 2. **Verify console logs**:
    - "HDR Texture loaded: ..."
    - "Converting equirectangular map to cubemap..."
-   - "Cubemap conversion complete!"
+   - "Cubemap conversion complete (with mipmaps)!"
    - "Skybox created"
 3. **Observe skybox**: Should surround the scene with the environment
 4. **Rotate camera**: Skybox rotates but never moves closer
 5. **Move camera**: Skybox stays at infinite distance
 6. **Toggle with F4**: Skybox appears/disappears
-7. **Check ImGui**: Displays HDRI and cubemap resolutions
-8. **Performance**: Conversion should happen once at startup (< 1 second)
+7. **Check ImGui**: The Skybox panel shows the cubemap resolution
+8. **Check the preview**: The skybox also appears in the Offscreen Render panel (F2)
+9. **Performance**: Conversion should happen once at startup (< 1 second)
 
 ---
 
