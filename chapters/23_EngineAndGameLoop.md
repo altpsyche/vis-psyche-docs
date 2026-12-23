@@ -36,12 +36,12 @@ If you've been building the engine through previous chapters, your `Application:
 
 **Before (monolithic):**
 ```cpp
-void Application::Run() {
+int Application::Run() {
     // Setup
     Shader shader("defaultlit.shader");
-    while (!window.ShouldClose()) {
+    while (!window.WindowShouldClose()) {
         shader.Bind();
-        scene.Render();
+        scene.Render(renderer, shader, camera);
         ImGui::Begin("Panel");
         ImGui::End();
     }
@@ -58,7 +58,8 @@ class Sandbox : public Application {
     }
     void OnRender() override {
         m_Shader->Bind();
-        m_Scene.Render();
+        auto& renderer = Engine::Get().GetRenderer();
+        m_Scene.Render(renderer, *m_Shader, m_Camera);
     }
     void OnImGuiRender() override {
         auto& ui = Engine::Get().GetUIManager();
@@ -67,6 +68,8 @@ class Sandbox : public Application {
     }
 };
 ```
+
+These two listings are sketches that show where code moves. The real files follow in the steps below.
 
 ### What Changes
 
@@ -125,26 +128,20 @@ We'll split responsibilities:
 
 Before we build the Engine class, we need to ensure the `GLFWManager` handles the Input system initialization. In previous chapters, we initialized `Input` in `Application::Run`, but now the Engine will manage this.
 
-**Open `VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp` and update `Init`:**
+**Update `VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp`:**
 
-```cpp
-#include "VizEngine/Core/Input.h" // Add this include
-
-void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title)
-{
-    // ... (Window creation code) ...
-
-    glfwMakeContextCurrent(m_Window);
-    
-    // ... (Callback setup) ...
-
-    // Initialize Input system with the new window
-    Input::Init(m_Window);
-}
+```diff
+         glfwSetFramebufferSizeCallback(m_Window, FramebufferSizeCallback);
+         glfwSetKeyCallback(m_Window, KeyCallback);
+         glfwSetScrollCallback(m_Window, ScrollCallback);
++
++        // Initialize Input system with the new window
++        Input::Init(m_Window);
+     }
 ```
 
 > [!NOTE]
-> Moving `Input::Init` here ensures the input system is ready as soon as the window exists.
+> Moving `Input::Init` here ensures the input system is ready as soon as the window exists. This is now the only call to `Input::Init`. The only call to `Input::Update` stays in `GLFWManager::ProcessInput()`, where Chapter 21 put it. If a second place called `Input::Update` in the same frame, `IsKeyPressed` would miss key presses.
 
 ---
 
@@ -249,7 +246,7 @@ namespace VizEngine
 
 ---
 
-## Step 2: Create Engine.cpp
+## Step 3: Create Engine.cpp
 
 **Create `VizEngine/src/VizEngine/Engine.cpp`:**
 
@@ -268,6 +265,8 @@ namespace VizEngine
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+
+#include <exception>
 
 namespace VizEngine
 {
@@ -348,6 +347,10 @@ namespace VizEngine
 			}
 		}
 
+		// Destroy the application while the OpenGL context still exists: its shaders, textures and
+		// buffers call glDelete* in their destructors
+		app.reset();
+
 		Shutdown();
 	}
 
@@ -376,14 +379,21 @@ namespace VizEngine
 
 	bool Engine::Init(const EngineConfig& config)
 	{
+		// Guard against double initialization
+		if (m_Window)
+		{
+			VP_CORE_WARN("Engine::Init called while already initialized!");
+			return true;
+		}
+
 		VP_CORE_INFO("Initializing Engine...");
 
 		// Create window
 		try
 		{
 			m_Window = std::make_unique<GLFWManager>(
-				config.Width, 
-				config.Height, 
+				config.Width,
+				config.Height,
 				config.Title.c_str()
 			);
 		}
@@ -402,11 +412,15 @@ namespace VizEngine
 		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 		{
 			VP_CORE_ERROR("Failed to initialize GLAD");
+			m_Window.reset();
 			return false;
 		}
 
+		// VSync: wait for 1 screen refresh per swap, or 0 to swap immediately
+		glfwSwapInterval(config.VSync ? 1 : 0);
+
 		// OpenGL state setup
-		glEnable(GL_BLEND);
+		// Blending stays off by default: only transparent draws enable it, and they disable it again
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glEnable(GL_DEPTH_TEST);
 
@@ -439,11 +453,14 @@ namespace VizEngine
 > The game loop is wrapped in a try-catch block to ensure `Shutdown()` is always called, even if an application hook throws an exception. This prevents resource leaks.
 
 > [!IMPORTANT]
+> **The application must be destroyed before the window.** The members of an application are shaders, textures and meshes. Their destructors call `glDelete*`, and those calls need a current OpenGL context. `Shutdown()` destroys the window and its context, so `Run()` calls `app.reset()` first.
+
+> [!IMPORTANT]
 > The subsystem accessors use `VP_CORE_ASSERT` to guard against null pointer dereference. These trigger in debug builds if accessed before `Init()` succeeds or after `Shutdown()`.
 
 ---
 
-## Step 3: Update Application.h
+## Step 4: Update Application.h
 
 The Application class becomes an abstract base with virtual lifecycle methods.
 
@@ -519,7 +536,7 @@ namespace VizEngine
 
 ---
 
-## Step 4: Update Application.cpp
+## Step 5: Update Application.cpp
 
 **Replace `VizEngine/src/VizEngine/Application.cpp`:**
 
@@ -542,7 +559,7 @@ namespace VizEngine
 
 ---
 
-## Step 5: Update EntryPoint.h
+## Step 6: Update EntryPoint.h
 
 The entry point now uses the Engine singleton.
 
@@ -553,8 +570,12 @@ The entry point now uses the Engine singleton.
 
 #pragma once
 
+#include <memory>
+#include <utility>
+
 #include "Engine.h"
 #include "Application.h"  // For CreateApplication declaration
+#include "Log.h"
 
 int main()
 {
@@ -570,13 +591,13 @@ int main()
 ```
 
 > [!NOTE]
-> `EntryPoint.h` lives in VizEngine but is included by client applications via `VizEngine.h`. This means clients don't need to write their own `main()`. The entry point owns the Application pointer and deletes it after the engine exits.
+> `EntryPoint.h` lives in VizEngine but is included by client applications via `VizEngine.h`. This means clients don't need to write their own `main()`. The entry point creates the application, then `std::move` hands it to `Engine::Run()`, which owns it and destroys it before it shuts down.
 >
 > `main()` is standard C++, so it needs no platform guard. Wrapped in `#ifdef VP_PLATFORM_WINDOWS`, it would vanish from a Linux or macOS build, and the link would fail on an undefined `main`.
 
 ---
 
-## Step 6: Update UIManager.h
+## Step 7: Update UIManager.h
 
 UIManager provides wrapper methods so applications don't call ImGui directly—this avoids DLL boundary issues with ImGui's global context.
 
@@ -650,7 +671,7 @@ namespace VizEngine
 
 ---
 
-## Step 7: Update UIManager.cpp
+## Step 8: Update UIManager.cpp
 
 **Replace `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
@@ -784,13 +805,19 @@ namespace VizEngine
 > [!IMPORTANT]
 > **Why wrappers?** ImGui uses global state (`GImGui` context). When ImGui is compiled into a DLL and the application calls `ImGui::` functions directly, you get separate contexts—causing crashes. By routing all ImGui calls through UIManager (which is in the DLL), we use the same context.
 
+Three things from the old `UIManager` are gone:
+
+- **The ImGui and GLFW includes in the header.** They move to `UIManager.cpp`, so an application that includes `VizEngine.h` does not need the ImGui headers.
+- **`EndFrame()`.** `ImGui::Render()` ends the frame itself, and nothing called `EndFrame()`.
+- **`ImGuiConfigFlags_NavEnableKeyboard`.** With this flag, ImGui claims the keyboard whenever one of its panels has focus. From here on the keyboard belongs to the application.
+
 ---
 
-## Step 8: Update VizEngine.h
+## Step 9: Update VizEngine.h
 
 Add the Engine header to the public API.
 
-**Update `VizEngine/src/VizEngine.h`:**
+**Replace `VizEngine/src/VizEngine.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine.h
@@ -831,21 +858,94 @@ Add the Engine header to the public API.
 
 ---
 
-## Step 9: Update CMakeLists.txt
+## Step 10: Update CMakeLists.txt
 
 Add the new Engine files to the build.
 
-**Update `VizEngine/CMakeLists.txt` sources:**
+In the `VIZENGINE_SOURCES` section (Core subsection), add:
 
-Add to `VIZENGINE_SOURCES`:
 ```cmake
 src/VizEngine/Engine.cpp
 ```
 
-Add to `VIZENGINE_HEADERS`:
+In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
+
 ```cmake
 src/VizEngine/Engine.h
 ```
+
+---
+
+## Step 11: Give the Sandbox a First Lifecycle
+
+`CreateApplication` now takes an `EngineConfig&`, so the Sandbox from Chapter 22 no longer compiles. We start with a small application that uses three of the hooks: it clears the screen and shows one panel. The scene comes back in Chapter 24.
+
+**Replace `Sandbox/src/SandboxApp.cpp`:**
+
+```cpp
+// Sandbox/src/SandboxApp.cpp
+
+#include <VizEngine.h>
+
+class Sandbox : public VizEngine::Application
+{
+public:
+	void OnCreate() override
+	{
+		VP_INFO("Sandbox created");
+	}
+
+	void OnRender() override
+	{
+		auto& renderer = VizEngine::Engine::Get().GetRenderer();
+		renderer.Clear(m_ClearColor);
+	}
+
+	void OnImGuiRender() override
+	{
+		auto& engine = VizEngine::Engine::Get();
+		auto& uiManager = engine.GetUIManager();
+
+		uiManager.StartWindow("Engine");
+		uiManager.Text("Frame time: %.2f ms", engine.GetDeltaTime() * 1000.0f);
+		uiManager.ColorEdit4("Clear Color", m_ClearColor);
+		if (uiManager.Button("Quit"))
+		{
+			engine.Quit();
+		}
+		uiManager.EndWindow();
+	}
+
+private:
+	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
+};
+
+std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::EngineConfig& config)
+{
+	config.Title = "Sandbox - VizPsyche";
+	return std::make_unique<Sandbox>();
+}
+```
+
+---
+
+## Step 12: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+You should see an 800 x 800 window with a dark background and one panel. The panel shows the frame time, changes the background color, and its **Quit** button ends the game loop. With VSync on, the frame time is close to the refresh time of your screen (16.7 ms at 60 Hz).
 
 ---
 
@@ -856,7 +956,8 @@ src/VizEngine/Engine.h
 | App crashes immediately | `CreateApplication` returns null | Check factory function returns valid pointer |
 | ImGui context assertion | Direct ImGui calls from Sandbox | Use `UIManager` wrappers instead of `ImGui::` |
 | `VP_CORE_ASSERT` failure | Accessing subsystems before `Init()` succeeds | Only access Engine subsystems inside lifecycle methods |
-| Input not working | `Input::Init` not called | Engine initializes Input via GLFWManager |
+| Input not working | `Input::Init` not called | `GLFWManager::Init` must call it after it creates the window |
+| `IsKeyPressed` never true | `Input::Update` runs twice per frame | Only `GLFWManager::ProcessInput()` may call it |
 | Linker errors | Missing `VizEngine_API` | Add export macro to classes with .cpp implementation |
 
 ---
@@ -872,12 +973,13 @@ You have:
 - `EntryPoint.h` that owns `main()`
 - `UIManager` wrappers for DLL-safe ImGui access
 - Exception handling to ensure cleanup on errors
+- A small Sandbox that runs on the new loop
 
 ---
 
 ## What's Next
 
-In **Chapter 24**, we'll migrate the Sandbox application to use the new Engine/Application architecture.
+In **Chapter 24**, we'll move the scene, the camera controller and the panels from Chapter 22 into the Sandbox, one lifecycle method at a time.
 
 > **Next:** [Chapter 24: Sandbox Migration](24_SandboxMigration.md)
 

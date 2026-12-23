@@ -8,10 +8,10 @@ Migrate the Sandbox application to use the new Engine/Application architecture w
 
 ## Introduction
 
-In Chapter 23, we created the Engine singleton and refactored Application into a base class with virtual lifecycle methods. Now we'll migrate the Sandbox to use this new architecture.
+In Chapter 23, we created the Engine singleton and refactored Application into a base class with virtual lifecycle methods. The Sandbox runs on it, but it only clears the screen. Now we'll bring back the scene, the camera controller and the panels from Chapter 22.
 
 The key changes:
-- Remove `Application::Run()` — the Engine owns the game loop now
+- Move everything that lived in `Application::Run()` — the Engine owns the game loop now
 - Move scene setup to `OnCreate()`
 - Move game logic to `OnUpdate(deltaTime)`
 - Move rendering to `OnRender()`
@@ -28,6 +28,10 @@ The key changes:
 // Sandbox/src/SandboxApp.cpp
 
 #include <VizEngine.h>
+
+#include <algorithm>
+#include <memory>
+#include <string>
 
 class Sandbox : public VizEngine::Application
 {
@@ -117,6 +121,7 @@ public:
 		// =========================================================================
 		m_Camera = VizEngine::Camera(45.0f, 800.0f / 800.0f, 0.1f, 100.0f);
 		m_Camera.SetPosition(glm::vec3(0.0f, 6.0f, -15.0f));
+		m_Camera.SetRotation(-0.3f, 0.0f);  // Look slightly down, in radians
 
 		// =========================================================================
 		// Load Assets
@@ -260,7 +265,7 @@ public:
 		// Add new objects
 		if (uiManager.Button("Add Pyramid"))
 		{
-			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_Scene.Size() + 1));
+			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 			newObj.Color = glm::vec4(0.5f, 0.5f, 0.9f, 1.0f);
 			newObj.TexturePtr = m_DefaultTexture;
@@ -268,7 +273,7 @@ public:
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
-			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_Scene.Size() + 1));
+			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
 			newObj.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
 			newObj.TexturePtr = m_DefaultTexture;
@@ -278,7 +283,7 @@ public:
 			uiManager.SameLine();
 			if (uiManager.Button("Add Duck"))
 			{
-				auto& newObj = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_Scene.Size() + 1));
+				auto& newObj = m_Scene.Add(m_DuckMesh, "Duck " + std::to_string(m_NextObjectID++));
 				newObj.ObjectTransform.Scale = glm::vec3(0.02f);
 				newObj.Color = m_DuckColor;
 				newObj.Roughness = m_DuckRoughness;
@@ -352,6 +357,7 @@ private:
 	float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
 	float m_RotationSpeed = 0.5f;
 	int m_SelectedObject = 0;
+	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
 	// Camera controller settings
 	float m_MoveSpeed = 5.0f;
@@ -367,6 +373,35 @@ std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::
 	return std::make_unique<Sandbox>();
 }
 ```
+
+Two details to know:
+
+- **The camera has moved back.** It stands at (0, 6, -15) and looks along +Z, slightly down. The duck is now twice as large and stands behind the pyramid and the cube.
+- **New objects get a number that is never used again.** ImGui identifies a `Selectable` by its label, so two objects with the same name would react as one.
+
+---
+
+## Step 2: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+You should see the ground, the pyramid, the cube and the duck, with everything except the ground turning. Three panels overlap at first; drag them apart. ImGui stores their positions in `imgui.ini`. Check that:
+
+1. **W/A/S/D**, **Q/E**, the right mouse button and the scroll wheel move the camera as in Chapter 22
+2. A click on a name in **Scene Objects** selects that object, and the controls below change it
+3. **Add Cube** adds a cube at the origin, and **Delete Object** removes the selected object
 
 ---
 

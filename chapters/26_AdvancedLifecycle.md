@@ -23,8 +23,8 @@ void Engine::OnEvent(Event& e)
 ```
 
 The `Handled` flag exists on events but nothing respects it. This means:
-- ImGui text fields receive key input, but so does the game
-- Clicking on ImGui windows also moves the camera
+- A key typed into an ImGui field also reaches the application, so it can trigger a hotkey
+- A click or a scroll on an ImGui panel also reaches the application as a mouse event
 - No way to "consume" an event
 
 ---
@@ -37,19 +37,21 @@ The `Handled` flag should stop event propagation once an event is consumed.
 
 **Update `VizEngine/src/VizEngine/Engine.cpp`:**
 
-```cpp
-void Engine::OnEvent(Event& e)
-{
-    // Give ImGui first chance to handle events
-    m_UIManager->OnEvent(e);
-    
-    // Only forward to application if not consumed
-    if (!e.Handled && m_App)
-    {
-        m_App->OnEvent(e);
-    }
-}
+```diff
+ 	void Engine::OnEvent(Event& e)
+ 	{
+-		// Route to application
+-		if (m_App)
++		// Give ImGui first chance to handle events
++		m_UIManager->OnEvent(e);
++
++		// Only forward to application if not consumed
++		if (!e.Handled && m_App)
+ 		{
+ 			m_App->OnEvent(e);
 ```
+
+`UIManager::OnEvent` does not exist yet; Step 2 adds it.
 
 ---
 
@@ -62,45 +64,58 @@ Events should flow through layers in order. ImGui (overlay) gets events first, t
 **Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
 
 ```diff
- class VizEngine_API UIManager
+ namespace VizEngine
  {
- public:
-     UIManager(GLFWwindow* window);
-     ~UIManager();
-     
-     void BeginFrame();
-     void Render();
-+    void OnEvent(Event& e);
-     
-     // ... existing methods ...
- };
++	// Forward declaration for event handling
++	class Event;
++
+ 	/**
+ 	 * Manages ImGui integration with the engine.
+...
+ 		UIManager(const UIManager&) = delete;
+ 		UIManager& operator=(const UIManager&) = delete;
++
++		// Event handling - marks events as Handled if ImGui wants them
++		void OnEvent(Event& e);
+
+ 		// Frame lifecycle
 ```
 
 **Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
-```cpp
-#include "VizEngine/Events/Event.h"
+```diff
+ #include "UIManager.h"
++#include "VizEngine/Events/Event.h"
 
-void UIManager::OnEvent(Event& e)
-{
-    ImGuiIO& io = ImGui::GetIO();
-    
-    // If ImGui wants keyboard, consume keyboard events
-    if (io.WantCaptureKeyboard && e.IsInCategory(EventCategoryKeyboard))
-    {
-        e.Handled = true;
-    }
-    
-    // If ImGui wants mouse, consume mouse events
-    if (io.WantCaptureMouse && e.IsInCategory(EventCategoryMouse))
-    {
-        e.Handled = true;
-    }
-}
+ #include <cstdarg>
+...
+ 	{
+ 		Shutdown();
++	}
++
++	void UIManager::OnEvent(Event& e)
++	{
++		ImGuiIO& io = ImGui::GetIO();
++
++		// If ImGui wants keyboard, consume keyboard events
++		if (io.WantCaptureKeyboard && e.IsInCategory(EventCategoryKeyboard))
++		{
++			e.Handled = true;
++		}
++
++		// If ImGui wants mouse, consume mouse events
++		if (io.WantCaptureMouse && e.IsInCategory(EventCategoryMouse))
++		{
++			e.Handled = true;
++		}
+ 	}
 ```
 
 > [!NOTE]
-> ImGui's `io.WantCaptureKeyboard` is true when a text input is focused. `io.WantCaptureMouse` is true when hovering/clicking on an ImGui window.
+> ImGui's `io.WantCaptureKeyboard` is true while a widget is active, for example while you type in a field. `io.WantCaptureMouse` is true when hovering/clicking on an ImGui window.
+
+> [!IMPORTANT]
+> `Handled` only stops **events**. The camera controller does not use events: it polls `Input::IsKeyHeld()` and `Input::GetScrollDelta()`, and those read the keyboard and the mouse directly. So W still moves the camera while you type in a field, and the scroll wheel still zooms while the cursor is over a panel. Use events for single actions such as hotkeys, where a wrong trigger would hurt.
 
 ---
 
@@ -131,18 +146,20 @@ Application::OnEvent
 | Typing in ImGui text field | Mark keyboard events Handled |
 | Clicking ImGui button | Mark mouse events Handled |
 | Window resize | Don't mark Handled (camera needs it) |
-| ESC to close | Don't mark Handled in EventDispatcher |
+| ESC to close | Nothing to mark: `GLFWManager::ProcessInput()` polls this key |
 
 Your event handlers return `bool`:
-- Return `true` = event consumed, stops propagation
-- Return `false` = event continues to other handlers
+- Return `true` = event consumed; `Dispatch` sets `Handled`
+- Return `false` = event not consumed; `Handled` keeps its value
+
+`Handled` does not stop the code inside one `OnEvent` function: the `Dispatch` calls after it still run. Only code that checks the flag, such as `Engine::OnEvent`, respects it.
 
 ```cpp
 dispatcher.Dispatch<KeyPressedEvent>(
     [](KeyPressedEvent& event) {
-        if (event.GetKeyCode() == KeyCode::Escape)
+        if (event.GetKeyCode() == KeyCode::Space)
         {
-            // Handle ESC...
+            // Handle the space bar...
             return true;  // Consumed
         }
         return false;  // Let others handle it
@@ -157,10 +174,10 @@ dispatcher.Dispatch<KeyPressedEvent>(
 ### 1. Check Handled Before Processing
 
 ```cpp
-void Sandbox::OnEvent(Event& e)
+void OnEvent(Event& e) override
 {
     if (e.Handled) return;  // Early exit if already consumed
-    
+
     EventDispatcher dispatcher(e);
     // ... dispatch handlers ...
 }
@@ -183,7 +200,8 @@ Window events like resize typically shouldn't be consumed—multiple systems may
 ```cpp
 dispatcher.Dispatch<WindowResizeEvent>(
     [this](WindowResizeEvent& event) {
-        m_Camera.SetAspectRatio(event.GetWidth() / (float)event.GetHeight());
+        if (event.GetHeight() > 0)
+            m_Camera.SetAspectRatio(event.GetWidth() / (float)event.GetHeight());
         return false;  // Don't consume - others may need it
     }
 );
@@ -195,25 +213,15 @@ dispatcher.Dispatch<WindowResizeEvent>(
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Game moves while typing | ImGui not consuming events | Add `UIManager::OnEvent()` |
-| Camera moves when clicking UI | Missing mouse capture check | Check `io.WantCaptureMouse` |
+| Hotkey fires while typing | ImGui not consuming events | Add `UIManager::OnEvent()` |
+| Camera moves while typing | The controller polls `Input` | Expected: `Handled` only affects events |
 | Resize handler not called | Event incorrectly consumed | Return `false` from handlers |
-
----
-
-## Testing
-
-1. Run the application
-2. Click inside an ImGui text field (if any) → Type → Game should not respond
-3. Click outside ImGui → Type → Game should respond (e.g., WASD movement)
-4. Hover over ImGui window → Scroll → ImGui scrolls, game doesn't zoom
-5. Resize window → Both camera and ImGui update correctly
 
 ---
 
 ## Engine Stats Panel
 
-Let's tie Part VIII together with an **Engine Stats Panel** that demonstrates all the concepts we've built:
+Let's tie Part VIII together with an **Engine Stats Panel** that uses most of what we've built:
 
 | Feature | Part VIII Concept |
 |---------|-------------------|
@@ -226,114 +234,145 @@ Let's tie Part VIII together with an **Engine Stats Panel** that demonstrates al
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
-Add these member variables to the Sandbox class:
+```diff
+ #include <algorithm>
++#include <cstdint>
+ #include <memory>
+ #include <string>
+...
+ 	int m_NextObjectID = 1;  // Numbers new objects, so every name in the list stays unique
 
-```cpp
-private:
-    // ... existing members ...
-
-    // Engine stats
-    bool m_ShowEngineStats = true;
-    uint64_t m_FrameCount = 0;
-    float m_FpsUpdateTimer = 0.0f;
-    float m_CurrentFPS = 0.0f;
-    int m_WindowWidth = 800;
-    int m_WindowHeight = 800;
++	// Engine stats
++	bool m_ShowEngineStats = true;
++	uint64_t m_FrameCount = 0;
++	float m_FpsUpdateTimer = 0.0f;
++	float m_CurrentFPS = 0.0f;
++	int m_WindowWidth = 800;
++	int m_WindowHeight = 800;
++
+ 	// Camera controller settings
+ 	float m_MoveSpeed = 5.0f;
 ```
 
 ### Step 2: Update OnUpdate()
 
 Calculate FPS using delta time:
 
-```cpp
-void OnUpdate(float deltaTime) override
-{
-    // =========================================================================
-    // Engine Stats
-    // =========================================================================
-    m_FrameCount++;
-    m_FpsUpdateTimer += deltaTime;
-    if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
-    {
-        m_CurrentFPS = 1.0f / deltaTime;
-        m_FpsUpdateTimer = 0.0f;
-    }
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // ... existing camera controller code ...
-}
+```diff
+ 	void OnUpdate(float deltaTime) override
+ 	{
++		// =========================================================================
++		// Engine Stats
++		// =========================================================================
++		m_FrameCount++;
++		m_FpsUpdateTimer += deltaTime;
++		if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
++		{
++			m_CurrentFPS = 1.0f / deltaTime;
++			m_FpsUpdateTimer = 0.0f;
++		}
++
+ 		// =========================================================================
+ 		// Camera Controller
 ```
 
 ### Step 3: Update OnEvent()
 
 Track window dimensions and add F1 toggle:
 
-```cpp
-void OnEvent(VizEngine::Event& e) override
-{
-    VizEngine::EventDispatcher dispatcher(e);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // Handle window resize - update camera and track dimensions
-    dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
-        [this](VizEngine::WindowResizeEvent& event) {
-            m_WindowWidth = event.GetWidth();
-            m_WindowHeight = event.GetHeight();
+```diff
+ 		VizEngine::EventDispatcher dispatcher(e);
 
-            if (m_WindowWidth > 0 && m_WindowHeight > 0)
-            {
-                float aspect = static_cast<float>(m_WindowWidth)
-                             / static_cast<float>(m_WindowHeight);
-                m_Camera.SetAspectRatio(aspect);
-            }
-            return false;
-        }
-    );
+-		// Handle window resize
++		// Handle window resize - update camera and track dimensions
+ 		dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
+ 			[this](VizEngine::WindowResizeEvent& event) {
+-				if (event.GetWidth() > 0 && event.GetHeight() > 0)
++				m_WindowWidth = event.GetWidth();
++				m_WindowHeight = event.GetHeight();
++
++				if (m_WindowWidth > 0 && m_WindowHeight > 0)
+ 				{
+-					float aspect = static_cast<float>(event.GetWidth())
+-					             / static_cast<float>(event.GetHeight());
++					float aspect = static_cast<float>(m_WindowWidth)
++					             / static_cast<float>(m_WindowHeight);
+ 					m_Camera.SetAspectRatio(aspect);
+ 				}
+...
+ 		);
 
-    // F1 toggles Engine Stats panel
-    dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
-        [this](VizEngine::KeyPressedEvent& event) {
-            if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
-            {
-                m_ShowEngineStats = !m_ShowEngineStats;
-                VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
-                return true;
-            }
-            return false;
-        }
-    );
-}
+-		// Example: handle F1
++		// F1 toggles Engine Stats panel
+ 		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
+-			[](VizEngine::KeyPressedEvent& event) {
++			[this](VizEngine::KeyPressedEvent& event) {
+ 				if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
+ 				{
+-					VP_INFO("F1 pressed");
++					m_ShowEngineStats = !m_ShowEngineStats;
++					VP_INFO("Engine Stats: {}", m_ShowEngineStats ? "ON" : "OFF");
+ 					return true;  // Consumed
+ 				}
 ```
 
 ### Step 4: Add Engine Stats Panel
 
 Add a new ImGui panel in `OnImGuiRender()`:
 
-```cpp
-void OnImGuiRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& uiManager = engine.GetUIManager();
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // =========================================================================
-    // Engine Stats Panel (toggle with F1)
-    // =========================================================================
-    if (m_ShowEngineStats)
-    {
-        uiManager.StartWindow("Engine Stats");
+```diff
+ 		auto& engine = VizEngine::Engine::Get();
+ 		auto& uiManager = engine.GetUIManager();
++
++		// =========================================================================
++		// Engine Stats Panel (toggle with F1)
++		// =========================================================================
++		if (m_ShowEngineStats)
++		{
++			uiManager.StartWindow("Engine Stats");
++
++			uiManager.Text("FPS: %.1f", m_CurrentFPS);
++			uiManager.Text("Delta: %.2f ms", engine.GetDeltaTime() * 1000.0f);
++			uiManager.Text("Frame: %llu", static_cast<unsigned long long>(m_FrameCount));
++			uiManager.Separator();
++			uiManager.Text("Window: %d x %d", m_WindowWidth, m_WindowHeight);
++			uiManager.Separator();
++			uiManager.Text("Press F1 to toggle");
++
++			uiManager.EndWindow();
++		}
 
-        uiManager.Text("FPS: %.1f", m_CurrentFPS);
-        uiManager.Text("Delta: %.2f ms", engine.GetDeltaTime() * 1000.0f);
-        uiManager.Text("Frame: %llu", m_FrameCount);
-        uiManager.Separator();
-        uiManager.Text("Window: %d x %d", m_WindowWidth, m_WindowHeight);
-        uiManager.Separator();
-        uiManager.Text("Press F1 to toggle");
-
-        uiManager.EndWindow();
-    }
-
-    // ... existing panels ...
-}
+ 		// =========================================================================
 ```
+
+### Step 5: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+Test the event flow:
+
+1. Press **F1**. The Engine Stats panel hides and shows.
+2. Resize the window. The panel shows the new size, and the objects keep their proportions.
+3. Double-click one of the **Camera Pos** numbers in Scene Controls to type a value. Press **F1** while the field is active: the panel stays, because ImGui consumed the key event.
+4. Press **Enter** to leave the field, then press **F1** again. The panel toggles again.
 
 ### Result
 
@@ -354,7 +393,7 @@ You have:
 - Event flow with proper layer ordering
 - ImGui event consumption
 - Handled flag that stops propagation
-- Engine Stats panel demonstrating all concepts
+- Engine Stats panel with an event-driven hotkey
 
 ---
 

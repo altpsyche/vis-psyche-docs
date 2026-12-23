@@ -139,7 +139,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> **EventDispatcher Magic**: The `Dispatch<T>()` method uses templates to call your handler only if the event matches type `T`. The static type check happens at compile time, making this pattern both type-safe and efficient.
+> **EventDispatcher Magic**: The `Dispatch<T>()` method uses templates to call your handler only if the event matches type `T`. The check itself happens at runtime: `GetEventType()` is a virtual call, and its result is compared with `T::GetStaticType()`. The comparison costs almost nothing, and it makes the `static_cast` safe.
 
 ---
 
@@ -418,35 +418,28 @@ Add `OnEvent()` to the application lifecycle.
 **Update `VizEngine/src/VizEngine/Application.h`:**
 
 ```diff
- #pragma once
- 
- #include "Core.h"
- 
  namespace VizEngine
  {
-     struct EngineConfig;
-+    class Event;
- 
-     class VizEngine_API Application
-     {
-     public:
-         Application();
-         virtual ~Application();
- 
-         Application(const Application&) = delete;
-         Application& operator=(const Application&) = delete;
- 
-         virtual void OnCreate() {}
-         virtual void OnUpdate(float deltaTime) { (void)deltaTime; }
-         virtual void OnRender() {}
-         virtual void OnImGuiRender() {}
-+        virtual void OnEvent(Event& e) { (void)e; }
-         virtual void OnDestroy() {}
-     };
- 
-     std::unique_ptr<Application> CreateApplication(EngineConfig& config);
- }
+-	// Forward declaration
++	// Forward declarations
+ 	struct EngineConfig;
++	class Event;
+
+ 	/**
+...
+ 		/**
++		 * Called when an event occurs (window resize, input, etc.).
++		 * Use EventDispatcher to handle specific event types.
++		 * @param e The event to handle
++		 */
++		virtual void OnEvent(Event& e) { (void)e; }
++
++		/**
+ 		 * Called once after the game loop ends.
+ 		 * Use for cleanup (though RAII handles most cases).
 ```
+
+The forward declaration of `Event` is enough here, because the header only uses a reference to it.
 
 > [!IMPORTANT]
 > `OnEvent()` is called before `OnUpdate()` each frame for any pending events. The default implementation does nothing—override it to handle events in your application.
@@ -460,219 +453,224 @@ Add event callback storage and update callbacks to fire events.
 **Update `VizEngine/src/VizEngine/OpenGL/GLFWManager.h`:**
 
 ```diff
- #pragma once
- 
-+#include "VizEngine/Events/Event.h"
  #include <GLFW/glfw3.h>
- #include <string>
- 
+ #include "VizEngine/Core.h"
++#include "VizEngine/Events/Event.h"
+
  namespace VizEngine
- {
-     class VizEngine_API GLFWManager
-     {
-     public:
-         GLFWManager(unsigned int width, unsigned int height, const std::string& title);
-         ~GLFWManager();
- 
-         void PollEvents();
-         void ProcessInput();
-         bool WindowShouldClose();
-         void SwapBuffers();
+...
          GLFWwindow* GetWindow() const;
- 
+
 +        void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
 +
 +        int GetWidth() const { return m_Width; }
 +        int GetHeight() const { return m_Height; }
- 
++
      private:
          GLFWwindow* m_Window;
 +        int m_Width, m_Height;
 +        EventCallbackFn m_EventCallback;
- 
-         void Init(unsigned int width, unsigned int height, const std::string& title);
-         void Shutdown();
- 
++
          static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
          static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
 +        static void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
-+        static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+         static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
 +        static void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
 +        static void WindowCloseCallback(GLFWwindow* window);
 +        static void WindowFocusCallback(GLFWwindow* window, int focused);
 +        static void CharCallback(GLFWwindow* window, unsigned int codepoint);
-     };
- }
+         void Init(unsigned int width, unsigned int height, const std::string& title);
+         void Shutdown();
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp`:**
 
-```cpp
-// Add includes at the top
-#include "VizEngine/Events/ApplicationEvent.h"
-#include "VizEngine/Events/KeyEvent.h"
-#include "VizEngine/Events/MouseEvent.h"
+```diff
+ #include "VizEngine/Log.h"
+ #include "VizEngine/Core/Input.h"
++#include "VizEngine/Events/ApplicationEvent.h"
++#include "VizEngine/Events/KeyEvent.h"
++#include "VizEngine/Events/MouseEvent.h"
 
-// Update Init() to register callbacks and store user pointer
-void GLFWManager::Init(unsigned int width, unsigned int height, const std::string& title)
-{
-    // ... existing GLFW init code ...
-    
-    m_Width = width;
-    m_Height = height;
-    
-    // Store this pointer for callbacks
-    glfwSetWindowUserPointer(m_Window, this);
-    
-    // Register callbacks
-    glfwSetFramebufferSizeCallback(m_Window, FramebufferSizeCallback);
-    glfwSetKeyCallback(m_Window, KeyCallback);
-    glfwSetCharCallback(m_Window, CharCallback);
-    glfwSetMouseButtonCallback(m_Window, MouseButtonCallback);
-    glfwSetScrollCallback(m_Window, ScrollCallback);
-    glfwSetCursorPosCallback(m_Window, CursorPosCallback);
-    glfwSetWindowCloseCallback(m_Window, WindowCloseCallback);
-    glfwSetWindowFocusCallback(m_Window, WindowFocusCallback);
-    
-    // ... rest of init ...
-}
+ #include <stdexcept>
+...
+ {
+     GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title)
+-        : m_Window(nullptr)
++        : m_Window(nullptr), m_Width(0), m_Height(0)
+     {
+         Init(width, height, title);
+...
+         VP_CORE_INFO("Window created: {}x{} - '{}'", width, height, title);
 
-// Update FramebufferSizeCallback
-void GLFWManager::FramebufferSizeCallback(GLFWwindow* window, int width, int height)
-{
-    glViewport(0, 0, width, height);
-    
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager)
-    {
-        manager->m_Width = width;
-        manager->m_Height = height;
-        
-        if (manager->m_EventCallback)
-        {
-            WindowResizeEvent event(width, height);
-            manager->m_EventCallback(event);
-        }
-    }
-}
++        m_Width = static_cast<int>(width);
++        m_Height = static_cast<int>(height);
++
+         // Make context current
+         glfwMakeContextCurrent(m_Window);
++
++        // Store this pointer for callbacks
++        glfwSetWindowUserPointer(m_Window, this);
 
-// Update KeyCallback
-void GLFWManager::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
-{
-    (void)scancode;
-    (void)mods;
-    
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (!manager || !manager->m_EventCallback)
-        return;
-    
-    switch (action)
-    {
-        case GLFW_PRESS:
-        {
-            KeyPressedEvent event(static_cast<KeyCode>(key), false);
-            manager->m_EventCallback(event);
-            break;
-        }
-        case GLFW_RELEASE:
-        {
-            KeyReleasedEvent event(static_cast<KeyCode>(key));
-            manager->m_EventCallback(event);
-            break;
-        }
-        case GLFW_REPEAT:
-        {
-            KeyPressedEvent event(static_cast<KeyCode>(key), true);
-            manager->m_EventCallback(event);
-            break;
-        }
-    }
-}
+         // Set callbacks
+         glfwSetFramebufferSizeCallback(m_Window, FramebufferSizeCallback);
+         glfwSetKeyCallback(m_Window, KeyCallback);
++        glfwSetCharCallback(m_Window, CharCallback);
++        glfwSetMouseButtonCallback(m_Window, MouseButtonCallback);
+         glfwSetScrollCallback(m_Window, ScrollCallback);
++        glfwSetCursorPosCallback(m_Window, CursorPosCallback);
++        glfwSetWindowCloseCallback(m_Window, WindowCloseCallback);
++        glfwSetWindowFocusCallback(m_Window, WindowFocusCallback);
 
-// Add new callbacks
-void GLFWManager::MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
-{
-    (void)mods;
-    
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (!manager || !manager->m_EventCallback)
-        return;
-    
-    switch (action)
-    {
-        case GLFW_PRESS:
-        {
-            MouseButtonPressedEvent event(static_cast<MouseCode>(button));
-            manager->m_EventCallback(event);
-            break;
-        }
-        case GLFW_RELEASE:
-        {
-            MouseButtonReleasedEvent event(static_cast<MouseCode>(button));
-            manager->m_EventCallback(event);
-            break;
-        }
-    }
-}
+         // Initialize Input system with the new window
+...
+     void GLFWManager::FramebufferSizeCallback(GLFWwindow* window, int width, int height)
+     {
+-        (void)window;
+         glViewport(0, 0, width, height);
+-        VP_CORE_TRACE("Framebuffer resized: {}x{}", width, height);
++
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager)
++        {
++            manager->m_Width = width;
++            manager->m_Height = height;
++
++            if (manager->m_EventCallback)
++            {
++                WindowResizeEvent event(width, height);
++                manager->m_EventCallback(event);
++            }
++        }
+     }
 
-void GLFWManager::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
-{
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager && manager->m_EventCallback)
-    {
-        MouseScrolledEvent event(static_cast<float>(xoffset), static_cast<float>(yoffset));
-        manager->m_EventCallback(event);
-    }
-}
+     void GLFWManager::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
+     {
+-        (void)window;
+         (void)scancode;
+         (void)mods;
 
-void GLFWManager::CursorPosCallback(GLFWwindow* window, double xpos, double ypos)
-{
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager && manager->m_EventCallback)
-    {
-        MouseMovedEvent event(static_cast<float>(xpos), static_cast<float>(ypos));
-        manager->m_EventCallback(event);
-    }
-}
-
-void GLFWManager::WindowCloseCallback(GLFWwindow* window)
-{
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager && manager->m_EventCallback)
-    {
-        WindowCloseEvent event;
-        manager->m_EventCallback(event);
-    }
-}
-
-void GLFWManager::WindowFocusCallback(GLFWwindow* window, int focused)
-{
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager && manager->m_EventCallback)
-    {
-        if (focused)
-        {
-            WindowFocusEvent event;
-            manager->m_EventCallback(event);
-        }
-        else
-        {
-            WindowLostFocusEvent event;
-            manager->m_EventCallback(event);
-        }
-    }
-}
-
-void GLFWManager::CharCallback(GLFWwindow* window, unsigned int codepoint)
-{
-    auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-    if (manager && manager->m_EventCallback)
-    {
-        KeyTypedEvent event(codepoint);  // Pass uint32_t directly, no cast
-        manager->m_EventCallback(event);
-    }
-}
+-        if (action == GLFW_PRESS)
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (!manager || !manager->m_EventCallback)
++            return;
++
++        switch (action)
+         {
+-            VP_CORE_TRACE("Key pressed: {}", key);
++            case GLFW_PRESS:
++            {
++                KeyPressedEvent event(static_cast<KeyCode>(key), false);
++                manager->m_EventCallback(event);
++                break;
++            }
++            case GLFW_RELEASE:
++            {
++                KeyReleasedEvent event(static_cast<KeyCode>(key));
++                manager->m_EventCallback(event);
++                break;
++            }
++            case GLFW_REPEAT:
++            {
++                KeyPressedEvent event(static_cast<KeyCode>(key), true);
++                manager->m_EventCallback(event);
++                break;
++            }
++        }
++    }
++
++    void GLFWManager::MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
++    {
++        (void)mods;
++
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (!manager || !manager->m_EventCallback)
++            return;
++
++        switch (action)
++        {
++            case GLFW_PRESS:
++            {
++                MouseButtonPressedEvent event(static_cast<MouseCode>(button));
++                manager->m_EventCallback(event);
++                break;
++            }
++            case GLFW_RELEASE:
++            {
++                MouseButtonReleasedEvent event(static_cast<MouseCode>(button));
++                manager->m_EventCallback(event);
++                break;
++            }
+         }
+     }
+...
+     void GLFWManager::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
+     {
++        // Forward to the Input system for polling (camera zoom)
+         Input::ScrollCallback(window, xoffset, yoffset);
++
++        // Fire an event for event-driven handling
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager && manager->m_EventCallback)
++        {
++            MouseScrolledEvent event(static_cast<float>(xoffset), static_cast<float>(yoffset));
++            manager->m_EventCallback(event);
++        }
++    }
++
++    void GLFWManager::CursorPosCallback(GLFWwindow* window, double xpos, double ypos)
++    {
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager && manager->m_EventCallback)
++        {
++            MouseMovedEvent event(static_cast<float>(xpos), static_cast<float>(ypos));
++            manager->m_EventCallback(event);
++        }
++    }
++
++    void GLFWManager::WindowCloseCallback(GLFWwindow* window)
++    {
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager && manager->m_EventCallback)
++        {
++            WindowCloseEvent event;
++            manager->m_EventCallback(event);
++        }
++    }
++
++    void GLFWManager::WindowFocusCallback(GLFWwindow* window, int focused)
++    {
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager && manager->m_EventCallback)
++        {
++            if (focused)
++            {
++                WindowFocusEvent event;
++                manager->m_EventCallback(event);
++            }
++            else
++            {
++                WindowLostFocusEvent event;
++                manager->m_EventCallback(event);
++            }
++        }
++    }
++
++    void GLFWManager::CharCallback(GLFWwindow* window, unsigned int codepoint)
++    {
++        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
++        if (manager && manager->m_EventCallback)
++        {
++            KeyTypedEvent event(codepoint);  // Pass uint32_t directly, no cast
++            manager->m_EventCallback(event);
++        }
+     }
 ```
+
+Two points about these callbacks:
+
+- **The user pointer.** GLFW callbacks are plain functions, so they have no `this`. `glfwSetWindowUserPointer` stores the manager in the window, and each callback reads it back.
+- **`ScrollCallback` does two jobs.** It still forwards to `Input::ScrollCallback`. Without that line, `Input::GetScrollDelta()` would always return 0 and the camera zoom would stop working.
 
 ---
 
@@ -683,131 +681,180 @@ Store the application pointer and wire events.
 **Update `VizEngine/src/VizEngine/Engine.h`:**
 
 ```diff
- class VizEngine_API Engine
- {
- public:
-     static Engine& Get();
-     
-     void Run(std::unique_ptr<Application> app, const EngineConfig& config);
-     void Quit();
-     
-     // ... existing getters ...
-     
-+    void OnEvent(Event& e);
- 
- private:
-     Engine() = default;
-     ~Engine() = default;
-     
-     bool Init(const EngineConfig& config);
-     void Shutdown();
-     
-+    Application* m_App = nullptr;
-     // ... existing members ...
- };
+ 	class Renderer;
+ 	class UIManager;
++	class Event;
+
+ 	/**
+...
+ 		float GetDeltaTime() const { return m_DeltaTime; }
+
++		/**
++		 * Handle an event from the window system.
++		 * Routes to the application's OnEvent handler.
++		 */
++		void OnEvent(Event& e);
++
+ 	private:
+ 		Engine() = default;
+...
+ 		std::unique_ptr<UIManager> m_UIManager;
+
++		Application* m_App = nullptr;  // Stored for event routing
+ 		float m_DeltaTime = 0.0f;
+ 		bool m_Running = false;
 ```
 
 **Update `VizEngine/src/VizEngine/Engine.cpp`:**
 
-```cpp
-// Add include
-#include "Events/Event.h"
+```diff
+ #include "Application.h"
+ #include "Log.h"
++#include "Events/Event.h"
 
-// Update Run() to store app and set callback
-void Engine::Run(std::unique_ptr<Application> app, const EngineConfig& config)
-{
-    if (!app)
-    {
-        VP_CORE_ERROR("Engine::Run called with null application!");
-        return;
-    }
-    
-    m_App = app.get();  // Store raw pointer for event routing
-    
-    if (!Init(config))
-    {
-        VP_CORE_ERROR("Engine initialization failed!");
-        return;
-    }
-    
-    // ... rest of Run() ...
-}
+ #include "OpenGL/GLFWManager.h"
+...
+ 			return;
+ 		}
++
++		m_App = app.get();  // Store raw pointer for event routing
 
-// Update Init() to wire callback
-bool Engine::Init(const EngineConfig& config)
-{
-    // ... existing guard and window creation ...
-    
-    // Wire event callback
-    m_Window->SetEventCallback([this](Event& e) {
-        OnEvent(e);
-    });
-    
-    // ... rest of Init() ...
-}
+ 		if (!Init(config))
+...
+ 		// Destroy the application while the OpenGL context still exists: its shaders, textures and
+ 		// buffers call glDelete* in their destructors
++		m_App = nullptr;
+ 		app.reset();
+...
+ 		glEnable(GL_DEPTH_TEST);
 
-// Add OnEvent()
-void Engine::OnEvent(Event& e)
-{
-    // Route to application
-    if (m_App)
-    {
-        m_App->OnEvent(e);
-    }
-}
++		// Wire event callback
++		m_Window->SetEventCallback([this](Event& e) {
++			OnEvent(e);
++		});
++
+ 		// Create subsystems
+ 		m_UIManager = std::make_unique<UIManager>(m_Window->GetWindow());
+...
+ 		VP_CORE_INFO("Engine initialized successfully");
+ 		return true;
++	}
++
++	void Engine::OnEvent(Event& e)
++	{
++		// Route to application
++		if (m_App)
++		{
++			m_App->OnEvent(e);
++		}
+ 	}
+```
+
+`m_App` does not own the application. `Run()` owns it through the `unique_ptr`, so `m_App` is cleared just before the application is destroyed.
+
+---
+
+## Step 8: Update VizEngine.h and CMakeLists.txt
+
+Applications need the event classes, so add them to the public header.
+
+**Update `VizEngine/src/VizEngine.h`:**
+
+```diff
+ #include "VizEngine/Core/Material.h"
+
++// Events (for event-driven applications)
++#include "VizEngine/Events/Event.h"
++#include "VizEngine/Events/ApplicationEvent.h"
++#include "VizEngine/Events/KeyEvent.h"
++#include "VizEngine/Events/MouseEvent.h"
++
+ // Entry point (must be last)
+ #include "VizEngine/EntryPoint.h"
+```
+
+The events are header-only, so there are no new sources.
+
+**Update `VizEngine/CMakeLists.txt`:**
+
+```diff
+     src/VizEngine/Core/Input.h
+     src/VizEngine/Engine.h
++    # Events headers
++    src/VizEngine/Events/Event.h
++    src/VizEngine/Events/ApplicationEvent.h
++    src/VizEngine/Events/KeyEvent.h
++    src/VizEngine/Events/MouseEvent.h
+     # GUI headers
+     src/VizEngine/GUI/UIManager.h
 ```
 
 ---
 
-## Step 8: Update Sandbox
+## Step 9: Update Sandbox
 
 Handle window resize to fix camera aspect ratio.
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// Add includes
-#include <VizEngine/Events/ApplicationEvent.h>
-#include <VizEngine/Events/KeyEvent.h>
+```diff
+ 	}
 
-class Sandbox : public VizEngine::Application
-{
-public:
-    // ... existing methods ...
-    
-    void OnEvent(VizEngine::Event& e) override
-    {
-        VizEngine::EventDispatcher dispatcher(e);
-        
-        // Handle window resize
-        dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
-            [this](VizEngine::WindowResizeEvent& event) {
-                if (event.GetWidth() > 0 && event.GetHeight() > 0)
-                {
-                    float aspect = static_cast<float>(event.GetWidth()) 
-                                 / static_cast<float>(event.GetHeight());
-                    m_Camera.SetAspectRatio(aspect);
-                }
-                return false;  // Don't consume, allow propagation
-            }
-        );
-        
-        // Example: Handle F1 for debug toggle
-        dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
-            [](VizEngine::KeyPressedEvent& event) {
-                if (event.GetKeyCode() == VizEngine::KeyCode::F1)
-                {
-                    VP_INFO("F1 pressed - debug toggle!");
-                    return true;  // Consumed
-                }
-                return false;
-            }
-        );
-    }
-    
-    // ... rest of class ...
-};
++	void OnEvent(VizEngine::Event& e) override
++	{
++		VizEngine::EventDispatcher dispatcher(e);
++
++		// Handle window resize
++		dispatcher.Dispatch<VizEngine::WindowResizeEvent>(
++			[this](VizEngine::WindowResizeEvent& event) {
++				if (event.GetWidth() > 0 && event.GetHeight() > 0)
++				{
++					float aspect = static_cast<float>(event.GetWidth())
++					             / static_cast<float>(event.GetHeight());
++					m_Camera.SetAspectRatio(aspect);
++				}
++				return false;  // Don't consume, allow propagation
++			}
++		);
++
++		// Example: handle F1
++		dispatcher.Dispatch<VizEngine::KeyPressedEvent>(
++			[](VizEngine::KeyPressedEvent& event) {
++				if (event.GetKeyCode() == VizEngine::KeyCode::F1 && !event.IsRepeat())
++				{
++					VP_INFO("F1 pressed");
++					return true;  // Consumed
++				}
++				return false;
++			}
++		);
++	}
++
+ 	void OnDestroy() override
+ 	{
 ```
+
+The size check matters: a minimized window reports a size of 0 x 0, and a division by a height of 0 would break the projection matrix.
+
+---
+
+## Step 10: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+Resize the window. The objects keep their proportions now; before this chapter they stretched. Press **F1** and look for `F1 pressed` in the console. The scroll wheel must still zoom.
 
 ---
 
@@ -835,6 +882,7 @@ Frame End
 |---------|-------|----------|
 | Events not firing | Callback not set | Verify `SetEventCallback()` in Engine::Init |
 | Camera still stretches | OnEvent not overridden | Add `OnEvent` override to Sandbox |
+| Scroll zoom stopped working | `ScrollCallback` only fires the event | Keep the call to `Input::ScrollCallback` |
 | Crash in callback | Null manager pointer | Check `glfwSetWindowUserPointer` call |
 | Handler not called | Wrong event type | Verify `Dispatch<CorrectType>()` |
 
@@ -869,8 +917,8 @@ You have:
 
 ## What's Next
 
-In **Chapter 26**, we'll explore advanced lifecycle patterns including OnResize helpers and best practices for organizing event handlers.
+In **Chapter 26**, we'll let ImGui consume the events that belong to its panels, and use an event to toggle a debug panel.
 
-> **Next:** Chapter 26: Advanced Lifecycle
+> **Next:** [Chapter 26: Advanced Lifecycle](26_AdvancedLifecycle.md)
 
 > **Previous:** [Chapter 24: Sandbox Migration](24_SandboxMigration.md)
