@@ -12,7 +12,10 @@ Add **Dear ImGui** for debug UI. ImGui is an immediate-mode GUI library.
 
 ```bash
 git submodule add https://github.com/ocornut/imgui.git VizEngine/vendor/imgui
+git -C VizEngine/vendor/imgui checkout v1.92.8
 ```
+
+The second command selects a release. Without it you get the newest development version, which can change in ways that break our code.
 
 ### Step 2: Update CMakeLists.txt
 

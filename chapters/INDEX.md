@@ -94,7 +94,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 | 2 | GLAD | Downloaded |
 | 3 | GLFW, GLM, spdlog | Git submodules |
 | 11 | stb_image | Downloaded |
-| 16 | Dear ImGui | Git submodule |
+| 16 | Dear ImGui (v1.92.8) | Git submodule |
 | 18 | tinygltf (v2.9.7) | Git submodule |
 
 ---
