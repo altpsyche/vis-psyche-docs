@@ -16,12 +16,15 @@ This repository includes a build system that generates the book in multiple form
 | Tool | Installation | Purpose |
 |------|-------------|---------|
 | Python 3.8+ | [python.org](https://python.org) | Build script |
-| Pandoc 3.0+ | Windows: `scoop install pandoc`<br>Linux: package manager or [pandoc.org](https://pandoc.org/installing.html) | Document conversion |
+| Pandoc 3.8+ | Windows: `scoop install pandoc`<br>Linux: package manager or [pandoc.org](https://pandoc.org/installing.html) | Document conversion |
 | LaTeX | Windows: `scoop install miktex`<br>Linux: TeX Live from the package manager | PDF generation |
 
 ### Quick Start
 
 ```bash
+# Get the PDF template (a git submodule)
+git submodule update --init
+
 # Install Python dependencies
 pip install -r build/requirements.txt
 

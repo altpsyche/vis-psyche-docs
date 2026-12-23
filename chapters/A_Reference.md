@@ -55,19 +55,20 @@ As of Chapter 44, VizPsyche has:
 - Cook-Torrance BRDF — GGX/Smith microfacet model (Ch37)
 - Image-based lighting — irradiance map (diffuse), pre-filtered env map (specular), BRDF LUT (Ch38)
 - HDR pipeline — HDR framebuffer, tone mapping (ACES), gamma correction (Ch39)
-- Bloom — threshold + dual kawase blur + additive composite (Ch40)
+- Bloom — threshold + Gaussian blur + additive composite (Ch40)
 - Color grading — 3D LUT with contribution blend (Ch41)
+- glTF material maps — normal, metallic-roughness and occlusion maps from a loaded model, sRGB decoding (Ch42b)
 
 ### Material System (Ch42)
 - RenderMaterial — base material: shader + typed parameter store + texture slots, single `Bind()` call
-- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, IBL maps, shadow map
+- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, IBL maps, shadow map
 - UnlitMaterial — flat color/texture material, no lighting
 - MaterialFactory — creates named PBR presets (Gold, Chrome, Copper, Plastic) and handles shader caching
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
 - SceneRenderer — frame orchestrator: shadow pass → render path → skybox → stencil outlines → post-processing
-- RenderPath — abstract strategy interface (Forward, Forward+, Deferred)
+- RenderPath — abstract strategy interface (Forward now; Forward+ and Deferred are planned)
 - ForwardRenderPath — concrete forward rendering implementation
 - ShadowPass — shadow map generation from directional light perspective
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
@@ -118,7 +119,7 @@ As of Chapter 44, VizPsyche has:
 | `Core/SceneObject.h` | Mesh + transform + material bundle; MaterialRef (Ch42), InstanceCount (Ch35) |
 | `Core/Light.h` | DirectionalLight, PointLight |
 | `Core/Model.h` | glTF/GLB model loader |
-| `Core/Material.h` | glTF material struct (baseColor, metallic, roughness, textures) |
+| `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 
 ### Events
@@ -138,15 +139,15 @@ As of Chapter 44, VizPsyche has:
 | `OpenGL/IndexBuffer.h` | IBO wrapper |
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
-| `OpenGL/Shader.h` | Shader program wrapper; SetMatrix3fv for normal matrix (Ch37) |
-| `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30); CreateNeutralLUT3D (Ch41) |
-| `OpenGL/Texture3D.h` | 3D LUT texture for color grading (Ch41) |
-| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32) |
+| `OpenGL/Shader.h` | Shader program wrapper |
+| `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30) |
+| `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
+| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch43) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
-| `OpenGL/Commons.h` | Shared texture slot constants |
+| `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
 | `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch30); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
 | `OpenGL/FullscreenQuad.h` | NDC-space quad for post-processing passes (Ch39) |
 
@@ -160,7 +161,7 @@ As of Chapter 44, VizPsyche has:
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
-| `Renderer/Bloom.h` | Threshold + dual kawase blur + composite (Ch40) |
+| `Renderer/Bloom.h` | Threshold + Gaussian blur + composite (Ch40) |
 | `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → render path → skybox → outlines → post-process (Ch43) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
@@ -187,10 +188,11 @@ As of Chapter 44, VizPsyche has:
 | `resources/shaders/instanced.shader` | Hardware-instanced PBR variant |
 | `resources/shaders/equirect_to_cube.shader` | Equirectangular HDR → cubemap |
 | `resources/shaders/irradiance_convolution.shader` | Diffuse IBL irradiance map generation |
-| `resources/shaders/prefilter.shader` | Specular IBL pre-filtered environment map |
-| `resources/shaders/brdf.shader` | BRDF integration LUT generation |
+| `resources/shaders/prefilter_environment.shader` | Specular IBL pre-filtered environment map |
+| `resources/shaders/brdf_integration.shader` | BRDF integration LUT generation |
 | `resources/shaders/skybox.shader` | Cubemap skybox rendering |
-| `resources/shaders/bloom.shader` | Threshold + blur passes |
+| `resources/shaders/bloom_extract.shader` | Bright pass: soft threshold |
+| `resources/shaders/bloom_blur.shader` | Separable Gaussian blur |
 | `resources/shaders/tonemapping.shader` | Tone mapping, gamma correction, color grading |
 
 ---
@@ -295,10 +297,11 @@ VizEngine (namespace)
 │   ├── Shader: Bind(), Unbind(), Set*() uniforms, GetUniformLocation() cached
 │   ├── Texture: Bind(slot), Unbind(), GetWidth(), GetHeight()
 │   │     + HDR constructor (stbi_loadf), empty cubemap constructor
-│   │     + CreateNeutralLUT3D() [Ch41]
-│   ├── Texture3D: Bind(slot), Unbind() [Ch41 — 3D color grading LUT]
+│   │     SetFilter(), SetWrap(), SetBorderColor() [Ch28]
+│   ├── Texture3D: CreateNeutralLUT() [static], Bind(slot), Unbind() [Ch41 — 3D color grading LUT]
 │   ├── Framebuffer: Bind(), Unbind(), AttachColorTexture(),
-│   │     AttachDepthTexture(), AttachDepthStencilTexture(), IsComplete()
+│   │     AttachDepthTexture(), AttachDepthStencilTexture(),
+│   │     SetDrawBuffers() [Ch43], IsComplete()
 │   ├── Renderer: Clear(), Draw(), DrawInstanced(), SetViewport(),
 │   │     SetDepthFunc(), SetDepthMask(), SetColorMask() [Ch32],
 │   │     EnableStencilTest(), SetStencilFunc/Op/Mask(), ClearStencil() [Ch32],
@@ -310,7 +313,7 @@ VizEngine (namespace)
 │   ├── ErrorHandling: HandleErrors() → debug callback
 │   ├── CubemapUtils: EquirectangularToCubemap(), GenerateIrradianceMap(),
 │   │     GeneratePrefilteredMap(), GenerateBRDFLUT() [Ch38]
-│   └── FullscreenQuad: Bind(), Draw() [Ch39 — NDC quad for post-process]
+│   └── FullscreenQuad: Render() [Ch39 — NDC quad for post-process]
 │
 ├── Material System
 │   ├── RenderMaterial
@@ -324,13 +327,13 @@ VizEngine (namespace)
 │   ├── PBRMaterial : RenderMaterial
 │   │   ├── SetAlbedo/Metallic/Roughness/AO/Alpha()
 │   │   ├── SetAlbedoTexture/NormalTexture/MetallicRoughnessTexture/AOTexture/EmissiveTexture()
-│   │   ├── SetIrradianceMap/PrefilteredMap/BRDFLU()
+│   │   ├── SetIrradianceMap/PrefilteredMap/BRDFLUT()
 │   │   ├── SetUseIBL(), SetLowerHemisphereColor/Intensity()
 │   │   └── SetShadowMap()
 │   │
 │   ├── UnlitMaterial : RenderMaterial
-│   │   ├── SetColor(), SetTexture()
-│   │   └── SetUseTexture()
+│   │   ├── SetColor(), SetMainTexture()
+│   │   └── SetUseTexture(), SetMVP()
 │   │
 │   └── MaterialFactory (static)
 │       ├── CreatePBR(name), CreatePBR(shader, name)
@@ -346,11 +349,12 @@ VizEngine (namespace)
 │   │   ├── OnResize(width, height), OnImGuiDebug()
 │   │   ├── Set*() — shader, material, IBL, lights, skybox, outlines, post-process
 │   │   ├── GetPostProcess() → PostProcessPipeline*
+│   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   └── GetShadowPass() → ShadowPass*
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
-│   │   ├── Execute(data), OnResize(width, height)
+│   │   ├── Execute(data), ExecuteTransparent(data) [Ch44], OnResize(width, height)
 │   │   ├── NeedsDepthPrepass(), ProvidesGBufferDepth/Normals()
 │   │   ├── GetDepthTexture(), GetNormalTexture()
 │   │   ├── GetName(), GetType()
@@ -373,9 +377,9 @@ VizEngine (namespace)
 │       ├── PostProcessPipeline(width, height)
 │       ├── Process(hdrColorTexture, renderer, width, height)
 │       ├── OnResize(width, height)
-│       ├── SetEnableBloom/Threshold/Knee/Intensity/BlurPasses()
+│       ├── SetEnableBloom(), SetBloomThreshold/Knee/Intensity/BlurPasses()
 │       ├── SetToneMappingMode/Exposure/Gamma/WhitePoint()
-│       └── SetEnableColorGrading/LUTContribution/Saturation/Contrast/Brightness()
+│       └── SetEnableColorGrading(), SetLUTContribution/Saturation/Contrast/Brightness()
 │
 ├── Renderer Features
 │   ├── Skybox
@@ -384,8 +388,8 @@ VizEngine (namespace)
 │   │
 │   └── Bloom
 │       ├── Bloom(width, height)
-│       ├── Process(sourceTexture, renderer) → brightTexture
-│       └── OnResize(width, height)
+│       ├── Process(hdrTexture) → blurred bright texture
+│       └── SetThreshold/Knee/Intensity/BlurPasses()
 │
 ├── Events
 │   ├── Event (base): GetEventType(), GetName(), IsInCategory(), Handled
@@ -398,6 +402,7 @@ VizEngine (namespace)
 │   ├── BeginFrame(), Render()
 │   ├── StartWindow(), StartFixedWindow() [Ch27], EndWindow()
 │   ├── Text(), Button(), Checkbox(), SliderFloat(), ColorEdit4(), ...
+│   ├── Combo() [Ch39], SliderInt() [Ch40]
 │   ├── Image() [Ch27], CollapsingHeader() [Ch32]
 │   └── OnEvent() [Ch26]
 │
@@ -416,7 +421,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. Switching paths at runtime: `SetRenderPath(RenderPathType::Deferred)`.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. Only `RenderPathType::Forward` exists as of Chapter 44; the other two types log a warning and fall back to it.
 
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
@@ -453,8 +458,9 @@ Resource-owning classes delete copy operations and implement move semantics.
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
-| SceneRenderer | SandboxApp | stack/member | Until SandboxApp destroyed |
-| Skybox | SandboxApp | stack/member | Lifetime of SandboxApp |
+| LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| SceneRenderer | SandboxApp | `unique_ptr` | Until SandboxApp destroyed |
+| Skybox | SandboxApp | `unique_ptr` (SceneRenderer keeps a raw pointer) | Until SandboxApp destroyed |
 
 ### No Raw `new`/`delete`
 
@@ -512,38 +518,34 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - No frustum culling (all scene objects submitted every frame)
 - No draw call batching
 - No LOD (Level of Detail)
-- One active render path at a time (Forward only at Ch43 boundary; Forward+ and Deferred come in Part XII)
+- One active render path at a time (Forward only as of Ch44; Forward+ and Deferred are planned for later in Part XII)
 
 ---
 
 ## Debugging Tips {#debugging}
 
 ### OpenGL Errors
-Debug output is enabled by default. Check the console for:
+Debug output is enabled by default. Check the console for lines with the source, the type and the id of the message:
 ```
-OpenGL Debug Message:
-  Source:   API
-  Type:     Error
-  Severity: HIGH
-  Message:  ...
+[GL API 33356] (1282): GL_INVALID_OPERATION error generated. ...
 ```
 
 ### Shader Errors
 Compilation failures print to console:
 ```
-SHADER ERROR::COMPILATION ERROR: VERTEX
-error: ...
+VERTEX Shader Error:
+...
 ```
 
 ### Shadow Artifacts
-- **Peter Panning** — bias too high; reduce `ShadowPass` bias
-- **Shadow Acne** — bias too low; increase bias slightly
+- **Peter Panning** — bias too high; reduce the bias in `CalculateShadow()` or the polygon offset in `ShadowPass`
+- **Shadow Acne** — bias too low; increase one of them slightly
 - **Hard cutoff** — object outside the light frustum; adjust near/far planes
 
 ### HDR / Post-Processing
-- **Overexposed scene** — reduce `SceneRenderer::SetExposure()`
+- **Overexposed scene** — reduce `PostProcessPipeline::SetExposure()`
 - **No bloom** — threshold too high; lower `PostProcessPipeline::SetBloomThreshold()`
-- **Washed-out colors** — LUT contribution too high; `SetLUTContribution(0.0f)` to disable grading
+- **Washed-out colors** — LUT contribution or saturation off; `SetEnableColorGrading(false)` to disable grading
 
 ### Common Issues
 
@@ -625,7 +627,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | PBR shader, GGX, Smith, u_NormalMatrix | [37 PBR Implementation](37_PBRImplementation.md) |
 | IBL, irradiance map, pre-filtered env, BRDF LUT | [38 Image-Based Lighting](38_ImageBasedLighting.md) |
 | HDR framebuffer, tone mapping, FullscreenQuad | [39 HDR Pipeline](39_HDRPipeline.md) |
-| Bloom, threshold, dual kawase blur | [40 Bloom](40_Bloom.md) |
+| Bloom, threshold, Gaussian blur | [40 Bloom](40_Bloom.md) |
 | Color grading, 3D LUT, Texture3D | [41 Color Grading](41_ColorGrading.md) |
 | RenderMaterial, PBRMaterial, MaterialFactory | [42 Material System](42_MaterialSystem.md) |
 | Normal, metallic-roughness and occlusion maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
@@ -657,4 +659,4 @@ Run the program from its own folder, because it looks for `resources` and `asset
 ### Material System (Ch42-43)
 13. Create a `MaterialFactory::CreateRustedIron()` preset with an albedo, normal, and metallic-roughness texture
 14. Add a second `SceneObject` that shares the same `PBRMaterial` — change the material and watch both update
-15. Add a `RenderPathType` selector to the ImGui debug panel and measure the per-frame cost of switching
+15. Add a `RenderPathType` selector to the ImGui debug panel and watch the log: which types fall back to Forward?
