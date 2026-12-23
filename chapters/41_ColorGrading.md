@@ -728,7 +728,7 @@ Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic
 
 > **Color grading LUTs** can be extended with temporal interpolation for cinematic sequences. Imagine a character entering a dark cave—the LUT crossfades from warm (outdoor) to cool/desaturated (cave interior) over 2 seconds, creating a smooth mood transition.
 
-> In **Chapter 42: Material System**, materials with emissive properties will automatically integrate with bloom, while color grading ensures all materials maintain the scene's visual identity.
+> In **Chapter 42b**, some materials give off their own light. Bloom works on the finished HDR image, so it makes them glow without any change, as long as they are brighter than the threshold.
 
 ---
 
@@ -778,7 +778,7 @@ Scene → HDR → Bloom Extract → Blur → Composite → Tone Map → Color Gr
 
 ## What's Next
 
-In **Chapter 42: Material System**, we'll build an abstraction layer for shaders and materials, preparing for component-based rendering with ECS. Materials with emissive properties will automatically integrate with the bloom system from Chapter 40, while maintaining the color grading from Chapter 41.
+In **Chapter 42: Material System**, we'll build an abstraction layer for shaders and materials, preparing for component-based rendering with ECS. **Chapter 42b** then adds materials that give off their own light, and the bloom from Chapter 40 can make them glow.
 
 > **Next:** [Chapter 42: Material System](42_MaterialSystem.md)
 

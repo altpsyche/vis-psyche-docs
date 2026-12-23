@@ -363,9 +363,9 @@ namespace VizEngine
     /**
      * GPU-side point light struct matching GLSL std430 layout.
      *
-     * std430 packs vec3 with 16-byte alignment, leaving 4 bytes of implicit padding
-     * after each vec3 field. Using vec4 instead absorbs that padding explicitly and
-     * makes the C++ struct layout identical to what the GPU sees — no surprises.
+     * std430 aligns a vec3 to 16 bytes but gives it a size of 12, so a vec3 or vec4 after
+     * it starts 4 bytes later than in C++, while a float moves into the gap.
+     * A vec4 has size and alignment 16, so both layouts agree.
      *
      * Size: 2 × vec4 (32 B) + 3 × float + pad (16 B) = 48 bytes per light.
      * The GLSL counterpart (layout(std430)) produces the same 48-byte stride.

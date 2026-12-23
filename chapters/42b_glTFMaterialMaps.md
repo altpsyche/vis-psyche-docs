@@ -2,7 +2,7 @@
 
 # Chapter 42b: glTF Material Maps
 
-Bind a glTF material's normal, metallic-roughness and occlusion maps per object, and decode color textures from sRGB before lighting.
+Bind a glTF material's normal, metallic-roughness, occlusion and emissive maps per object, and decode color textures from sRGB.
 
 ---
 
@@ -14,18 +14,19 @@ In **Chapter 42**, `PBRMaterial` gained setters for every map in the metallic-ro
 void SetNormalTexture(std::shared_ptr<Texture> texture);
 void SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture);
 void SetAOTexture(std::shared_ptr<Texture> texture);
+void SetEmissiveTexture(std::shared_ptr<Texture> texture);
 ```
 
-Nothing calls the last two yet. The render loop passes only the albedo texture and the normal map, and `defaultlit.shader` has no samplers for the other two maps.
+Nothing calls the last three yet. The render loop passes only the albedo texture and the normal map, and `defaultlit.shader` has no samplers for the other three maps.
 
-The duck hides this, because its material has one texture and a metallic factor of 0. Most glTF models are not like that. The Khronos **Flight Helmet** stores all its detail in textures and sets no scalar factors. glTF's default for both `metallicFactor` and `roughnessFactor` is **1.0**, because the maps are expected to scale them down. Our loader reads the roughness factor but not the metallic one, so every part is drawn as fully rough and non-metallic, even the metal ones.
+The duck hides this, because its material has one texture and a metallic factor of 0. Most glTF models are not like that. The Khronos **Water Bottle** stores all its detail in textures and sets neither a metallic nor a roughness factor. glTF's default for both `metallicFactor` and `roughnessFactor` is **1.0**, because the maps are expected to scale them down. Our loader reads the roughness factor but not the metallic one, so the whole bottle would be drawn as fully rough and non-metallic, even its metal parts.
 
 There is a second problem in the albedo path. Color textures are stored gamma-encoded, we light with the encoded values, and the tone mapping pass from **Chapter 39** encodes the result again. Every textured surface comes out pale.
 
 | Problem | Consequence |
 |---------|-------------|
-| **Maps not loaded or bound** | Textured metal, leather and rubber all look the same |
-| **Shader ignores two maps** | `PBRMaterial` can set `u_UseMetallicRoughnessTexture` and `u_UseAOTexture`, but the shader has no such uniforms |
+| **Maps not loaded or bound** | Textured metal, plastic and rubber all look the same, and nothing glows |
+| **Shader ignores three maps** | `PBRMaterial` can set `u_UseMetallicRoughnessTexture`, `u_UseAOTexture` and `u_UseEmissiveTexture`, but the shader has no such uniforms |
 | **Albedo lit in gamma space** | Textured objects look washed out |
 
 ---
@@ -34,10 +35,11 @@ There is a second problem in the albedo path. Color textures are stored gamma-en
 
 | File | Change |
 |------|--------|
-| **Material.h / Model.cpp** | Load the metallic factor, the metallic-roughness and occlusion maps, and the remaining glTF properties |
-| **SceneObject.h** | Two more optional texture pointers |
-| **defaultlit.shader** | Sample the maps, decode albedo from sRGB |
-| **SandboxApp.cpp** | Copy the maps from the glTF material, set or clear them per object |
+| **Material.h / Model.cpp** | Load the metallic factor, the three missing maps, and the remaining glTF properties |
+| **SceneObject.h** | Three more optional texture pointers and an emissive factor |
+| **PBRMaterial** | A setter for the emissive factor |
+| **defaultlit.shader** | Sample the maps, decode colors from sRGB, add emissive light |
+| **SandboxApp.cpp** | Copy the maps from the glTF material, set or clear them per object, add a water bottle to the scene |
 
 No new classes. This chapter connects parts that already exist.
 
@@ -53,18 +55,25 @@ glTF puts several values in one texture. Each channel **multiplies** the matchin
 | Metallic-roughness | G | `u_Roughness` | Linear |
 | Metallic-roughness | B | `u_Metallic` | Linear |
 | Occlusion | R | `u_AO` | Linear |
+| Emissive | RGB | `u_EmissiveFactor` | sRGB |
 | Normal | RGB | Replaces the vertex normal | Linear |
 
-Occlusion uses R, and metallic-roughness uses G and B, so one image can hold all three. The Flight Helmet does this: its `OcclusionRoughMetal` images are referenced as both maps. The texture cache from **Chapter 20** means each one is still uploaded only once.
+Occlusion uses R, and metallic-roughness uses G and B, so one image can hold all three. The Water Bottle does this: both maps refer to the same image. The texture cache from **Chapter 20** means it is still uploaded only once.
 
 > [!NOTE]
-> Only base color is a color. The other maps hold numbers, so they must never be gamma-decoded.
+> Base color and emissive are colors. The other maps hold numbers, so they must never be gamma-decoded.
+
+### Emissive light
+
+An emissive surface gives off light itself, like a display or a warning lamp. It needs no light source and has no BRDF. The shader adds `map * factor` to the finished lighting, so neither shadows nor occlusion make it darker.
+
+The factor is a linear color without an upper limit. With a factor above 1, the surface becomes brighter than white, and the bloom from **Chapter 40** makes it glow. It does not light the objects around it. That would need a real light in the same place.
 
 ---
 
 ## Step 1: Load the Maps
 
-**Chapter 20** loads the base color and roughness, and **Chapter 34** added the normal map. Metallic, metallic-roughness and occlusion are still missing. A glTF material also has an emissive color, an alpha mode and a double-sided flag. We read these too, so that the struct describes the whole material. The renderer does not use them yet.
+**Chapter 20** loads the base color and roughness, and **Chapter 34** added the normal map. Metallic, metallic-roughness, occlusion and emissive are still missing. A glTF material also has an alpha mode and a double-sided flag. We read these too, so that the struct describes the whole material. The renderer does not use them yet.
 
 **Update `VizEngine/src/VizEngine/Core/Material.h`:**
 
@@ -144,6 +153,7 @@ namespace VizEngine
         shader.SetFloat("u_Metallic", Metallic);
         shader.SetFloat("u_Roughness", Roughness);
         shader.SetFloat("u_AO", AO);
+        shader.SetVec3("u_EmissiveFactor", EmissiveFactor);
     }
 }
 ```
@@ -154,7 +164,7 @@ In the `VIZENGINE_SOURCES` section (Core subsection), add:
     src/VizEngine/Core/Material.cpp
 ```
 
-Now the loader. In `LoadMaterials()`, read the metallic factor next to the roughness factor. Then load the two maps next to the base color and normal textures, and read the other properties:
+Now the loader. In `LoadMaterials()`, read the metallic factor next to the roughness factor. Then load the three maps next to the base color and normal textures, and read the other properties:
 
 **Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
@@ -229,7 +239,7 @@ Finally, two small accessors on `Model`. They let you find out which meshes shar
 +    {
 +        if (meshIndex < m_MeshMaterialIndices.size())
 +            return m_MeshMaterialIndices[meshIndex];
-+        return 0;
++        return SIZE_MAX;  // No material
 +    }
 +
      const Material& Model::GetMaterialForMesh(size_t meshIndex) const
@@ -249,7 +259,7 @@ Finally, two small accessors on `Model`. They let you find out which meshes shar
 
 ---
 
-## Step 2: Extend SceneObject
+## Step 2: Extend SceneObject and PBRMaterial
 
 **Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
 
@@ -260,11 +270,65 @@ Finally, two small accessors on `Model`. They let you find out which meshes shar
 +        std::shared_ptr<Texture> MetallicRoughnessTexturePtr;
 +        std::shared_ptr<Texture> OcclusionTexturePtr;
 +
++        // Light the surface gives off itself: factor * map. No upper limit, black = none
++        std::shared_ptr<Texture> EmissiveTexturePtr;
++        glm::vec3 EmissiveFactor = glm::vec3(0.0f);
++
          // Optional reference to a material of its own (Chapter 42)
          std::shared_ptr<RenderMaterial> MaterialRef;
 ```
 
-Both default to null, so existing objects do not change.
+The textures default to null and the emissive factor to black, so existing objects do not change.
+
+`PBRMaterial` can already set the emissive map, but not the factor. Add a setter for it:
+
+**Update `VizEngine/src/VizEngine/Renderer/PBRMaterial.h`:**
+
+```diff
+         void SetAlpha(float alpha);
+         float GetAlpha() const;
+
++        // Light the surface gives off itself, in linear color. No upper limit, black = none
++        void SetEmissiveFactor(const glm::vec3& factor);
++        glm::vec3 GetEmissiveFactor() const;
++
+         // =====================================================================
+         // Texture Maps
+...
+         float m_Alpha = 1.0f;
++        glm::vec3 m_EmissiveFactor = glm::vec3(0.0f);
+
+         bool m_UseIBL = false;
+```
+
+**Update `VizEngine/src/VizEngine/Renderer/PBRMaterial.cpp`:**
+
+```diff
+         SetFloat("u_Alpha", m_Alpha);
++        SetVec3("u_EmissiveFactor", m_EmissiveFactor);
+         SetBool("u_UseIBL", false);
+...
+     float PBRMaterial::GetAlpha() const
+     {
+         return m_Alpha;
+     }
+
++    void PBRMaterial::SetEmissiveFactor(const glm::vec3& factor)
++    {
++        m_EmissiveFactor = glm::max(factor, glm::vec3(0.0f));
++        SetVec3("u_EmissiveFactor", m_EmissiveFactor);
++    }
++
++    glm::vec3 PBRMaterial::GetEmissiveFactor() const
++    {
++        return m_EmissiveFactor;
++    }
++
+     // =========================================================================
+     // Texture Maps (using TextureSlots constants from Commons.h)
+```
+
+Metallic and roughness are clamped to 1. The emissive factor only has a lower limit, because a surface cannot give off negative light.
 
 ---
 
@@ -286,6 +350,11 @@ Add these below the normal map uniforms. The names match what `PBRMaterial` alre
 +uniform bool u_UseMetallicRoughnessTexture;
 +layout(binding = 3) uniform sampler2D u_AOTexture;
 +uniform bool u_UseAOTexture;
++
++// Emissive: light the surface gives off itself
++layout(binding = 4) uniform sampler2D u_EmissiveTexture;
++uniform bool u_UseEmissiveTexture;
++uniform vec3 u_EmissiveFactor;   // Linear, can be brighter than 1
 ```
 
 ### Decode albedo from sRGB
@@ -325,10 +394,17 @@ Add this after the albedo block and before `F0`:
 +    if (u_UseAOTexture)
 +        ao *= texture(u_AOTexture, v_TexCoords).r;
 +
++    // Emissive: the map is a color, so it is decoded like the albedo. The factor is linear already
++    vec3 emissive = u_EmissiveFactor;
++    if (u_UseEmissiveTexture)
++        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
++
      // Calculate F0 (base reflectivity)
 ```
 
 `PBRMaterial::SetRoughness()` clamps the scalar to 0.05, but a black texel can take the product back to 0. `DistributionGGX` then divides 0 by 0 where N and H line up, and one NaN pixel spreads through the bloom blur. That is why the floor is applied again here.
+
+An object without an emissive map glows evenly in the color of its factor. This is what glTF asks for: a missing texture counts as white.
 
 ### Use the locals everywhere
 
@@ -408,11 +484,21 @@ From here to the end of `main()`, replace the uniforms:
 
 Occlusion only affects ambient light. Direct light is already handled by the shadow map.
 
+### Add the emissive light
+
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
+
+```diff
+-    vec3 color = ambient + Lo;
++    // Emissive light needs no light source, so neither shadows nor occlusion reduce it
++    vec3 color = ambient + Lo + emissive;
+```
+
 ---
 
 ## Step 4: Bind the Maps per Object
 
-`RenderSingleObject()` already sets or clears the albedo texture and the normal map for each object. Add the two new maps:
+`RenderSingleObject()` already sets or clears the albedo texture and the normal map for each object. Add the three new maps and the emissive factor:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -421,6 +507,8 @@ Occlusion only affects ambient light. Direct light is already handled by the sha
  		m_PBRMaterial->SetNormalTexture(m_EnableNormalMaps ? obj.NormalTexturePtr : nullptr);
 +		m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 +		m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
++		m_PBRMaterial->SetEmissiveTexture(obj.EmissiveTexturePtr);
++		m_PBRMaterial->SetEmissiveFactor(obj.EmissiveFactor);
 
  		// Bind shader and textures, upload all parameters
 ```
@@ -428,26 +516,156 @@ Occlusion only affects ambient light. Direct light is already handled by the sha
 There is no `if` around these calls. The setters accept null and turn the matching `u_Use...` flag off.
 
 > [!IMPORTANT]
-> One `PBRMaterial` draws every object, so its state carries over. If you only set a map when the object has one, the next object without a map keeps the previous one. Every pass that draws single objects goes through `RenderSingleObject()`, so this one place is enough.
+> One `PBRMaterial` draws every object, so its state carries over. If you only set a map when the object has one, the next object without a map keeps the previous one. Every pass that draws single objects goes through `RenderSingleObject()`, also the offscreen preview (F2), so this one place is enough. Instanced objects use `instanced.shader`, which has no emissive light.
 
 ---
 
 ## Step 5: Copy the Maps from the Model
 
-The duck setup in `OnCreate()` copies the values of the loaded material. Add the missing ones:
+The Sandbox copies glTF materials field by field, once for the startup duck and once for the **Add Duck** button. The button has fallen behind: it copies only color, roughness and texture. With the new fields, and a second model in the next step, we need one function that copies everything.
+
+It goes next to the other helpers, and the three `m_Duck...` values become one `Material`:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 					duckObj.TexturePtr = material.BaseColorTexture;
- 				}
-+				duckObj.Metallic = material.Metallic;
- 				duckObj.NormalTexturePtr = material.NormalTexture;
-+				duckObj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
-+				duckObj.OcclusionTexturePtr = material.OcclusionTexture;
+ 			{
+ 				m_DuckMesh = duckModel->GetMeshes()[0];
+-				const auto& material = duckModel->GetMaterialForMesh(0);
+-				m_DuckColor = material.BaseColor;
+-				m_DuckRoughness = material.Roughness;
+-				if (material.BaseColorTexture)
+-				{
+-					m_DuckTexture = material.BaseColorTexture;
+-				}
++				m_DuckMaterial = duckModel->GetMaterialForMesh(0);
+ 			}
+...
+ 				// Copy material properties from glTF
+-				const auto& material = duckModel->GetMaterialForMesh(i);
+-				duckObj.Color = material.BaseColor;
+-				duckObj.Roughness = material.Roughness;
+-				if (material.BaseColorTexture)
+-				{
+-					duckObj.TexturePtr = material.BaseColorTexture;
+-				}
+-				duckObj.NormalTexturePtr = material.NormalTexture;
++				ApplyMaterial(duckObj, duckModel->GetMaterialForMesh(i));
  			}
  		}
+...
+-				newObj.Color = m_DuckColor;
+-				newObj.Roughness = m_DuckRoughness;
+-				newObj.TexturePtr = m_DuckTexture;
++				ApplyMaterial(newObj, m_DuckMaterial);
+ 			}
+ 		}
+...
+ 	// =========================================================================
+ 	// Helpers
+ 	// =========================================================================
++	// Copy everything a glTF material holds to an object
++	static void ApplyMaterial(VizEngine::SceneObject& obj, const VizEngine::Material& material)
++	{
++		obj.Color = material.BaseColor;
++		obj.Roughness = material.Roughness;
++		obj.Metallic = material.Metallic;
++		obj.TexturePtr = material.BaseColorTexture;
++		obj.NormalTexturePtr = material.NormalTexture;
++		obj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
++		obj.OcclusionTexturePtr = material.OcclusionTexture;
++		obj.EmissiveTexturePtr = material.EmissiveTexture;
++		obj.EmissiveFactor = material.EmissiveFactor;
++	}
++
+ 	// Set all uniforms of the lit shader that are the same for every object
+ 	void SetupDefaultLitShader()
+...
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
+-	std::shared_ptr<VizEngine::Texture> m_DuckTexture;
+-	glm::vec4 m_DuckColor = glm::vec4(1.0f);
+-	float m_DuckRoughness = 0.5f;
++	VizEngine::Material m_DuckMaterial;
 ```
+
+The emissive factor also gets a control in the **Scene Objects** panel:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
++			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+```
+
+It is a drag control and not a color picker, because the values may go above 1. The end at 100 is only there to stop the mouse.
+
+---
+
+## Step 6: Add the Water Bottle
+
+The duck has a single texture, so it cannot show the new maps. The Water Bottle from the [glTF sample repository](https://github.com/KhronosGroup/glTF-Sample-Assets) uses all five. It is one file of 9 MB with one mesh, and it is in the public domain (CC0).
+
+If you added the whole sample repository as a submodule in **Chapter 18**, you already have it. Otherwise download it, from the folder of your project:
+
+```bash
+# Windows (PowerShell)
+mkdir VizEngine\assets\gltf-samples\Models\WaterBottle\glTF-Binary
+curl.exe -L -o VizEngine\assets\gltf-samples\Models\WaterBottle\glTF-Binary\WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+
+# Linux
+mkdir -p VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary
+curl -L -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+```
+
+The build copies only the duck so far:
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+-    # Copy glTF sample assets (only Duck for now to save space)
++    # Copy glTF sample assets (only the models we use, to save space)
+     COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
+     COMMAND ${CMAKE_COMMAND} -E copy
+         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"
+         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary/"
++    COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/WaterBottle/glTF-Binary"
++    COMMAND ${CMAKE_COMMAND} -E copy
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/WaterBottle/glTF-Binary/"
+     VERBATIM
+ )
+```
+
+Then put it in front of the cube:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		{
+ 			VP_ERROR("Failed to load Duck model!");
+ 		}
+
++		// Add a water bottle, which uses every glTF material map
++		auto bottleModel = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb");
++		if (bottleModel && bottleModel->GetMeshCount() > 0)
++		{
++			auto& bottle = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
++			bottle.ObjectTransform.Position = glm::vec3(1.5f, 0.042f, -5.0f);
++			bottle.ObjectTransform.Scale = glm::vec3(8.0f);
++			bottle.ObjectTransform.Rotation.y = glm::radians(-80.0f);  // Logo and display towards the camera
++			ApplyMaterial(bottle, bottleModel->GetMaterialForMesh(0));
++		}
++		else
++		{
++			VP_ERROR("Failed to load Water Bottle model!");
++		}
++
+ 		// Add a sphere
+```
+
+The model has the size of a real bottle, 0.26 units, so we scale it up. Its origin is in the middle, and half of its scaled height is 1.042. This is why it stands on the ground at y = -1 when its own y is 0.042.
+
+The file also has a node that turns the bottle by 180 degrees. Our loader ignores nodes, so we choose the rotation here.
 
 ### Build and Run
 
@@ -473,9 +691,30 @@ cd ../..
 
 The duck has no extra maps and a metallic factor of 0. Its shape and highlights should not change. Its yellow should be deeper, because the albedo is now decoded.
 
-### The Flight Helmet
+### The Water Bottle
 
-The duck cannot show the maps, so load a model that uses them. The Flight Helmet is in the [glTF sample repository](https://github.com/KhronosGroup/glTF-Sample-Assets) from **Chapter 18**. If you downloaded only the duck there, copy the folder `Models/FlightHelmet/glTF` to `VizEngine/assets/gltf-samples/Models/FlightHelmet/glTF` in your project. This test is optional. The build copies only the duck, so add this command to the `SandboxResources` target in `Sandbox/CMakeLists.txt`, above the `VERBATIM` line:
+It stands on the ground in front of the cube, and turns like the other objects. The brass-colored body reflects the environment. The red cap and the black sleeve do not, because the map says they are not metal.
+
+The emissive map is almost completely black. The only bright part is a small display below the large logo. Set **Rotation Speed** to 0 while the logo faces you, and fly closer until you can read the time on it. The display is just as bright when it is in the shadow.
+
+To see what each map adds, pass `nullptr` to one setter in `RenderSingleObject()` at a time:
+
+| Setter | Without the map |
+|--------|-----------------|
+| `SetMetallicRoughnessTexture` | Everything is rough metal, also the cap and the sleeve, because both factors are 1.0 |
+| `SetAOTexture` | The grooves around the windows of the sleeve get a little brighter |
+| `SetNormalTexture` | The fine details are gone, such as the small logos pressed into the sleeve |
+| `SetEmissiveTexture` | The whole bottle glows white, because the factor of 1.0 is left without a map |
+
+### Emissive and bloom
+
+With a factor of 1.0, the display adds less than 1.0 to the picture, and the bloom threshold is 1.5. So it does not bloom yet. Select **Water Bottle** in the **Scene Objects** panel and set the three **Emissive** values to 50. The display now has a soft glow around it. It needs such a high factor because it covers only a few pixels.
+
+Then select the pyramid and set its **Emissive** to `0, 0.5, 0`. It has no emissive map, so all of it turns green. At `0, 5, 0` it glows, and here 5 is enough, because the area is large. No other object changes.
+
+### The Flight Helmet (optional)
+
+The Flight Helmet is a larger test, with six meshes and leather, glass, rubber and metal. It has no emissive map. If you did not add the whole sample repository, copy the folder `Models/FlightHelmet/glTF` from there to `VizEngine/assets/gltf-samples/Models/FlightHelmet/glTF` in your project. Then add this command to the `SandboxResources` target in `Sandbox/CMakeLists.txt`, above the `VERBATIM` line:
 
 ```cmake
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -483,7 +722,7 @@ The duck cannot show the maps, so load a model that uses them. The Flight Helmet
         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/FlightHelmet/glTF"
 ```
 
-Then add it to the scene in `OnCreate()`, after the duck:
+Add it to the scene in `OnCreate()`, after the water bottle:
 
 ```cpp
 auto helmet = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/FlightHelmet/glTF/FlightHelmet.gltf");
@@ -492,37 +731,33 @@ if (helmet)
     for (size_t i = 0; i < helmet->GetMeshCount(); i++)
     {
         auto& obj = m_Scene.Add(helmet->GetMeshes()[i], "Helmet");
-        obj.ObjectTransform.Position = glm::vec3(0.0f, 0.0f, -4.0f);
-        obj.ObjectTransform.Scale = glm::vec3(8.0f);
-
-        const auto& material = helmet->GetMaterialForMesh(i);
-        obj.Color = material.BaseColor;
-        obj.Roughness = material.Roughness;
-        obj.Metallic = material.Metallic;
-        obj.TexturePtr = material.BaseColorTexture;
-        obj.NormalTexturePtr = material.NormalTexture;
-        obj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
-        obj.OcclusionTexturePtr = material.OcclusionTexture;
+        obj.ObjectTransform.Position = glm::vec3(-3.5f, -1.0f, -3.5f);
+        obj.ObjectTransform.Scale = glm::vec3(4.0f);
+        ApplyMaterial(obj, helmet->GetMaterialForMesh(i));
     }
 }
 ```
 
-Leather should look matte with visible grain, and the metal parts should reflect the environment. To see what each map adds, pass `nullptr` to one setter at a time.
+Leather should look matte with visible grain, and the metal parts should reflect the environment.
 
 ### Common Issues
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | **Everything looks like rough metal** | Metallic-roughness map not bound, so the 1.0 defaults apply | Check Step 1 loads it and Step 5 copies it |
-| **Plain objects show another object's detail** | A map was set but not cleared | Call all three setters for every object |
-| **Lighting looks wrong on bumpy areas** | Normal map was gamma-decoded | Decode the albedo sample only |
+| **Plain objects show another object's detail, or glow** | A map or the emissive factor was set but not cleared | Call every setter for every object |
+| **Lighting looks wrong on bumpy areas** | Normal map was gamma-decoded | Decode the albedo and emissive samples only |
 | **Colors still pale** | `pow` missing from the albedo sample | Check the sRGB step |
+| **The bottle does not bloom** | The default factor stays below the bloom threshold | Raise **Emissive** above the threshold |
 | **Black squares that flicker with bloom on** | Roughness reached 0 | Keep the `max(..., 0.05)` floor |
 
 ### Limits
 
 - glTF's `normalTexture.scale` and `occlusionTexture.strength` are not read. Both are treated as 1.0.
-- Emissive maps are not sampled by the shader yet.
+- `Alpha`, `AlphaCutoff` and `DoubleSided` are loaded but not used. Transparency still comes from the alpha of the object color only, and the alpha of the base color texture is ignored.
+- All maps use the first set of texture coordinates. A material that asks for a second one (`texCoord: 1`) is drawn with the wrong mapping.
+- glTF extensions are not read, such as `KHR_materials_emissive_strength`, which raises the emissive factor above 1. Set it in the panel instead.
+- Emissive surfaces do not light other objects.
 
 ---
 
@@ -532,9 +767,10 @@ Leather should look matte with visible grain, and the metal parts should reflect
 
 At this point, your engine has:
 
-- **All four main glTF maps** loaded, stored per object and bound through `PBRMaterial`
+- **All five glTF maps** loaded, stored per object and bound through `PBRMaterial`
 - **Per-pixel metalness, roughness and occlusion**, each scaling its scalar factor
-- **Correct color handling**: albedo decoded to linear, data maps left alone
+- **Emissive surfaces** that glow without a light and feed the bloom pass
+- **Correct color handling**: albedo and emissive decoded to linear, data maps left alone
 
 ---
 

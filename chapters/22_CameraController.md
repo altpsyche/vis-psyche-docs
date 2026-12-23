@@ -138,7 +138,7 @@ namespace VizEngine
             for (size_t i = 0; i < duck->GetMeshCount(); i++)
             {
                 auto& duckObj = scene.Add(duck->GetMeshes()[i], "Duck");
-                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
+                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.1f, -3.0f);
                 duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
 
                 // Copy the glTF material to the scene object

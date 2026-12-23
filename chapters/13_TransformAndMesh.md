@@ -180,16 +180,12 @@ namespace VizEngine
 {
     Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
     {
-        // Create buffers
+        // Create the VAO and the vertex buffer
+        m_VertexArray = std::make_unique<VertexArray>();
         m_VertexBuffer = std::make_unique<VertexBuffer>(
             vertices.data(), vertices.size() * sizeof(Vertex));
 
-        m_IndexBuffer = std::make_unique<IndexBuffer>(
-            indices.data(), static_cast<unsigned int>(indices.size()));
-
-        // Create VAO and configure layout
-        m_VertexArray = std::make_unique<VertexArray>();
-
+        // Configure the layout. This also binds the VAO
         VertexBufferLayout layout;
         layout.Push<float>(4);  // Position (vec4)
         layout.Push<float>(3);  // Normal
@@ -197,6 +193,11 @@ namespace VizEngine
         layout.Push<float>(2);  // TexCoords
 
         m_VertexArray->LinkVertexBuffer(*m_VertexBuffer, layout);
+
+        // The index buffer comes last, because the bound VAO remembers it.
+        // Created earlier, it would replace the index buffer of another mesh's VAO
+        m_IndexBuffer = std::make_unique<IndexBuffer>(
+            indices.data(), static_cast<unsigned int>(indices.size()));
 
         VP_CORE_TRACE("Mesh created: {} vertices, {} indices",
             vertices.size(), indices.size());
@@ -273,11 +274,12 @@ namespace VizEngine
     std::unique_ptr<Mesh> Mesh::CreatePlane(float size)
     {
         float half = size / 2.0f;
+        // U grows towards -X. Seen from above, with +Z at the top, that is left to right
         std::vector<Vertex> vertices = {
-            {{-half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 0}},
-            {{ half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 0}},
-            {{ half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 1}},
-            {{-half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 1}},
+            {{-half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 0}},
+            {{ half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 0}},
+            {{ half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 1}},
+            {{-half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 1}},
         };
         // Counter-clockwise when seen from above
         std::vector<unsigned int> indices = { 0, 3, 2, 2, 1, 0 };

@@ -139,8 +139,12 @@ First, the static default and the accessor. They go near the top of the file, af
 **Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
 ```diff
+ #include "tiny_gltf.h"
++#include "stb_image.h"
+
  #include <cstdint>
  #include <filesystem>
+ #include <type_traits>
 +#include <unordered_map>
 ...
          return str.compare(str.size() - suffix.size(), suffix.size(), suffix) == 0;
@@ -233,7 +237,7 @@ Now the implementation of `LoadMaterials`. Put it above `LoadMeshes`:
 +            m_Model->m_Materials.push_back(std::move(material));
 +        }
 +
-+        // Always have at least one material so LoadMeshes can safely index into m_Materials.
++        // Always have at least one material, so GetMaterials() is never empty.
 +        if (m_Model->m_Materials.empty())
 +            m_Model->m_Materials.push_back(Model::s_DefaultMaterial);
 +    }
@@ -372,8 +376,19 @@ Put this function between `LoadMaterials` and `LoadMeshes`:
 +                ? image.uri
 +                : m_Directory + "/" + image.uri;
 +
-+            tex = std::make_shared<Texture>(fullPath);
-+            VP_CORE_TRACE("Loaded external texture: {}", image.uri);
++            // Texture(path) flips the image, but glTF images must not be flipped. So decode it here
++            int width = 0, height = 0, channels = 0;
++            unsigned char* pixels = stbi_load(fullPath.c_str(), &width, &height, &channels, 4);
++            if (pixels)
++            {
++                tex = std::make_shared<Texture>(pixels, width, height, 4);
++                stbi_image_free(pixels);
++                VP_CORE_TRACE("Loaded external texture: {}", image.uri);
++            }
++            else
++            {
++                VP_CORE_ERROR("Failed to load external texture: {}", fullPath);
++            }
 +        }
 +
 +        if (tex)
@@ -396,7 +411,8 @@ Each glTF primitive carries a `material` index (-1 means none). After pushing th
 ```diff
                  m_Model->m_Meshes.push_back(std::make_shared<Mesh>(vertices, indices));
 +
-+                size_t materialIndex = 0;
++                // SIZE_MAX is never a valid index, so GetMaterialForMesh returns the default material
++                size_t materialIndex = SIZE_MAX;
 +                if (primitive.material >= 0)
 +                {
 +                    size_t matIdx = static_cast<size_t>(primitive.material);
@@ -428,7 +444,7 @@ Each glTF primitive carries a `material` index (-1 means none). After pushing th
 **Update `VizEngine/src/VizEngine/Application.cpp`:**
 
 ```diff
-                 duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
+                 duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.1f, -3.0f);
                  duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
 +
 +                // Copy the glTF material to the scene object

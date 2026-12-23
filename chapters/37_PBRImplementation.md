@@ -110,7 +110,7 @@ So much changes that we replace the whole file:
 #shader vertex
 #version 460 core
 
-// Match existing Mesh vertex layout (see Mesh.cpp SetupMesh)
+// Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
 layout(location = 2) in vec4 aColor;     // Color (vec4) - unused in PBR but must be declared
@@ -843,6 +843,7 @@ The **Lighting** panel allows you to:
 | Nearly black output | Light intensity too low | Increase the point light intensity in the **Lighting** panel |
 | | `SetupDefaultLitShader()` not called in this pass | Call it after `Clear()` |
 | | Wrong attenuation | Check `1.0 / (distance * distance)` |
+| | Missing gamma correction | Add `pow(color, vec3(1.0/2.2))` |
 
 ### Issue: Scene is Too Bright / Washed Out
 
@@ -850,7 +851,7 @@ The **Lighting** panel allows you to:
 |---------|-------|----------|
 | Clipped whites everywhere | No tone mapping | Add `color / (color + 1.0)` |
 | | Light intensity too high | Reduce light colors |
-| | Missing gamma correction | Add `pow(color, vec3(1.0/2.2))` |
+| | Gamma correction applied twice | Apply `pow(color, vec3(1.0/2.2))` only once, at the end |
 
 ### Issue: No Specular Highlights
 

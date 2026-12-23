@@ -34,7 +34,7 @@ By the end of this chapter, you'll have:
 | **HDR Integration** | Bloom composited before tone mapping in HDR space |
 | **ImGui Controls** | Runtime controls for threshold, intensity, and blur passes |
 
-**Visual Impact**: Bloom makes bright surfaces glow naturally, mimicking camera lens scatter. Only pixels with luminance significantly above the scene average will bloom, creating realistic highlights on metals, lights, and emissive surfaces.
+**Visual Impact**: Bloom makes bright surfaces glow naturally, mimicking camera lens scatter. Only pixels brighter than a threshold will bloom, creating realistic highlights on metals, lights, and emissive surfaces.
 
 ---
 
@@ -99,7 +99,7 @@ In the real world, when extremely bright light (like the sun or a specular highl
 **Bloom simulates this phenomenon** in a physically plausible way, making HDR values visible even after tone mapping.
 
 > [!IMPORTANT]
-> Bloom is **not** "make everything glow." Only pixels with luminance significantly above the average scene brightness should bloom. On a properly exposed image, this means **HDR values > 1.0** (after exposure adjustment).
+> Bloom is **not** "make everything glow." Only pixels that are much brighter than the rest of the scene should bloom. We choose them with a **threshold** on the raw HDR values. The threshold is applied **before** exposure, so the **Exposure** slider does not change which pixels bloom.
 
 ### Algorithm Overview
 
@@ -606,12 +606,10 @@ namespace VizEngine
         // Settings
         void SetThreshold(float threshold) { m_Threshold = threshold; }
         void SetKnee(float knee) { m_Knee = knee; }
-        void SetIntensity(float intensity) { m_Intensity = intensity; }
         void SetBlurPasses(int passes) { m_BlurPasses = passes; }
 
         float GetThreshold() const { return m_Threshold; }
         float GetKnee() const { return m_Knee; }
-        float GetIntensity() const { return m_Intensity; }
         int GetBlurPasses() const { return m_BlurPasses; }
 
         // Validation
@@ -638,7 +636,6 @@ namespace VizEngine
         // Bloom parameters
         float m_Threshold = 1.0f;    // Brightness threshold for bloom
         float m_Knee = 0.1f;         // Soft threshold range
-        float m_Intensity = 0.04f;   // Bloom intensity (set via composite, but stored here)
         int m_BlurPasses = 5;        // Number of blur iterations (more = softer)
 
         int m_Width, m_Height;

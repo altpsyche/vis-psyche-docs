@@ -592,7 +592,7 @@ namespace VizEngine
      // Metals: use albedo as F0 (tinted reflections)
 ```
 
-`ao` was already a factor of the ambient term and of nothing else. Because all paths share this file since Chapter 47, one change covers `defaultlit.shader` and `deferred_lighting.shader`.
+`ao` was already a factor of the ambient term and of nothing else. Direct and emissive light are added separately, so a glowing display in a dark corner keeps its brightness. Because all paths share this file since Chapter 47, one change covers `defaultlit.shader` and `deferred_lighting.shader`.
 
 Instanced objects have a lighting model of their own, so they need the same lines.
 

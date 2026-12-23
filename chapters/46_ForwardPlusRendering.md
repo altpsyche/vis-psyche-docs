@@ -819,7 +819,8 @@ The light loop exists twice now, once over the tile and once over all lights. We
 ...
      }
      
-     vec3 color = ambient + Lo;
+     // Emissive light needs no light source, so neither shadows nor occlusion reduce it
+     vec3 color = ambient + Lo + emissive;
 +
 +    // Chapter 46: blue = 1 light, green = 16, red = 32 or more, black = none
 +    if (u_UseLightTiles && u_ShowLightHeatmap)
@@ -1284,7 +1285,7 @@ cd ../..
 ### Check it
 
 1. **Set Small Lights to 300** in the **Lighting** panel. Colored spots cover the ground.
-2. **Switch Path to Forward+** in the **Render Path** panel. The image does not change. That is the goal.
+2. **Switch Path to Forward+** in the **Render Path** panel. The image does not change. That is the goal. The display on the Water Bottle glows as before: both paths use the same shader, and emissive light does not depend on the light lists.
 3. **Turn on Light Heatmap** in the **Forward+** panel. You see the tiles, colored by their number of lights. Objects have a red outline: those are the tiles with a long depth range from the Background section.
 4. **Raise Small Light Range.** The heatmap turns red. When every light reaches every tile, there is nothing left to cull.
 5. **Lower the alpha of an object.** It is still lit correctly, by the second set of lists.

@@ -287,6 +287,7 @@ namespace VizEngine
 		if (!Init(config))
 		{
 			VP_CORE_ERROR("Engine initialization failed!");
+			Shutdown();  // Frees what Init() created before it failed
 			return;
 		}
 
@@ -326,24 +327,31 @@ namespace VizEngine
 				m_Window->SwapBuffers();
 				Input::EndFrame();  // Reset scroll delta for next frame
 			}
-
-			// Application cleanup
-			app->OnDestroy();
 		}
 		catch (const std::exception& e)
 		{
 			VP_CORE_ERROR("Exception in engine loop: {}", e.what());
-			if (appCreated)
-			{
-				app->OnDestroy();
-			}
 		}
 		catch (...)
 		{
 			VP_CORE_ERROR("Unknown exception in engine loop");
-			if (appCreated)
+		}
+
+		// Application cleanup: runs once, after a normal exit and after an exception.
+		// It has its own try block, because Shutdown() must run even if OnDestroy() throws
+		if (appCreated)
+		{
+			try
 			{
 				app->OnDestroy();
+			}
+			catch (const std::exception& e)
+			{
+				VP_CORE_ERROR("Exception in OnDestroy: {}", e.what());
+			}
+			catch (...)
+			{
+				VP_CORE_ERROR("Unknown exception in OnDestroy");
 			}
 		}
 
@@ -412,7 +420,6 @@ namespace VizEngine
 		if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 		{
 			VP_CORE_ERROR("Failed to initialize GLAD");
-			m_Window.reset();
 			return false;
 		}
 
@@ -450,7 +457,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> The game loop is wrapped in a try-catch block to ensure `Shutdown()` is always called, even if an application hook throws an exception. This prevents resource leaks.
+> An application hook can throw an exception. The `try` block catches it, so a normal exit and a failed one continue at the same place: `OnDestroy()`, then the application's destructor, then `Shutdown()`. `OnDestroy()` runs once, and only if `OnCreate()` finished. If `OnCreate()` throws, the destructor frees what the application had already created.
 
 > [!IMPORTANT]
 > **The application must be destroyed before the window.** The members of an application are shaders, textures and meshes. Their destructors call `glDelete*`, and those calls need a current OpenGL context. `Shutdown()` destroys the window and its context, so `Run()` calls `app.reset()` first.
@@ -803,7 +810,7 @@ namespace VizEngine
 ```
 
 > [!IMPORTANT]
-> **Why wrappers?** ImGui uses global state (`GImGui` context). When ImGui is compiled into a DLL and the application calls `ImGui::` functions directly, you get separate contexts—causing crashes. By routing all ImGui calls through UIManager (which is in the DLL), we use the same context.
+> **Why wrappers?** ImGui is compiled into the engine DLL, and its include path is private to the engine. A Sandbox that calls `ImGui::` functions directly does not compile, because it cannot find `imgui.h`. Adding the path is not enough: the DLL does not export the ImGui functions from the DLL, so the linker cannot find them. Compiling ImGui into the Sandbox as well would give the program two copies of its global state, and the second copy has no context. The wrappers avoid all of this, because every ImGui call stays inside the DLL.
 
 Three things from the old `UIManager` are gone:
 
@@ -954,7 +961,7 @@ You should see an 800 x 800 window with a dark background and one panel. The pan
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | App crashes immediately | `CreateApplication` returns null | Check factory function returns valid pointer |
-| ImGui context assertion | Direct ImGui calls from Sandbox | Use `UIManager` wrappers instead of `ImGui::` |
+| `imgui.h` not found | Direct ImGui calls from Sandbox | Use `UIManager` wrappers instead of `ImGui::` |
 | `VP_CORE_ASSERT` failure | Accessing subsystems before `Init()` succeeds | Only access Engine subsystems inside lifecycle methods |
 | Input not working | `Input::Init` not called | `GLFWManager::Init` must call it after it creates the window |
 | `IsKeyPressed` never true | `Input::Update` runs twice per frame | Only `GLFWManager::ProcessInput()` may call it |

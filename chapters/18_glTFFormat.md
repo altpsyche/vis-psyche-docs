@@ -81,10 +81,11 @@ curl -L -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https:
 >
 > `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
 
-Good starter models:
+Good starter models, each with a single mesh:
 - `Duck.glb` — Simple textured model
 - `Box.glb` — Minimal cube
-- `Lantern.glb` — Multiple materials
+- `BoxTextured.glb` — Cube with a texture
+- `Avocado.glb` — More detail and several textures. It is only 6 cm tall, so scale it up
 
 ### Step 5: Copy the Model
 

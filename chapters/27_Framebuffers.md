@@ -210,7 +210,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> We store `shared_ptr<Texture>` to keep textures alive while attached. If a texture is destroyed while still attached to a framebuffer, OpenGL behavior is undefined.
+> We store `shared_ptr<Texture>` to keep textures alive while attached. If we destroyed an attached texture, the framebuffer would be left without an attachment we can use.
 
 ---
 
@@ -430,7 +430,7 @@ namespace VizEngine
 ```
 
 > [!IMPORTANT]
-> Always call `IsComplete()` after attaching textures. An incomplete framebuffer will cause undefined behavior when you try to render to it.
+> Always call `IsComplete()` after attaching textures. Drawing to an incomplete framebuffer draws nothing. OpenGL only reports the error `GL_INVALID_FRAMEBUFFER_OPERATION`.
 
 ---
 

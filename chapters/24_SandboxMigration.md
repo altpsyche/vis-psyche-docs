@@ -90,7 +90,7 @@ public:
 			for (size_t i = 0; i < duckModel->GetMeshCount(); i++)
 			{
 				auto& duckObj = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
-				duckObj.ObjectTransform.Position = glm::vec3(0.0f, 0.0f, 3.0f);
+				duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
 				duckObj.ObjectTransform.Scale = glm::vec3(0.02f);
 
 				// Copy material properties from glTF
@@ -111,7 +111,7 @@ public:
 		// =========================================================================
 		// Lighting
 		// =========================================================================
-		m_Light.Direction = glm::vec3(-0.5f, -1.0f, -0.3f);
+		m_Light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
 		m_Light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
 		m_Light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
 		m_Light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
@@ -244,7 +244,7 @@ public:
 				obj.ObjectTransform.SetRotationDegrees(rotDegrees);
 			}
 
-			uiManager.DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.1f, 0.1f, 10.0f);
+			uiManager.DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.01f, 0.001f, 10.0f);
 
 			uiManager.Separator();
 			uiManager.Text("Appearance");
@@ -449,7 +449,7 @@ float dt = engine.GetDeltaTime();
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Crash in constructor | Accessing Engine before init | Move code to `OnCreate()` |
-| UI not appearing | Direct `ImGui::` calls | Use `UIManager` wrappers |
+| `imgui.h` not found | Direct `ImGui::` calls | Use `UIManager` wrappers |
 | Missing textures | Path relative to working dir | Use `resources/` paths |
 | Objects not rotating | Wrong index in loop | Skip ground plane at index 0 |
 

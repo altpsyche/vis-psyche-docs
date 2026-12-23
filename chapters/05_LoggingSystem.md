@@ -68,6 +68,12 @@ add_library(VizEngine SHARED
 source_group("Source Files" FILES ${VIZENGINE_SOURCES})
 source_group("Header Files" FILES ${VIZENGINE_HEADERS})
 
+# Hide every symbol without VizEngine_API, as a Windows DLL does
+set_target_properties(VizEngine PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+)
+
 # =============================================================================
 # Include Directories
 # =============================================================================

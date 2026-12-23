@@ -53,7 +53,6 @@ By the end of this chapter, you'll have:
 | **Material Parameters** | Type-safe storage for floats, vectors, textures |
 | **PBR Material** | Pre-configured material for physically-based rendering |
 | **Unlit Material** | Simple material for UI elements and debug rendering |
-| **Material Instance** | Share shaders but override individual parameters |
 | **Bind Pattern** | Single `Bind()` call uploads all uniforms to GPU |
 | **SceneObject Integration** | Replace inline uniforms with material references |
 
@@ -986,7 +985,7 @@ namespace VizEngine
 
     void PBRMaterial::SetLowerHemisphereIntensity(float intensity)
     {
-        m_LowerHemisphereIntensity = glm::clamp(intensity, 0.0f, 2.0f);
+        m_LowerHemisphereIntensity = glm::clamp(intensity, 0.0f, 1.0f);
         SetFloat("u_LowerHemisphereIntensity", m_LowerHemisphereIntensity);
     }
 
@@ -1022,7 +1021,7 @@ namespace VizEngine
 }
 ```
 
-The metallic-roughness, AO and emissive setters are ready for later. Our shader has no samplers for these maps yet. **Chapter 42b** adds the first two.
+The metallic-roughness, AO and emissive setters are ready for later. Our shader has no samplers for these maps yet. **Chapter 42b** adds all three.
 
 ---
 
@@ -1782,8 +1781,8 @@ The picture is the same as before. That is the goal of a refactoring.
 
 ### Future Considerations
 
-1. **Material Instances**: Share base material, override specific parameters (Chapter 43+)
-2. **Material Sorting**: Sort draw calls by material to minimize state changes (Chapter 43+)
+1. **Material Instances**: Share a base material and override single parameters. This book does not build them.
+2. **Material Sorting**: Sort draw calls by material to minimize state changes. This book does not build it either.
 3. **Shader Variants**: Compile-time permutations for optional features (Chapter 74)
 
 ---
@@ -1794,7 +1793,7 @@ The picture is the same as before. That is the goal of a refactoring.
 
 > In **Chapter 37**, we implemented the Cook-Torrance BRDF with manual uniform setup. The Material System now encapsulates all those uniforms (`u_Albedo`, `u_Metallic`, `u_Roughness`, `u_AO`) in a type-safe interface.
 
-> In **Chapter 38**, we added IBL with irradiance and prefiltered maps. The `PBRMaterial` class provides `SetIrradianceMap()` and `SetPrefilteredMap()` methods that handle cubemap binding. The lower hemisphere fallback (`SetLowerHemisphereColor()`, `SetLowerHemisphereIntensity()`) prevents black reflections on flat metallic surfaces by blending in an ambient color for downward-facing reflections.
+> In **Chapter 38**, we added IBL with irradiance and prefiltered maps. The `PBRMaterial` class provides `SetIrradianceMap()` and `SetPrefilteredMap()` methods that handle cubemap binding. The lower hemisphere fallback (`SetLowerHemisphereColor()`, `SetLowerHemisphereIntensity()`) prevents black reflections on flat metallic surfaces by blending in a color where the environment is darker.
 
 > The shadow mapping from **Chapter 29** is integrated via `SetShadowMap()` for the depth texture binding. The light-space matrix is set directly on the shader by the renderer, maintaining the material/renderer separation.
 
@@ -1836,7 +1835,7 @@ The Material System is the **bridge** between manual rendering (Chapters 1-41) a
 
 ## What's Next
 
-In **Chapter 42b: glTF Material Maps**, we'll put the unused `PBRMaterial` texture setters to work and bind a glTF model's normal, metallic-roughness and occlusion maps.
+In **Chapter 42b: glTF Material Maps**, we'll put the unused `PBRMaterial` texture setters to work and bind a glTF model's normal, metallic-roughness, occlusion and emissive maps.
 
 In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths (Strategy Pattern). This is the foundation for Forward+, Deferred, and screen-space effects in Chapters 44-50.
 

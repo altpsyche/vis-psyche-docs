@@ -44,7 +44,8 @@ namespace VizEngine
     {
     public:
         // Static factory — only way to construct a Model.
-        // Returns nullptr on any failure: file not found, parse error, empty geometry.
+        // Returns nullptr if the file is missing or cannot be parsed.
+        // A file without usable triangles gives a model without meshes: check IsValid().
         static std::unique_ptr<Model> LoadFromFile(const std::string& filepath);
 
         ~Model() = default;
@@ -103,7 +104,7 @@ const unsigned char* GetBufferData(const tinygltf::Model& model, int accessorInd
 }
 ```
 
-That works for well-formed files. glTF files from the wild are not guaranteed to be well-formed. A negative `bufferView` index, a buffer offset past the end of the buffer, interleaved data with a stride our code doesn't handle — all of these crash or corrupt silently if unchecked. Because this data comes from external files rather than our own code, we validate before we dereference.
+That works for well-formed files. glTF files from the wild are not guaranteed to be well-formed. A negative `bufferView` index, a buffer offset past the end of the buffer, integers where we expect floats, interleaved data with a stride our code doesn't handle — all of these crash or corrupt silently if unchecked. Because this data comes from external files rather than our own code, we validate before we dereference.
 
 The template parameter `T` makes the cast explicit at the call site — `GetBufferData<float>` for positions and normals, which makes it immediately obvious what type is expected.
 
@@ -122,6 +123,7 @@ The template parameter `T` makes the cast explicit at the call site — `GetBuff
 
 #include <cstdint>
 #include <filesystem>
+#include <type_traits>
 
 namespace VizEngine
 {
@@ -149,11 +151,21 @@ namespace VizEngine
     //==========================================================================
 
     // Returns a typed pointer into the glTF binary buffer described by the accessor.
-    // Returns nullptr and logs an error if any bounds check fails.
+    // Returns nullptr and logs an error if any check fails.
     template<typename T>
     static const T* GetBufferData(const tinygltf::Model& model,
                                    const tinygltf::Accessor& accessor)
     {
+        // The file must store the type that we read. glTF also allows integers, for example for UVs
+        if constexpr (std::is_same_v<T, float>)
+        {
+            if (accessor.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT)
+            {
+                VP_CORE_ERROR("Expected float data, but the accessor has component type {}", accessor.componentType);
+                return nullptr;
+            }
+        }
+
         if (accessor.bufferView < 0 ||
             accessor.bufferView >= static_cast<int>(model.bufferViews.size()))
         {
@@ -205,7 +217,7 @@ namespace VizEngine
     }
 
     // Validates that an optional attribute accessor covers the expected vertex count.
-    // Used before reading NORMAL, TEXCOORD_0 — attributes that glTF does not require.
+    // Used before reading NORMAL, TEXCOORD_0, COLOR_0 — attributes that glTF does not require.
     static bool ValidateAttributeBuffer(
         const tinygltf::Model& gltfModel,
         const tinygltf::Accessor& accessor,
@@ -337,7 +349,9 @@ Still inside `Model.cpp`, define `Model::ModelLoader` and its `Load` entry point
 
 This is the core of the chapter. Each glTF mesh contains one or more primitives — each primitive is a single draw call. We iterate all primitives, extract vertex attributes into a `std::vector<Vertex>`, build the index list, and hand both to `Mesh`.
 
-POSITION is the only required glTF attribute. NORMAL and TEXCOORD_0 are optional — our Blinn-Phong shader needs both, so we extract them when present and fall back to safe defaults when not.
+POSITION is the only attribute our loader requires. NORMAL and TEXCOORD_0 are optional — our Blinn-Phong shader needs both, so we extract them when present and fall back to safe defaults when not.
+
+COLOR_0 is optional too. It holds one color per vertex, and our shader already multiplies the base color with it. It has three or four components, so we must check the type before we read it. glTF can also store these colors as integers. We read only floats, and use white for the others.
 
 **Continue `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
@@ -416,6 +430,26 @@ POSITION is the only required glTF attribute. NORMAL and TEXCOORD_0 are optional
                 }
 
                 //--------------------------------------------------------------
+                // COLOR_0 — optional, vec3 or vec4
+                // Default: white, which leaves the base color unchanged.
+                //--------------------------------------------------------------
+                const float* colors = nullptr;
+                int colorComponents = 0;
+                if (primitive.attributes.find("COLOR_0") != primitive.attributes.end())
+                {
+                    int colorIdx = primitive.attributes.at("COLOR_0");
+                    if (colorIdx >= 0 && colorIdx < static_cast<int>(gltfModel.accessors.size()))
+                    {
+                        const auto& colorAccessor = gltfModel.accessors[colorIdx];
+                        colorComponents = (colorAccessor.type == TINYGLTF_TYPE_VEC4) ? 4 : 3;
+                        if (colorAccessor.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT)
+                            VP_CORE_WARN("Integer COLOR_0 is not supported, using white");
+                        else if (ValidateAttributeBuffer(gltfModel, colorAccessor, vertexCount, colorComponents, "COLOR_0"))
+                            colors = GetBufferData<float>(gltfModel, colorAccessor);
+                    }
+                }
+
+                //--------------------------------------------------------------
                 // Build vertex array
                 //--------------------------------------------------------------
                 std::vector<Vertex> vertices;
@@ -440,7 +474,14 @@ POSITION is the only required glTF attribute. NORMAL and TEXCOORD_0 are optional
                         ? glm::vec2(texCoords[i * 2 + 0], texCoords[i * 2 + 1])
                         : glm::vec2(0.0f);
 
-                    v.Color = glm::vec4(1.0f);  // material tint applied at render time
+                    // The material color is applied at render time
+                    v.Color = colors
+                        ? glm::vec4(
+                            colors[i * colorComponents + 0],
+                            colors[i * colorComponents + 1],
+                            colors[i * colorComponents + 2],
+                            colorComponents == 4 ? colors[i * colorComponents + 3] : 1.0f)
+                        : glm::vec4(1.0f);
 
                     vertices.push_back(v);
                 }
@@ -591,7 +632,7 @@ glTF allows index buffers to use three different integer widths: `uint8` for sma
 +            for (size_t i = 0; i < duck->GetMeshCount(); i++)
 +            {
 +                auto& duckObj = scene.Add(duck->GetMeshes()[i], "Duck");
-+                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
++                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.1f, -3.0f);
 +                duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
 +            }
 +        }
@@ -604,6 +645,8 @@ glTF allows index buffers to use three different integer widths: `uint8` for sma
 ```
 
 **Why the scale of 0.01?** The duck's vertices are in centimeters. The file has a node that scales them to meters, but our loader reads only the meshes and not the nodes. So we apply the scale ourselves.
+
+**Why is y -1.1 and not -1?** The ground is at -1, but the lowest point of the duck is not at its origin. It is 9.93 units above it, or about 0.1 after scaling. So we move the duck 0.1 further down.
 
 ---
 
@@ -627,6 +670,16 @@ The duck stands between the camera and the other objects, lit by `defaultlit.sha
 
 ---
 
+## What the Loader Does Not Support
+
+The loader covers what this book needs, not the whole glTF specification. Three limits matter when you try other models:
+
+- **Nodes are ignored.** A glTF file places its meshes with a tree of nodes. We read only the meshes, so the position, rotation and scale from the nodes are lost. A model made of several parts can show all its parts at the origin.
+- **Interleaved buffers are rejected.** Some files store position, normal and UV of one vertex next to each other. `GetBufferData` needs each attribute in its own tight block. Otherwise it logs an error, and the loader skips the mesh or uses the default for that attribute.
+- **Not every image format can be read.** glTF extensions allow formats such as WebP and KTX2. `stb_image` cannot decode them, so such a file can fail to load.
+
+---
+
 ## Common Issues
 
 | Problem | Cause | Fix |
@@ -635,7 +688,7 @@ The duck stands between the camera and the other objects, lit by `defaultlit.sha
 | Correct shape, flat shading | glTF file missing NORMAL | Regenerate normals in your DCC tool and re-export |
 | Correct shape, all same UV | glTF file missing TEXCOORD_0 | Check export settings in Blender/Maya — enable UV export |
 | Wrong scale | The loader ignores the scale in glTF nodes | Set `ObjectTransform.Scale` (0.01 for centimeter-scale assets) |
-| Load succeeds but `GetMeshCount()` is 0 | All primitives were non-triangle | Check export: ensure triangulate is enabled |
+| Load succeeds but `GetMeshCount()` is 0 | All primitives were non-triangle, or their buffers are interleaved | Read the log. Check export: ensure triangulate is enabled |
 
 ---
 
@@ -647,9 +700,9 @@ You have:
 - `Model::LoadFromFile()` — static factory, returns `nullptr` on failure
 - `Model::ModelLoader` inner class — tinygltf confined to `Model.cpp`
 - Typed, bounds-checked accessor reading with `GetBufferData<T>()`
-- POSITION, NORMAL, TEXCOORD_0 extraction with safe defaults for optional attributes
+- POSITION, NORMAL, TEXCOORD_0, COLOR_0 extraction with safe defaults for optional attributes
 - Index buffer handling for `uint8`, `uint16`, and `uint32` index types
-- Arbitrary glTF binary and text models load and render with correct lighting
+- glTF models, binary or text, load and render with lighting, within the limits listed above
 
 ---
 

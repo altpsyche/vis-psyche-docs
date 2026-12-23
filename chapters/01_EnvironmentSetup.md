@@ -54,7 +54,7 @@ This installs:
 
 ### Verify Installation
 
-1. Open **Developer Command Prompt for VS 2022** (search in Start menu)
+1. Open **x64 Native Tools Command Prompt for VS 2022** (search in Start menu). The plain "Developer Command Prompt" selects the 32-bit (x86) compiler.
 2. Run:
 
 ```bash
@@ -240,7 +240,7 @@ Before proceeding, verify each tool:
 
 | Check | Command | Expected Result |
 |-------|---------|-----------------|
-| Compiler (Windows) | `cl` (in Developer Command Prompt) | Shows compiler version |
+| Compiler (Windows) | `cl` (in x64 Native Tools Command Prompt) | Shows compiler version |
 | Compiler (Linux) | `g++ --version` or `clang++ --version` | GCC 11+ or Clang 14+ |
 | CMake | `cmake --version` | Version 3.21+ |
 | Git | `git --version` | Version 2.30+ |
@@ -255,7 +255,7 @@ Before proceeding, verify each tool:
 |---------|----------|
 | `'cmake' is not recognized` | Restart terminal after CMake install, or add to PATH manually |
 | `'git' is not recognized` | Restart terminal after Git install |
-| `cl` shows error | Use **Developer Command Prompt**, not regular Command Prompt |
+| `cl` shows error | Use **x64 Native Tools Command Prompt for VS 2022**, not regular Command Prompt |
 | Permission denied | Run terminal as Administrator, or use a directory you own |
 
 ---

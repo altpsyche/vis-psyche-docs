@@ -153,7 +153,7 @@ This subtracts the component of T that lies along N, ensuring T is perpendicular
 B = cross(N, T') * handedness
 ```
 
-The cross product gives one of two possible directions. The accumulated bitangent tells which one is right: `handedness` is `-1` if the two point in opposite directions, otherwise `+1`. It is negative when the UV mapping is **mirrored**. Our `CreatePlane()` is such a case: seen from above, its texture is mirrored.
+The cross product gives one of two possible directions. The accumulated bitangent tells which one is right: `handedness` is `-1` if the two point in opposite directions, otherwise `+1`. It is negative when the UV mapping is **mirrored**. Modelers often do this to save texture space: the left and the right half of a character use the same part of the image, one of them mirrored.
 
 > [!IMPORTANT]
 > Gram-Schmidt orthogonalization is essential. Without it, non-uniform UV mapping or mesh deformation can produce a non-orthogonal TBN matrix, leading to skewed or incorrect lighting.
@@ -423,11 +423,15 @@ A curved surface is a good test for tangent frames, because they differ at every
 +                // On a unit sphere, the position is also the normal
 +                glm::vec3 normal(xPos, yPos, zPos);
 +
++                // Seen from outside, x runs from right to left and y from top to bottom.
++                // U runs from left to right and V from bottom to top, so both are reversed
++                glm::vec2 texCoords(1.0f - xSegment, 1.0f - ySegment);
++
 +                vertices.emplace_back(
 +                    glm::vec4(normal * radius, 1.0f),
 +                    normal,
 +                    white,
-+                    glm::vec2(xSegment, ySegment)
++                    texCoords
 +                );
 +            }
 +        }
@@ -457,7 +461,7 @@ A curved surface is a good test for tangent frames, because they differ at every
  }  // namespace VizEngine
 ```
 
-Every ring has `segments + 1` vertices. The first and the last vertex are at the same position, but have the U coordinates 0 and 1. Without the double vertex, the texture would run backwards through the last column.
+Every ring has `segments + 1` vertices. The first and the last vertex are at the same position, but have the U coordinates 1 and 0. Without the double vertex, the texture would run backwards through the last column.
 
 The pattern is the same for every factory method: define geometry as before, call `ComputeTangents`, then construct the `Mesh`. Tangent computation runs once at mesh creation time, not every frame.
 
@@ -500,7 +504,7 @@ When tangent data is available from glTF, the bitangent is reconstructed from th
 **Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
 ```diff
-                     v.Color = glm::vec4(1.0f);  // material tint applied at render time
+                         : glm::vec4(1.0f);
 
 +                    if (tangents)
 +                    {
@@ -528,6 +532,7 @@ Many glTF files do not include pre-computed tangent data. In that case, we apply
 
 ```diff
  #include "tiny_gltf.h"
+ #include "stb_image.h"
 
 +#include <cmath>
  #include <cstdint>

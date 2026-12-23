@@ -170,10 +170,12 @@ VertexBuffer CreateBuffer() {
     return vb;  // Move (or copy elision)
 }
 
-// 3. Passing temporaries
+// 3. Passing by value to a function
 void UseBuffer(VertexBuffer buf);
-UseBuffer(VertexBuffer(data, size));  // Move from temporary
+UseBuffer(std::move(b));  // buf now owns the resource
 ```
+
+Passing a temporary, as in `UseBuffer(VertexBuffer(data, size))`, is not a move. Since C++17, the object is built directly inside the parameter `buf`.
 
 ---
 
@@ -244,7 +246,8 @@ VertexBuffer(VertexBuffer&& other) noexcept
 
 Why:
 - Standard containers (like `std::vector`) use `noexcept` moves for optimization
-- If a move can throw, containers fall back to slower copying
+- If a move can throw, `std::vector` copies the elements instead when it grows, if the type can be copied
+- Our classes cannot be copied, so `std::vector` always moves them. But a move that throws halfway would leave the vector in a broken state
 - Our moves just copy integers—they can't fail
 
 ---

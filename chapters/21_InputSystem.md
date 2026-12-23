@@ -216,8 +216,8 @@ namespace VizEngine
         std::memcpy(s_PreviousKeys, s_CurrentKeys, sizeof(s_CurrentKeys));
         std::memcpy(s_PreviousMouseButtons, s_CurrentMouseButtons, sizeof(s_CurrentMouseButtons));
         
-        // Update current key states
-        for (int key = 0; key < MAX_KEYS; key++)
+        // Update current key states. GLFW has no keys below GLFW_KEY_SPACE or above GLFW_KEY_LAST
+        for (int key = GLFW_KEY_SPACE; key <= GLFW_KEY_LAST; key++)
         {
             s_CurrentKeys[key] = (glfwGetKey(s_Window, key) == GLFW_PRESS);
         }

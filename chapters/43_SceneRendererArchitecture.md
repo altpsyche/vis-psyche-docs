@@ -860,6 +860,8 @@ namespace VizEngine
 		material.SetNormalTexture(obj.NormalTexturePtr);
 		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 		material.SetAOTexture(obj.OcclusionTexturePtr);
+		material.SetEmissiveTexture(obj.EmissiveTexturePtr);
+		material.SetEmissiveFactor(obj.EmissiveFactor);
 
 		// Bind material: shader + textures + PBR uniform upload
 		material.Bind();
@@ -891,6 +893,10 @@ namespace VizEngine
 			shader.SetVec3("u_DirLightDirection", data.DirLight->GetDirection());
 			shader.SetVec3("u_DirLightColor", data.DirLight->Diffuse);
 		}
+		else
+		{
+			shader.SetVec3("u_DirLightColor", glm::vec3(0.0f));
+		}
 
 		shader.SetVec3("u_ObjectColor", glm::vec3(obj.Color));
 
@@ -916,7 +922,7 @@ namespace VizEngine
 
 **Key patterns**:
 1. **Material owns surface properties**: `material.SetAlbedo()`, `material.SetMetallic()`, `material.SetIrradianceMap()` — these go through the material's parameter map and are uploaded during `Bind()`.
-2. **Renderer sets transforms directly on shader**: `shader->SetMatrix4fv("u_Model", ...)` — these bypass the material entirely. This is critical: `u_NormalMatrix` is a `mat3`, and the material's variant map stores `mat4` — mixing them would cause `GL_INVALID_OPERATION`.
+2. **Renderer sets transforms directly on shader**: `shader->SetMatrix4fv("u_Model", ...)` — these bypass the material entirely. A material could store matrices too, but a transform belongs to the object, not to its material. Many objects share one material, and each has its own transform.
 3. **Transparency sorting**: `RenderOpaqueObjects()` draws opaque and instanced objects. Instanced objects use the instanced shader with `DrawInstanced()`. `ExecuteTransparent()` runs after the skybox. It sorts the transparent objects back-to-front by distance to camera and draws them with alpha blending and disabled depth writes.
 
 ---
@@ -1873,19 +1879,19 @@ Add `SetDrawBuffers()` to configure Multiple Render Targets. This is not used by
 +    void Mesh::SetupMesh(const float* vertexData, size_t vertexDataSize,
 +                         const unsigned int* indices, size_t indexCount)
 +    {
-         // Create buffers
+         // Create the VAO and the vertex buffer
+         m_VertexArray = std::make_unique<VertexArray>();
          m_VertexBuffer = std::make_unique<VertexBuffer>(
 -            vertices.data(), vertices.size() * sizeof(Vertex));
-+            vertexData, static_cast<unsigned int>(vertexDataSize));
-+        m_IndexBuffer = std::make_unique<IndexBuffer>(
++            vertexData, vertexDataSize);
+
+         // Configure the layout. This also binds the VAO
+...
+         // Created earlier, it would replace the index buffer of another mesh's VAO
+         m_IndexBuffer = std::make_unique<IndexBuffer>(
+-            indices.data(), static_cast<unsigned int>(indices.size()));
 +            indices, static_cast<unsigned int>(indexCount));
 
--        m_IndexBuffer = std::make_unique<IndexBuffer>(
--            indices.data(), static_cast<unsigned int>(indices.size()));
--
--        // Create VAO and configure layout
-         m_VertexArray = std::make_unique<VertexArray>();
-...
          VP_CORE_TRACE("Mesh created: {} vertices, {} indices",
 -            vertices.size(), indices.size());
 +            vertexDataSize / sizeof(Vertex), indexCount);
@@ -1944,7 +1950,7 @@ In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
 
 ## Step 9: Refactor SandboxApp
 
-The key refactoring: replace the monolithic `OnRender()` with SceneRenderer delegation. SandboxApp shrinks from ~1470 to ~1170 lines.
+The key refactoring: replace the monolithic `OnRender()` with SceneRenderer delegation. SandboxApp shrinks from ~1490 to ~1190 lines.
 
 ### What Gets Removed from SandboxApp
 
@@ -2102,7 +2108,8 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 +		for (auto& obj : m_Scene)
  		{
 -			auto& obj = m_Scene[i];
-+			if (obj.Name == "Ground") continue;
+-			if (obj.Name == "Glass Pane") continue;  // The pane stands still
++			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
  			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 +		}
 +
@@ -2189,6 +2196,8 @@ The monolithic `OnRender()` reduces to a single call, plus the offscreen preview
 					m_PBRMaterial->SetNormalTexture(obj.NormalTexturePtr);
 					m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
 					m_PBRMaterial->SetAOTexture(obj.OcclusionTexturePtr);
+					m_PBRMaterial->SetEmissiveTexture(obj.EmissiveTexturePtr);
+					m_PBRMaterial->SetEmissiveFactor(obj.EmissiveFactor);
 
 					m_PBRMaterial->Bind();
 
@@ -2643,7 +2652,7 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 
 ### Architecture Patterns
 
-1. **Strategy Pattern for render paths**: New paths plug in by deriving from `RenderPath` and implementing `Execute()` and `ExecuteTransparent()`. No changes to SceneRenderer or other paths required.
+1. **Strategy Pattern for render paths**: New paths plug in by deriving from `RenderPath` and implementing `Execute()` and `ExecuteTransparent()`. `SceneRenderer` only needs a new case in `SetRenderPath()` that creates the path. A path that needs more input gets it through new fields in `RenderPassData`. The other paths stay as they are.
 2. **Data-driven pass communication**: `RenderPassData` is a plain struct—no virtual calls, no back-references. Passes communicate through data, not inheritance.
 3. **Shared resources, separate lifetimes**: The HDR framebuffer is owned by SceneRenderer and shared across paths via `RenderPassData`. Paths don't create or destroy shared resources.
 
@@ -2718,7 +2727,7 @@ At this point, your engine has:
 
 **Framebuffer MRT support** via `SetDrawBuffers()`, preparing for Deferred rendering (Chapter 47).
 
-**SandboxApp reduced** from ~1470 to ~1170 lines — now focused on scene setup, camera control, and ImGui UI.
+**SandboxApp reduced** from ~1490 to ~1190 lines — now focused on scene setup, camera control, and ImGui UI.
 
 **New file count**: 10 new files (RenderPassData.h, RenderPath.h, ShadowPass.h/cpp, PostProcessPipeline.h/cpp, ForwardRenderPath.h/cpp, SceneRenderer.h/cpp) + 3 modified engine classes (Renderer, Framebuffer, Mesh).
 

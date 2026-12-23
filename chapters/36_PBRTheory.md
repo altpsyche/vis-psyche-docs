@@ -387,7 +387,7 @@ To maintain realistic materials:
 
 ### Common Material Values
 
-| Material | Albedo (sRGB) | Metallic | Roughness |
+| Material | Albedo (linear) | Metallic | Roughness |
 |----------|---------------|----------|-----------|
 | **Plastic** | (0.8, 0.2, 0.2) | 0.0 | 0.5 |
 | **Wood** | (0.6, 0.4, 0.2) | 0.0 | 0.8 |

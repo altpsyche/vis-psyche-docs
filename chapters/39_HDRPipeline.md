@@ -2,7 +2,7 @@
 
 # Chapter 39: HDR Pipeline
 
-Implement a complete High Dynamic Range rendering pipeline with floating-point framebuffers, multiple tone mapping operators, and automatic exposure control.
+Implement a complete High Dynamic Range rendering pipeline with floating-point framebuffers, multiple tone mapping operators, and exposure control.
 
 ---
 
@@ -37,7 +37,7 @@ By the end of this chapter, you'll have:
 |---------|-------------|
 | **HDR Framebuffer** | RGB16F floating-point color attachment for unlimited range |
 | **Tone Mapping Shader** | Multiple operators: Reinhard, Reinhard Extended, Exposure, ACES, Uncharted 2 |
-| **Exposure Control** | Manual exposure adjustment (f-stops) and automatic adaptation |
+| **Exposure Control** | Manual exposure adjustment (f-stops) |
 | **Two-Pass Rendering** | Scene to HDR buffer, then tone map to screen |
 | **ImGui Controls** | Real-time operator selection, exposure, and gamma adjustment |
 | **Gamma Correction** | Proper linear → sRGB conversion after tone mapping |
@@ -107,9 +107,9 @@ OpenGL supports several framebuffer formats:
 | Format | Channels | Bits/Channel | Range | Memory/Pixel | Use Case |
 |--------|----------|--------------|-------|--------------|----------|
 | `GL_RGBA8` | RGBA | 8 (integer) | [0, 1] | 4 bytes | LDR rendering |
-| `GL_RGBA16F` | RGBA | 16 (half-float) | [-65504, 65504] | 8 bytes | **HDR rendering (recommended)** |
+| `GL_RGBA16F` | RGBA | 16 (half-float) | [-65504, 65504] | 8 bytes | HDR with alpha |
 | `GL_RGBA32F` | RGBA | 32 (full float) | [±3.4×10³⁸] | 16 bytes | High precision (compute shaders) |
-| `GL_RGB16F` | RGB | 16 (half-float) | [-65504, 65504] | 6 bytes | HDR without alpha |
+| `GL_RGB16F` | RGB | 16 (half-float) | [-65504, 65504] | 6 bytes | **HDR rendering without alpha (we use this)** |
 
 ### Why RGB16F?
 
@@ -474,104 +474,28 @@ The human eye adjusts its sensitivity based on the average brightness of the sce
 - **Dark scene** (indoors): Eye increases sensitivity (dilates pupil)
 - **Transition**: Adaptation takes time (temporal smoothing)
 
-#### Implementation Steps
+#### The Calculation
 
-**Step 1: Calculate Average Luminance**
+**1. Measure the average luminance** of the HDR image. The luminance of one pixel is:
 
-Convert RGB to luminance using the standard formula:
 $$L = 0.2126 \cdot R + 0.7152 \cdot G + 0.0722 \cdot B$$
 
-**Step 2: Downsample HDR Buffer**
+**2. Calculate the target exposure.** It moves the average to middle gray, which reflects 18% of the light. The exposure is also limited, for example to 0.1 to 10, so that a black or very bright image does not give extreme values:
 
-Create a mipmap chain to efficiently compute average:
-```cpp
-// Generate mipmaps for HDR texture
-glBindTexture(GL_TEXTURE_2D, hdrTexture);
-glGenerateMipmap(GL_TEXTURE_2D);
+$$exposure_{target} = \frac{0.18}{L_{avg}}$$
 
-```
-```glsl
-// Sample the smallest mip level (1×1 pixel) = average color
-vec3 avgColor = textureLod(u_HDRBuffer, vec2(0.5), maxMipLevel).rgb;
-float avgLuminance = dot(avgColor, vec3(0.2126, 0.7152, 0.0722));
-```
+**3. Move towards the target over time.** Each frame covers a part of the remaining distance. $\Delta t$ is the frame time, and $speed$ controls how fast the eye adapts:
 
-**Step 3: Calculate Target Exposure**
+$$exposure = mix(exposure_{previous},\ exposure_{target},\ 1 - e^{-\Delta t \cdot speed})$$
 
-```glsl
-// Target middle gray (18% reflectance, photographic standard)
-float targetLuminance = 0.18;
+A speed of 1 is slow, 5 is fast. Real eyes adapt faster from dark to bright than from bright to dark, so many engines use two speeds.
 
-// Calculate exposure to map average luminance to target
-float exposure = targetLuminance / (avgLuminance + 0.001);  // +epsilon to avoid divide by zero
+#### Average or Histogram
 
-// Clamp to reasonable range
-exposure = clamp(exposure, 0.1, 10.0);
-```
-
-**Step 4: Temporal Smoothing (Eye Adaptation)**
-
-Smooth exposure changes over time to simulate eye adaptation:
-
-```glsl
-// In shader (requires previous frame's exposure)
-uniform float u_PreviousExposure;
-uniform float u_DeltaTime;
-
-float adaptationSpeed = 2.0;  // Higher = faster adaptation
-float newExposure = mix(u_PreviousExposure, targetExposure, 
-                        1.0 - exp(-u_DeltaTime * adaptationSpeed));
-```
-
-**In C++ (per-frame update)**:
-```cpp
-// Calculate target exposure from scene luminance
-float targetExposure = 0.18f / (avgLuminance + 0.001f);
-targetExposure = glm::clamp(targetExposure, 0.1f, 10.0f);
-
-// Smooth transition
-float adaptationSpeed = 2.0f;  // Adjust for faster/slower adaptation
-m_CurrentExposure = glm::mix(m_CurrentExposure, targetExposure, 
-                             1.0f - exp(-deltaTime * adaptationSpeed));
-```
-
-#### Adaptation Speed
-
-**Typical values**:
-- `adaptationSpeed = 1.0`: Slow adaptation (1-2 seconds)
-- `adaptationSpeed = 2.0`: Medium adaptation (~1 second)
-- `adaptationSpeed = 5.0`: Fast adaptation (~0.5 seconds)
-
-**Realistic behavior**:
-- **Dark → Bright**: Faster adaptation (eyes contract quickly)
-- **Bright → Dark**: Slower adaptation (eyes dilate slowly)
-
-```cpp
-// Asymmetric adaptation (more realistic)
-// A lower target means that the scene got brighter
-float adaptSpeed = (targetExposure < m_CurrentExposure) ? 
-                   3.0f :  // Dark to bright (faster)
-                   1.5f;   // Bright to dark (slower)
-```
-
-#### Alternative: Histogram-Based Exposure
-
-For more control, analyze the luminance histogram:
-
-```glsl
-// Create 256-bin histogram of log luminance
-// Find median or percentile (e.g., 50th percentile)
-// Use as target luminance
-
-// This prevents extreme values from skewing the average
-// Used by Unreal Engine's "Auto Exposure Histogram" mode
-```
-
-**Pros**: More robust to outliers (bright sun, dark shadows)  
-**Cons**: More complex, requires compute shader
+A plain average has a weakness: a small but very bright sun raises it, and the rest of the image becomes too dark. A **histogram** counts how many pixels have each brightness. The engine can then ignore the darkest and brightest pixels. This is more stable, but also more work.
 
 > [!NOTE]
-> **Advanced Topic**: Full histogram-based exposure is beyond this chapter's scope. The mipmap-based average luminance method works well for most cases and is used by many games.
+> **Our engine uses manual exposure.** Automatic exposure needs more than a formula. The GPU has to reduce the image to one average value, and that value has to be kept from frame to frame. We do not build this here. The **Exposure** slider does the job for our scene.
 
 ---
 
@@ -1406,7 +1330,6 @@ Test exposure values: 0.5×, 1.0×, 2.0×, 4.0×
 | Symptom | Cause | Solution |
 |---------|-------|----------|
 | Nearly black output | Gamma not applied | Verify `pow(color, vec3(1.0/2.2))` in tone mapping shader |
-| | Gamma applied twice | Check that PBR shader doesn't apply gamma |
 | | Exposure too low | Increase exposure value |
 
 ### Issue: Scene is Too Bright / Washed Out
@@ -1415,7 +1338,7 @@ Test exposure values: 0.5×, 1.0×, 2.0×, 4.0×
 |---------|-------|----------|
 | Clipped whites everywhere | No tone mapping | Verify tone mapping shader is active |
 | | Exposure too high | Reduce exposure value |
-| | Gamma not applied | Add `pow(color, vec3(1.0/2.2))` |
+| | Gamma applied twice | Check that PBR shader doesn't apply gamma |
 
 ### Issue: Banding in Gradients
 
@@ -1461,54 +1384,6 @@ m_ToneMappingMode = 3;  // ACES
 ---
 
 ## Advanced Topics
-
-### Automatic Exposure Implementation
-
-For a complete automatic exposure system, add these components:
-
-**1. Luminance Calculation Texture**:
-```cpp
-// Create 1×1 texture to store average luminance
-m_LuminanceTexture = std::make_shared<VizEngine::Texture>(
-    1, 1, GL_R16F, GL_RED, GL_FLOAT
-);
-```
-
-**2. Compute Average Luminance** (using mipmaps):
-```cpp
-// Generate mipmaps for HDR texture
-glBindTexture(GL_TEXTURE_2D, m_HDRColorTexture->GetID());
-glGenerateMipmap(GL_TEXTURE_2D);
-
-```
-```glsl
-// In the tone mapping shader: sample smallest mip level (1×1) = average color
-vec3 avgColor = textureLod(u_HDRBuffer, vec2(0.5), maxMipLevel).rgb;
-float avgLuminance = dot(avgColor, vec3(0.2126, 0.7152, 0.0722));
-```
-
-**3. Calculate Target Exposure**:
-```cpp
-// In C++ (per-frame)
-float targetExposure = 0.18f / (avgLuminance + 0.001f);
-targetExposure = glm::clamp(targetExposure, 0.1f, 10.0f);
-```
-
-**4. Temporal Smoothing**:
-```cpp
-// Smooth exposure changes over time
-float adaptationSpeed = 2.0f;
-m_CurrentExposure = glm::mix(m_CurrentExposure, targetExposure, 
-                             1.0f - exp(-deltaTime * adaptationSpeed));
-```
-
-**5. Use in Tone Mapping**:
-```cpp
-m_ToneMappingShader->SetFloat("u_Exposure", m_CurrentExposure);
-```
-
-> [!NOTE]
-> **Full Implementation**: A complete automatic exposure system with histogram analysis is beyond this chapter's scope. The mipmap-based approach shown here works well for most cases.
 
 ### HDR Display Output
 
@@ -1586,8 +1461,7 @@ else
 |-----------|------|-------|
 | HDR Framebuffer | +50% memory | 6 bytes/pixel vs 4 bytes (acceptable) |
 | Tone Mapping Pass | < 1ms | Fullscreen quad, simple math |
-| Mipmap Generation | ~0.5ms | Only if using automatic exposure |
-| Total Overhead | ~1-2ms | Negligible for 60 FPS (16.7ms budget) |
+| Total Overhead | < 1ms | Negligible for 60 FPS (16.7ms budget) |
 
 ### Optimization Opportunities
 
@@ -1667,7 +1541,7 @@ You have:
 - Created a comprehensive tone mapping shader with 5 operators
 - Understood the theory behind each tone mapping operator
 - Implemented manual exposure control (f-stops)
-- Learned about automatic exposure and eye adaptation
+- Learned how automatic exposure works in theory
 - Built a two-pass rendering pipeline (scene → HDR → tone map → screen)
 - Added ImGui controls for real-time adjustment
 - Applied proper gamma correction (linear → sRGB)

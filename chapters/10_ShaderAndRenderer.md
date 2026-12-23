@@ -473,7 +473,7 @@ Load the shader after the buffers, and draw in the main loop. We have no camera 
 
  namespace VizEngine
 ...
-         vao.LinkVertexBuffer(vbo, layout);
+         IndexBuffer ibo(indices, 6);
 
 +        // Load the shader
 +        Shader shader("resources/shaders/unlit.shader");

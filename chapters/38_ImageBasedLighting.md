@@ -56,7 +56,9 @@ Evaluating this integral **per-pixel, per-frame** requires thousands of samples�
 
 Brian Karis at Epic Games proposed splitting the integral into two pre-computable parts:
 
-$$\int_\Omega L_i \cdot f_r \cdot \cos\theta \, d\omega_i \approx \left(\int_\Omega L_i(\omega_i) \, d\omega_i\right) \cdot \left(\int_\Omega f_r \cdot \cos\theta \, d\omega_i\right)$$
+$$\int_\Omega L_i \cdot f_r \cdot \cos\theta \, d\omega_i \approx \frac{\int_\Omega L_i(\omega_i) \cdot W(\omega_i) \, d\omega_i}{\int_\Omega W(\omega_i) \, d\omega_i} \cdot \int_\Omega f_r \cdot \cos\theta \, d\omega_i$$
+
+The first factor is a weighted average of the incoming light. The weight $W$ is large for directions inside the reflection lobe and depends on the roughness. Dividing by the sum of the weights matters: without it, a surface under constant light would change its brightness with the shape of the lobe.
 
 This **split-sum approximation** separates:
 1. **Pre-filtered environment** — Depends only on Li and roughness
@@ -695,7 +697,7 @@ Every generator draws a cube, just like the conversion from Chapter 30. Move the
 ...
  		};
 
--		// Cube vertices (positions only, seen from the inside)
+-		// Cube vertices (positions only, triangles are counter-clockwise seen from the outside)
 -		float cubeVertices[] = {
 -			// Positions
 -			-1.0f, -1.0f, -1.0f,
@@ -778,6 +780,10 @@ Now add the three functions at the end of the namespace:
 +		glBindRenderbuffer(GL_RENDERBUFFER, rbo);
 +		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
 +
++		// Save the current viewport first, because Bind() changes it
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++
 +		framebuffer->Bind();
 +		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
 +
@@ -787,6 +793,7 @@ Now add the three functions at the end of the namespace:
 +			VP_CORE_ERROR("GenerateIrradianceMap: Framebuffer incomplete after depth attachment");
 +			glDeleteRenderbuffers(1, &rbo);
 +			framebuffer->Unbind();
++			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 +			return nullptr;
 +		}
 +
@@ -797,6 +804,7 @@ Now add the three functions at the end of the namespace:
 +			VP_CORE_ERROR("Failed to load irradiance_convolution.shader");
 +			glDeleteRenderbuffers(1, &rbo);
 +			framebuffer->Unbind();
++			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 +			return nullptr;
 +		}
 +
@@ -826,8 +834,6 @@ Now add the three functions at the end of the namespace:
 +		environmentMap->Bind(0);
 +		shader->SetInt("u_EnvironmentMap", 0);
 +
-+		GLint prevViewport[4];
-+		glGetIntegerv(GL_VIEWPORT, prevViewport);
 +		glViewport(0, 0, resolution, resolution);
 +
 +		for (unsigned int i = 0; i < 6; ++i)
@@ -904,12 +910,13 @@ Now add the three functions at the end of the namespace:
 +		environmentMap->Bind(0);
 +		shader->SetInt("u_EnvironmentMap", 0);
 +
++		// Save the current viewport first, because Bind() changes it
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++
 +		// Create framebuffer
 +		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
 +		framebuffer->Bind();
-+
-+		GLint prevViewport[4];
-+		glGetIntegerv(GL_VIEWPORT, prevViewport);
 +
 +		// Create single RBO for all mip levels (reused by resizing)
 +		// Must attach before checking framebuffer completeness
@@ -925,6 +932,7 @@ Now add the three functions at the end of the namespace:
 +			VP_CORE_ERROR("GeneratePrefilteredMap: Framebuffer not usable");
 +			glDeleteRenderbuffers(1, &rbo);
 +			framebuffer->Unbind();
++			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 +			return nullptr;
 +		}
 +
@@ -985,6 +993,10 @@ Now add the three functions at the end of the namespace:
 +			return nullptr;
 +		}
 +
++		// Save the current viewport first, because AttachColorTexture() binds the framebuffer and changes it
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++
 +		// Create framebuffer
 +		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
 +		framebuffer->AttachColorTexture(brdfLUT, 0);
@@ -992,6 +1004,8 @@ Now add the three functions at the end of the namespace:
 +		if (!framebuffer->IsComplete())
 +		{
 +			VP_CORE_ERROR("BRDF LUT framebuffer incomplete!");
++			framebuffer->Unbind();
++			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 +			return nullptr;
 +		}
 +
@@ -1011,9 +1025,6 @@ Now add the three functions at the end of the namespace:
 +
 +		auto quadVAO = std::make_shared<VertexArray>();
 +		quadVAO->LinkVertexBuffer(*quadVBO, layout);
-+
-+		GLint prevViewport[4];
-+		glGetIntegerv(GL_VIEWPORT, prevViewport);
 +
 +		framebuffer->Bind();
 +		glViewport(0, 0, resolution, resolution);
@@ -1402,7 +1413,7 @@ FragColor = vec4(texture(u_BRDF_LUT, vec2(dot(N, V), u_Roughness)).rg, 0.0, 1.0)
 
 ### The Problem with Flat Metallic Surfaces
 
-After implementing IBL, you may notice that flat metallic surfaces (like a cube face) can appear completely black when facing certain directions. This is actually **physically correct**—a flat mirror reflects what's in front of it, and if that direction points to a dark area of the environment (like below the horizon), you see dark.
+With some environment maps, flat metallic surfaces (like a cube face) can appear completely black when facing certain directions. This is actually **physically correct**—a flat mirror reflects what's in front of it, and if that direction points to a dark area of the environment (like the ground of a night scene), you see dark.
 
 **Curved surfaces** (spheres, duck) always have areas at grazing angles where the Fresnel effect kicks in, producing bright highlights regardless of reflection direction. **Flat surfaces** don't have this gradation—they show the raw environment reflection.
 
@@ -1425,6 +1436,8 @@ The implementation uses two strategies:
 1. **Direction-based**: Blend in a fallback color when the reflection points below the horizon
 2. **Darkness-based**: Detect dark environment samples and blend in the fallback color in any direction
 
+Both compare the fallback color with the environment first, channel by channel, and keep the brighter value. Without this check, a fallback color that is darker than the environment would darken the scene.
+
 A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for shiny metals:
 
 **Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
@@ -1446,9 +1459,10 @@ A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for s
 +// ----------------------------------------------------------------------------
 +// Environment Reflection Fallback
 +// Provides a minimum reflection floor to prevent pure black reflections on
-+// flat metallic surfaces. Works in two ways:
-+// 1. Blends in fallback color for downward-facing reflections (below horizon)
-+// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
++// flat metallic surfaces. Blends in a fallback color in two cases:
++// 1. The direction points below the horizon
++// 2. The environment is dark there, whatever the direction
++// It can only add light: a channel where the environment is brighter stays as it is.
 +// ----------------------------------------------------------------------------
 +vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
 +{
@@ -1457,8 +1471,8 @@ A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for s
 +    // Calculate luminance of the environment sample
 +    float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
 +
-+    // Fallback color (what we blend in when environment is dark)
-+    vec3 fallbackColor = u_LowerHemisphereColor;
++    // Fallback color, only where it is brighter than the environment
++    vec3 fallbackColor = max(envColor, u_LowerHemisphereColor);
 +
 +    // Factor 1: How much the direction points below horizon
 +    // direction.y < 0 means pointing below horizon
@@ -1469,8 +1483,8 @@ A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for s
 +    // This ensures even horizontal reflections into dark areas get some color
 +    float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
 +
-+    // Combine factors: use whichever is stronger
-+    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
++    // Combine factors: use whichever is stronger. Above 1, mix() would overshoot
++    float blendFactor = clamp(max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity, 0.0, 1.0);
 +
 +    return mix(envColor, fallbackColor, blendFactor);
 +}
@@ -1482,8 +1496,8 @@ A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for s
 +    // Calculate luminance
 +    float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
 +
-+    // Fallback color (dimmer for diffuse)
-+    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
++    // Fallback color (dimmer for diffuse), only where it is brighter
++    vec3 fallbackColor = max(irrColor, u_LowerHemisphereColor * 0.5);
 +
 +    // Factor 1: Normals pointing down
 +    float downFactor = max(-normal.y, 0.0);
@@ -1493,7 +1507,7 @@ A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for s
 +    float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
 +
 +    // Combine factors
-+    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
++    float blendFactor = clamp(max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity, 0.0, 1.0);
 +
 +    return mix(irrColor, fallbackColor, blendFactor);
  }
@@ -1542,7 +1556,7 @@ Store the parameters as members, pass them to the shader in `SetupDefaultLitShad
 +		uiManager.Separator();
 +		uiManager.Text("Lower Hemisphere");
 +		uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
-+		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 2.0f);
++		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 1.0f);
 +
  		uiManager.EndWindow();
 ...
@@ -1567,7 +1581,9 @@ Store the parameters as members, pass them to the shader in `SetupDefaultLitShad
 > [!NOTE]
 > **Chapter 42** introduces `PBRMaterial`, which wraps the uniforms of this shader. For now, direct uniform calls keep this chapter focused on the IBL math.
 
-Build and run again. Select the cube and set **Metallic** to 1.0 and **Roughness** to 0.05. Then move **Ground Intensity** between 0 and 1. The faces with a dark reflection get brighter.
+Build and run again. With the default **Ground Color** the picture does not change. Our HDRI is a dusk sky that is brighter than this color everywhere, even below the horizon, so there is nothing to fix. The default is a safety net for darker environments.
+
+To see the fallback work, select the cube, set **Metallic** to 1.0 and **Roughness** to 0.05, and set **Ground Color** to white. Then move **Ground Intensity** between 0 and 1. The camera looks down on the cube, so its sides reflect what is below the horizon, and they get brighter. Set the color back afterwards.
 
 ### How It Works
 
@@ -1575,11 +1591,13 @@ The fallback system has three layers of protection against black reflections:
 
 | Layer | Trigger | Effect |
 |-------|---------|--------|
-| **Direction-based** | Reflection points below horizon (R.y < 0) | Blends in fallback color |
-| **Darkness-based** | Environment sample luminance near zero | Blends in fallback color |
+| **Direction-based** | Reflection points below horizon (R.y < 0) | Blends in fallback color where it is brighter |
+| **Darkness-based** | Environment sample luminance near zero | Blends in fallback color where it is brighter |
 | **Metallic floor** | High metallic + low roughness | Guarantees minimum reflection |
 
 ### Results
+
+In an environment with dark areas:
 
 | Before | After |
 |--------|-------|

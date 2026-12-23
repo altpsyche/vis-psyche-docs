@@ -167,7 +167,8 @@ void main()
     // Rough (1.0) → soft wide highlight (low shininess).
     // Smooth (0.0) → tight sharp highlight (high shininess).
     float shininess = mix(256.0, 8.0, u_Roughness);
-    float spec = pow(max(dot(norm, halfDir), 0.0), shininess);
+    // A surface that faces away from the light (diff is 0) has no highlight.
+    float spec = diff > 0.0 ? pow(max(dot(norm, halfDir), 0.0), shininess) : 0.0;
     vec3 specular = u_LightSpecular * spec;
 
     // Combine

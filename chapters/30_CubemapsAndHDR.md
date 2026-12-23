@@ -461,7 +461,7 @@ Since cubemaps use `GL_TEXTURE_CUBE_MAP` instead of `GL_TEXTURE_2D`, we must upd
 
 ## Step 3: Create Equirectangular-to-Cubemap Shader
 
-This shader converts equirect UV coordinates to cubemap direction sampling.
+We draw a cube around the origin. For each pixel, this shader takes the direction from the center to that pixel, turns it into UV coordinates of the equirectangular image, and reads the color there.
 
 **Create `VizEngine/src/resources/shaders/equirect_to_cube.shader`:**
 
@@ -696,6 +696,10 @@ namespace VizEngine
 		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
 		glBindRenderbuffer(GL_RENDERBUFFER, 0);
 
+		// Save the current viewport first, because Bind() changes it
+		GLint prevViewport[4];
+		glGetIntegerv(GL_VIEWPORT, prevViewport);
+
 		// Attach depth renderbuffer to framebuffer
 		framebuffer->Bind();
 		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
@@ -705,6 +709,7 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("Cubemap conversion: Framebuffer incomplete after depth attachment");
 			glDeleteRenderbuffers(1, &rbo);
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -714,6 +719,7 @@ namespace VizEngine
 		{
 			VP_CORE_ERROR("Cubemap conversion: Failed to load shader 'resources/shaders/equirect_to_cube.shader'");
 			glDeleteRenderbuffers(1, &rbo);
+			glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 			return nullptr;
 		}
 
@@ -730,7 +736,7 @@ namespace VizEngine
 			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))   // -Z
 		};
 
-		// Cube vertices (positions only, seen from the inside)
+		// Cube vertices (positions only, triangles are counter-clockwise seen from the outside)
 		float cubeVertices[] = {
 			// Positions
 			-1.0f, -1.0f, -1.0f,
@@ -789,10 +795,6 @@ namespace VizEngine
 		shader->SetMatrix4fv("u_Projection", captureProjection);
 		equirectangularMap->Bind(0);
 		shader->SetInt("u_EquirectangularMap", 0);
-
-		// Save current viewport
-		GLint prevViewport[4];
-		glGetIntegerv(GL_VIEWPORT, prevViewport);
 
 		glViewport(0, 0, resolution, resolution);
 		framebuffer->Bind();

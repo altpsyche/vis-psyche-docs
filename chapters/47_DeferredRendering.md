@@ -10,7 +10,7 @@ Separate the question "what is visible here?" from the question "how is it lit?"
 
 In **Chapter 46**, Forward+ reduced the lights per fragment. To do that, it draws the scene twice: once for depth and once for color.
 
-**This chapter's solution**: draw the scene once, but do not light it. The fragment shader writes down everything the lighting will need: albedo, normal, roughness, metallic and AO. These textures together are the **G-buffer**, short for geometry buffer. After that, the scene is no longer needed. A fullscreen quad runs the lighting shader for every pixel, with the G-buffer as its input.
+**This chapter's solution**: draw the scene once, but do not light it. The fragment shader writes down everything the lighting will need: albedo, normal, roughness, metallic, AO and emissive light. These textures together are the **G-buffer**, short for geometry buffer. After that, the scene is no longer needed. A fullscreen quad runs the lighting shader for every pixel, with the G-buffer as its input.
 
 This is **deferred rendering**, because the lighting is put off until later.
 
@@ -55,14 +55,16 @@ On the C++ side, `glDrawBuffers` says which attachments are in use. Our `Framebu
 | Albedo | `RGBA8` | Albedo, gamma-encoded | 1 |
 | Normal | `RGBA16F` | World-space normal | 1 on objects |
 | Material | `RGBA8` | Roughness, AO, metallic | 1 = light this pixel |
+| Emissive | `RGBA16F` | Emissive light, linear | 1 on objects |
 | Depth | `DEPTH24_STENCIL8` | The one of the HDR framebuffer | |
 
 - **Albedo is gamma-encoded.** Eight bits give 256 steps. For linear values that is too coarse in dark colors, and you would see bands. Gamma encoding puts more steps there. Our color textures are stored the same way.
 - **The normal has the format of the prepass** from Chapter 45. A later effect can use either one without knowing where it came from.
+- **Emissive light is stored as floats.** It can be brighter than 1, and the bloom depends on that. Eight bits would cut it off at 1. Many engines write it straight into the HDR color instead and add the lighting on top. That saves a texture, but then the lighting pass must blend and must not clear. We take the simpler way.
 - **There is no position.** It would need three floats per pixel. We calculate it from the depth instead.
 - **Depth is shared again.** The skybox, the transparent objects and the outlines need it after the lighting.
 
-All of this has to be written and read for every pixel: 16 bytes plus depth. That is the price of deferred rendering, and the reason to keep the G-buffer small.
+All of this has to be written and read for every pixel: 24 bytes plus depth. That is the price of deferred rendering, and the reason to keep the G-buffer small.
 
 ### From depth back to a position
 
@@ -84,6 +86,7 @@ G-buffer                  Lighting framebuffer      HDR framebuffer
 ├── Color 0: albedo       └── Color 0: HDR color    ├── Color 0: HDR color
 ├── Color 1: normal                                 └── Depth-stencil
 ├── Color 2: material
+├── Color 3: emissive
 └── Depth-stencil
 ```
 
@@ -356,9 +359,10 @@ vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness)
 // ----------------------------------------------------------------------------
 // Environment Reflection Fallback
 // Provides a minimum reflection floor to prevent pure black reflections on
-// flat metallic surfaces. Works in two ways:
-// 1. Blends in fallback color for downward-facing reflections (below horizon)
-// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
+// flat metallic surfaces. Blends in a fallback color in two cases:
+// 1. The direction points below the horizon
+// 2. The environment is dark there, whatever the direction
+// It can only add light: a channel where the environment is brighter stays as it is.
 // ----------------------------------------------------------------------------
 vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
 {
@@ -367,8 +371,8 @@ vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod
     // Calculate luminance of the environment sample
     float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
 
-    // Fallback color (what we blend in when environment is dark)
-    vec3 fallbackColor = u_LowerHemisphereColor;
+    // Fallback color, only where it is brighter than the environment
+    vec3 fallbackColor = max(envColor, u_LowerHemisphereColor);
 
     // Factor 1: How much the direction points below horizon
     // direction.y < 0 means pointing below horizon
@@ -379,8 +383,8 @@ vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod
     // This ensures even horizontal reflections into dark areas get some color
     float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
 
-    // Combine factors: use whichever is stronger
-    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
+    // Combine factors: use whichever is stronger. Above 1, mix() would overshoot
+    float blendFactor = clamp(max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity, 0.0, 1.0);
 
     return mix(envColor, fallbackColor, blendFactor);
 }
@@ -392,8 +396,8 @@ vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
     // Calculate luminance
     float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
 
-    // Fallback color (dimmer for diffuse)
-    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
+    // Fallback color (dimmer for diffuse), only where it is brighter
+    vec3 fallbackColor = max(irrColor, u_LowerHemisphereColor * 0.5);
 
     // Factor 1: Normals pointing down
     float downFactor = max(-normal.y, 0.0);
@@ -403,7 +407,7 @@ vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
     float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
 
     // Combine factors
-    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
+    float blendFactor = clamp(max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity, 0.0, 1.0);
 
     return mix(irrColor, fallbackColor, blendFactor);
 }
@@ -491,6 +495,7 @@ struct Surface
     float Metallic;
     float Roughness;
     float AO;
+    vec3 Emissive;            // Linear, added after the lighting
     vec4 FragPosLightSpace;   // For the shadow map
 };
 
@@ -620,7 +625,8 @@ vec3 ComputeLighting(Surface s)
         ambient = vec3(0.03) * albedo * ao;
     }
 
-    vec3 color = ambient + Lo;
+    // Emissive light needs no light source, so neither shadows nor occlusion reduce it
+    vec3 color = ambient + Lo + s.Emissive;
 
     // Chapter 46: blue = 1 light, green = 16, red = 32 or more, black = none
     if (u_UseLightTiles && u_ShowLightHeatmap)
@@ -642,8 +648,9 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 **Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
 ```diff
- layout(binding = 3) uniform sampler2D u_AOTexture;
- uniform bool u_UseAOTexture;
+ layout(binding = 4) uniform sampler2D u_EmissiveTexture;
+ uniform bool u_UseEmissiveTexture;
+ uniform vec3 u_EmissiveFactor;   // Linear, can be brighter than 1
 
 -// ============================================================================
 -// Camera
@@ -842,9 +849,10 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -// ----------------------------------------------------------------------------
 -// Environment Reflection Fallback
 -// Provides a minimum reflection floor to prevent pure black reflections on
--// flat metallic surfaces. Works in two ways:
--// 1. Blends in fallback color for downward-facing reflections (below horizon)
--// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
+-// flat metallic surfaces. Blends in a fallback color in two cases:
+-// 1. The direction points below the horizon
+-// 2. The environment is dark there, whatever the direction
+-// It can only add light: a channel where the environment is brighter stays as it is.
 -// ----------------------------------------------------------------------------
 -vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
 -{
@@ -853,8 +861,8 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -    // Calculate luminance of the environment sample
 -    float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
 -
--    // Fallback color (what we blend in when environment is dark)
--    vec3 fallbackColor = u_LowerHemisphereColor;
+-    // Fallback color, only where it is brighter than the environment
+-    vec3 fallbackColor = max(envColor, u_LowerHemisphereColor);
 -
 -    // Factor 1: How much the direction points below horizon
 -    // direction.y < 0 means pointing below horizon
@@ -865,8 +873,8 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -    // This ensures even horizontal reflections into dark areas get some color
 -    float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
 -
--    // Combine factors: use whichever is stronger
--    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
+-    // Combine factors: use whichever is stronger. Above 1, mix() would overshoot
+-    float blendFactor = clamp(max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity, 0.0, 1.0);
 -
 -    return mix(envColor, fallbackColor, blendFactor);
 -}
@@ -878,8 +886,8 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -    // Calculate luminance
 -    float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
 -
--    // Fallback color (dimmer for diffuse)
--    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
+-    // Fallback color (dimmer for diffuse), only where it is brighter
+-    vec3 fallbackColor = max(irrColor, u_LowerHemisphereColor * 0.5);
 -
 -    // Factor 1: Normals pointing down
 -    float downFactor = max(-normal.y, 0.0);
@@ -889,7 +897,7 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -    float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
 -
 -    // Combine factors
--    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
+-    float blendFactor = clamp(max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity, 0.0, 1.0);
 -
 -    return mix(irrColor, fallbackColor, blendFactor);
 -}
@@ -978,8 +986,8 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
      vec3 albedo = u_Albedo;
      if (u_UseAlbedoTexture)
 ...
-     if (u_UseAOTexture)
-         ao *= texture(u_AOTexture, v_TexCoords).r;
+     if (u_UseEmissiveTexture)
+         emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
 
 -    // Calculate F0 (base reflectivity)
 -    // Dielectrics: 0.04 (approximately 4% reflectivity)
@@ -1024,6 +1032,7 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 +    surface.Metallic = metallic;
 +    surface.Roughness = roughness;
 +    surface.AO = ao;
++    surface.Emissive = emissive;
 +    surface.FragPosLightSpace = v_FragPosLightSpace;
 +    vec3 color = ComputeLighting(surface);
 
@@ -1107,7 +1116,8 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -        ambient = vec3(0.03) * albedo * ao;
 -    }
 -    
--    vec3 color = ambient + Lo;
+-    // Emissive light needs no light source, so neither shadows nor occlusion reduce it
+-    vec3 color = ambient + Lo + emissive;
 -
 -    // Chapter 46: blue = 1 light, green = 16, red = 32 or more, black = none
 -    if (u_UseLightTiles && u_ShowLightHeatmap)
@@ -1181,6 +1191,7 @@ void main()
 layout(location = 0) out vec4 AlbedoOut;    // rgb = albedo (gamma-encoded), a = 1
 layout(location = 1) out vec4 NormalOut;    // xyz = world-space normal, w = 1 (same as the prepass)
 layout(location = 2) out vec4 MaterialOut;  // r = roughness, g = AO, b = metallic, a = 1: light this pixel
+layout(location = 3) out vec4 EmissiveOut;  // rgb = emissive (linear), a = 1
 
 in vec3 v_Normal;
 in vec2 v_TexCoords;
@@ -1191,6 +1202,7 @@ uniform vec3 u_Albedo;
 uniform float u_Metallic;
 uniform float u_Roughness;
 uniform float u_AO;
+uniform vec3 u_EmissiveFactor;
 
 layout(binding = 0) uniform sampler2D u_AlbedoTexture;
 uniform bool u_UseAlbedoTexture;
@@ -1200,6 +1212,8 @@ layout(binding = 2) uniform sampler2D u_MetallicRoughnessTexture;
 uniform bool u_UseMetallicRoughnessTexture;
 layout(binding = 3) uniform sampler2D u_AOTexture;
 uniform bool u_UseAOTexture;
+layout(binding = 4) uniform sampler2D u_EmissiveTexture;
+uniform bool u_UseEmissiveTexture;
 
 void main()
 {
@@ -1227,14 +1241,19 @@ void main()
     if (u_UseAOTexture)
         ao *= texture(u_AOTexture, v_TexCoords).r;
 
+    vec3 emissive = u_EmissiveFactor;
+    if (u_UseEmissiveTexture)
+        emissive *= pow(texture(u_EmissiveTexture, v_TexCoords).rgb, vec3(2.2));
+
     // 8 bits are too few for dark linear colors. Gamma encoding spends more of them there
     AlbedoOut = vec4(pow(albedo, vec3(1.0 / 2.2)), 1.0);
     NormalOut = vec4(N, 1.0);
     MaterialOut = vec4(roughness, ao, metallic, 1.0);
+    EmissiveOut = vec4(emissive, 1.0);
 }
 ```
 
-Instanced objects are a special case. `instanced.shader` has its own simple lighting, which the G-buffer cannot describe. We keep drawing them forward. But they should be in the depth and normal textures, because those must describe everything opaque. So they write a normal, and an alpha of 0 in the material tells the lighting pass to skip them.
+Instanced objects are a special case. `instanced.shader` has its own simple lighting, which the G-buffer cannot describe. We keep drawing them forward. But they should be in the depth and normal textures, because those must describe everything opaque. So they write a normal, and an alpha of 0 in the material tells the lighting pass to skip them. The shader still writes zeros to the other outputs, because an enabled output that is not written has an undefined value.
 
 **Create `VizEngine/src/resources/shaders/gbuffer_instanced.shader`:**
 
@@ -1285,6 +1304,7 @@ void main()
 layout(location = 0) out vec4 AlbedoOut;
 layout(location = 1) out vec4 NormalOut;
 layout(location = 2) out vec4 MaterialOut;
+layout(location = 3) out vec4 EmissiveOut;
 
 in vec3 v_Normal;
 
@@ -1295,6 +1315,7 @@ void main()
     AlbedoOut = vec4(0.0);
     NormalOut = vec4(normalize(v_Normal), 1.0);
     MaterialOut = vec4(0.0);
+    EmissiveOut = vec4(0.0);
 }
 ```
 
@@ -1322,10 +1343,11 @@ void main()
 
 out vec4 FragColor;
 
-// Units 0-2 hold the material textures in the forward shader, here they hold the G-buffer
+// Units 0-4 hold the material textures in the forward shader. Here they hold the G-buffer, 3 stays free
 layout(binding = 0) uniform sampler2D u_GAlbedo;
 layout(binding = 1) uniform sampler2D u_GNormal;
 layout(binding = 2) uniform sampler2D u_GMaterial;
+layout(binding = 4) uniform sampler2D u_GEmissive;
 layout(binding = 12) uniform sampler2D u_DepthTexture;
 
 uniform mat4 u_InvViewProjection;
@@ -1356,6 +1378,7 @@ void main()
     surface.Metallic = material.b;
     surface.Roughness = material.r;
     surface.AO = material.g;
+    surface.Emissive = texelFetch(u_GEmissive, pixel, 0).rgb;
     surface.FragPosLightSpace = u_LightSpaceMatrix * worldPos;
 
     FragColor = vec4(ComputeLighting(surface), 1.0);
@@ -1758,6 +1781,7 @@ namespace VizEngine
 		std::shared_ptr<Texture> m_AlbedoTexture;
 		std::shared_ptr<Texture> m_NormalTexture;     // Same format as in the prepass (Chapter 45)
 		std::shared_ptr<Texture> m_MaterialTexture;   // Roughness, AO, metallic, and whether to light the pixel
+		std::shared_ptr<Texture> m_EmissiveTexture;   // Linear, can be brighter than 1
 		std::shared_ptr<Texture> m_DepthTexture;      // Shared with the HDR framebuffer
 
 		// HDR color without depth: the lighting pass reads the depth texture, so it must not be attached
@@ -1828,6 +1852,7 @@ namespace VizEngine
 		m_AlbedoTexture.reset();
 		m_NormalTexture.reset();
 		m_MaterialTexture.reset();
+		m_EmissiveTexture.reset();
 		m_DepthTexture.reset();
 		m_TargetColor.reset();
 
@@ -1848,6 +1873,7 @@ namespace VizEngine
 		m_AlbedoTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 		m_NormalTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 		m_MaterialTexture = std::make_shared<Texture>(width, height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
+		m_EmissiveTexture = std::make_shared<Texture>(width, height, GL_RGBA16F, GL_RGBA, GL_FLOAT);
 		// As in the prepass: a blend of two normals belongs to neither surface
 		m_NormalTexture->SetFilter(GL_NEAREST, GL_NEAREST);
 
@@ -1855,8 +1881,9 @@ namespace VizEngine
 		m_GBuffer->AttachColorTexture(m_AlbedoTexture, 0);
 		m_GBuffer->AttachColorTexture(m_NormalTexture, 1);
 		m_GBuffer->AttachColorTexture(m_MaterialTexture, 2);
+		m_GBuffer->AttachColorTexture(m_EmissiveTexture, 3);
 		m_GBuffer->AttachDepthStencilTexture(m_DepthTexture);
-		m_GBuffer->SetDrawBuffers(3);
+		m_GBuffer->SetDrawBuffers(4);
 
 		m_LightingFramebuffer = std::make_unique<Framebuffer>(width, height);
 		m_LightingFramebuffer->AttachColorTexture(m_TargetColor, 0);
@@ -1910,7 +1937,7 @@ namespace VizEngine
 
 		m_GBuffer->Bind();
 
-		// Clears all three color textures. Alpha 0 in the material texture marks the background
+		// Clears all four color textures. Alpha 0 in the material texture marks the background
 		const float empty[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 		renderer.Clear(empty);
 
@@ -1938,11 +1965,13 @@ namespace VizEngine
 			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
 			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
 			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
+			shader.SetVec3("u_EmissiveFactor", glm::max(obj.EmissiveFactor, glm::vec3(0.0f)));
 
 			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
 			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
 			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
 			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
+			bindMap("u_UseEmissiveTexture", obj.EmissiveTexturePtr, TextureSlots::Emissive);
 
 			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 			shader.SetMatrix4fv("u_Model", model);
@@ -1995,12 +2024,13 @@ namespace VizEngine
 		if (data.Shadow.Valid && data.Shadow.ShadowMap)
 			data.Shadow.ShadowMap->Bind(TextureSlots::ShadowMap);
 		shader.SetVec3("u_LowerHemisphereColor", data.LowerHemisphereColor);
-		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 2.0f));
+		shader.SetFloat("u_LowerHemisphereIntensity", glm::clamp(data.LowerHemisphereIntensity, 0.0f, 1.0f));
 
 		const std::pair<const Texture*, int> gBuffer[] = {
 			{ m_AlbedoTexture.get(), TextureSlots::Albedo },
 			{ m_NormalTexture.get(), TextureSlots::Normal },
 			{ m_MaterialTexture.get(), TextureSlots::MetallicRoughness },
+			{ m_EmissiveTexture.get(), TextureSlots::Emissive },
 			{ m_DepthTexture.get(), TextureSlots::Custom0 }
 		};
 		for (const auto& [texture, slot] : gBuffer)
@@ -2008,7 +2038,7 @@ namespace VizEngine
 
 		data.Quad->Render();
 
-		// All four are attachments of the passes that follow, now or in the next frame
+		// All five are attachments of the passes that follow, now or in the next frame
 		for (const auto& [texture, slot] : gBuffer)
 		{
 			glActiveTexture(GL_TEXTURE0 + slot);
@@ -2036,6 +2066,7 @@ namespace VizEngine
 		show("Albedo", *m_AlbedoTexture);
 		show("World normals", *m_NormalTexture);
 		show("Roughness (red), AO (green), metallic (blue)", *m_MaterialTexture);
+		show("Emissive", *m_EmissiveTexture);
 		ImGui::End();
 	}
 }
@@ -2174,7 +2205,7 @@ cd ../..
 ### Check it
 
 1. **Switch Path to Deferred** in the **Render Path** panel. The scene looks the same.
-2. **Look at the G-Buffer panel.** It shows the albedo without any light, the world normals, and the material.
+2. **Look at the G-Buffer panel.** It shows the albedo without any light, the world normals, the material, and the emissive light. The last one is black except for the small display on the Water Bottle.
 3. **Lower the alpha of an object.** It disappears from the G-buffer, but it is still in the scene, drawn forward.
 4. **Turn on Show Instancing Demo.** The cubes show up in the normals, but not in the albedo.
 5. **Set Small Lights to 300 and turn on Light Heatmap.** The tiles work as in Forward+.
@@ -2210,7 +2241,7 @@ Forward+ and Deferred are equally fast here, because they use the same light cul
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Normals and material stay black | Only output 0 is enabled | Call `SetDrawBuffers(3)` |
+| Normals, material and emissive stay black | Only output 0 is enabled | Call `SetDrawBuffers(4)` |
 | Everything is black or flickers in the lighting pass | The depth texture is attached and sampled at once | Draw the lighting into a framebuffer without depth |
 | Lighting moves with the camera | Wrong matrix for the position | Use the inverse of `projection * view`, and divide by `w` |
 | Dark colors show bands | Linear albedo in 8 bits | Gamma-encode it when writing and decode it when reading |
@@ -2226,7 +2257,7 @@ Forward+ and Deferred are equally fast here, because they use the same light cul
 
 At this point, your engine has:
 
-**A G-buffer** with albedo, normal and material, filled in one pass with multiple render targets.
+**A G-buffer** with albedo, normal, material and emissive light, filled in one pass with multiple render targets.
 
 **Lighting in screen space**, with positions calculated from the depth.
 

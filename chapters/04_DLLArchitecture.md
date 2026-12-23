@@ -45,6 +45,12 @@ add_library(VizEngine SHARED
     ${VIZENGINE_HEADERS}
 )
 
+# Hide every symbol without VizEngine_API, as a Windows DLL does
+set_target_properties(VizEngine PROPERTIES
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+)
+
 # Include Directories
 target_include_directories(VizEngine
     PUBLIC
@@ -106,6 +112,8 @@ target_link_libraries(VizEngine
     #define VizEngine_API  // Fallback for unknown compilers
 #endif
 ```
+
+On Windows, a DLL exports only what we mark with `__declspec(dllexport)`. GCC and Clang do the opposite by default: they export every symbol. The two `VISIBILITY_PRESET` lines in `CMakeLists.txt` switch this off, and `visibility("default")` exports a class again. So a missing `VizEngine_API` gives a linker error on every platform, not only on Windows.
 
 ---
 
@@ -365,7 +373,7 @@ An empty dark window opens. Press Escape to close it.
 | Problem | Solution |
 |---------|----------|
 | "VizEngine.dll not found" | Check `CMAKE_RUNTIME_OUTPUT_DIRECTORY` in the root `CMakeLists.txt` |
-| "unresolved external" | Add `VizEngine_API` to class |
+| "unresolved external" or "undefined reference" | Add `VizEngine_API` to class |
 | Submodule empty | `git submodule update --init` |
 
 ---

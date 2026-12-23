@@ -499,9 +499,8 @@ Every vertex in this book has the same four attributes, in this order: position,
 +            2, 3, 0
 +        };
 +
-+        // Create buffer objects
++        // Create the vertex buffer
 +        VertexBuffer vbo(vertices, sizeof(vertices));
-+        IndexBuffer ibo(indices, 6);
 +
 +        // Define layout (same order as the columns above)
 +        VertexBufferLayout layout;
@@ -513,6 +512,9 @@ Every vertex in this book has the same four attributes, in this order: position,
 +        // Create and configure VAO
 +        VertexArray vao;
 +        vao.LinkVertexBuffer(vbo, layout);
++
++        // The index buffer comes last. OpenGL stores its binding in the VAO, so a VAO must be bound
++        IndexBuffer ibo(indices, 6);
 +
          // Main loop
          while (!window.WindowShouldClose())
@@ -539,8 +541,8 @@ The window is still empty, but the log shows the new objects:
 
 ```
 [HH:MM:SS] [VizPsyche] [trace] VertexBuffer created: ID=1
-[HH:MM:SS] [VizPsyche] [trace] IndexBuffer created: ID=2, Count=6
 [HH:MM:SS] [VizPsyche] [trace] VertexArray created: ID=1
+[HH:MM:SS] [VizPsyche] [trace] IndexBuffer created: ID=2, Count=6
 ```
 
 Press Escape. The three "deleted" messages prove that the destructors run.

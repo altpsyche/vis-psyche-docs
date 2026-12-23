@@ -12,7 +12,7 @@ So far, we've used polling for input—checking button states every frame via `I
 
 **Problems with polling only:**
 - Window resize doesn't update camera aspect ratio (objects stretch!)
-- Can't react to events between frames
+- A key pressed and released within the same frame is missed
 - Tightly couples input handling to the game loop
 
 **Solution:** An event system that notifies the application when something happens.
@@ -23,10 +23,12 @@ So far, we've used polling for input—checking button states every frame via `I
 |--------|---------|--------|
 | **Approach** | Check state every frame | React when something happens |
 | **Best for** | Continuous input (WASD movement) | Discrete actions (resize, key press) |
-| **Frame-independent** | No | Yes |
+| **Short key presses** | Can be missed | Never missed |
 | **Example** | Camera controller | Window resize handling |
 
 We'll keep both—polling for real-time input, events for system notifications.
+
+Events do not arrive between frames. GLFW collects them and delivers them once per frame. The gain is that every change is reported, even if it lasted less than a frame.
 
 ---
 
@@ -39,7 +41,7 @@ GLFW Callback → GLFWManager → Create Event → Engine → Application::OnEve
 ```
 
 **Event flow:**
-1. GLFW fires a callback (resize, key press, etc.)
+1. `glfwPollEvents()` runs once per frame. Inside it, GLFW calls a callback for each thing that happened since the last frame (resize, key press, etc.)
 2. GLFWManager creates an Event object
 3. Event is passed to Engine
 4. Engine calls `app->OnEvent(event)`
@@ -723,6 +725,7 @@ Store the application pointer and wire events.
  		{
  			VP_CORE_ERROR("Engine initialization failed!");
 +			m_App = nullptr;
+ 			Shutdown();  // Frees what Init() created before it failed
  			return;
  		}
 ...

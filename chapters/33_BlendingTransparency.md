@@ -216,9 +216,30 @@ Transparency is controlled through `SceneObject::Color.a`. No extra infrastructu
 +		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
 +		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
 +		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
++
++		// One white pixel, so that only the color above is visible
++		const unsigned char white[4] = { 255, 255, 255, 255 };
++		glass.TexturePtr = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
 
  		// =========================================================================
 ```
+
+The glass needs its own texture. A few lines below, `OnCreate()` gives the checker pattern to every object that has none, and a checkered glass is hard to see through. The shader multiplies the texture with the object color. White does not change the color, so the pane is plain blue. One pixel is enough, and the constructor from Chapter 20 creates it from memory.
+
+`OnUpdate()` turns every object except the ground. The pane is wide and thin, so it would show only its edge twice per turn. Keep it still:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		for (size_t i = 1; i < m_Scene.Size(); i++)
+ 		{
+ 			auto& obj = m_Scene[i];
++			if (obj.Name == "Glass Pane") continue;  // The pane stands still
+ 			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
+ 		}
+```
+
+We check the name and not the index, because indices change when an object is deleted. You can still turn the pane yourself with **Rotation** in the **Scene Objects** panel.
 
 **The ImGui color editor already includes alpha:**
 
@@ -456,7 +477,7 @@ cd build/bin
 cd ../..
 ```
 
-1. A tinted glass pane turns in the middle of the scene. The duck and the skybox are visible through it.
+1. A plain blue glass pane stands still in the middle of the scene. The objects behind it and the skybox are visible through it.
 2. Select the pyramid and lower the alpha in **Color**. It becomes transparent too. Move the camera to the other side: the drawing order follows the camera, so pane and pyramid still blend correctly.
 3. Select the glass pane. Its outline appears, and the glass inside keeps its color.
 4. Lower the alpha of the outline color in **OpenGL Essentials**. The outline becomes translucent.

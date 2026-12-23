@@ -75,7 +75,7 @@ Everything else is handled by the GPU hardware.
 
 ## Buffers: GPU Memory
 
-A **buffer** is a block of GPU memory. We use three types:
+A **buffer** is a block of GPU memory. We use two types, and a third object that describes them:
 
 ### Vertex Buffer Object (VBO)
 
@@ -114,10 +114,12 @@ glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
 ### Vertex Array Object (VAO)
 
-Stores the *configuration* of vertex attributes. It remembers:
-- Which VBO is bound
-- How to interpret the vertex data (layout)
+A VAO is not a buffer and holds no vertex data. It stores the *configuration* of the vertex attributes. It remembers:
+- How to interpret the data of each attribute (layout)
+- Which VBO each attribute reads from
 - Which IBO is bound
+
+It does not remember which VBO is bound to `GL_ARRAY_BUFFER`. `glVertexAttribPointer` takes the VBO that is bound at that moment and stores it for that one attribute.
 
 ```cpp
 unsigned int VAO;
@@ -153,7 +155,7 @@ glEnableVertexAttribArray(1);
 | Index | Attribute location (matches shader `layout(location = X)`) |
 | Size | Number of components (3 for vec3) |
 | Type | Data type (GL_FLOAT) |
-| Normalized | Convert to 0-1 range (usually false) |
+| Normalized | Only for integer data: convert unsigned types to 0 to 1, and signed types to -1 to 1. We store floats, so `GL_FALSE` |
 | Stride | Bytes between consecutive vertices |
 | Offset | Byte offset to this attribute within the vertex |
 
