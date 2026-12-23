@@ -279,40 +279,41 @@ namespace VizEngine
             {{ half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 1}},
             {{-half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 1}},
         };
-        std::vector<unsigned int> indices = { 0, 1, 2, 2, 3, 0 };
+        // Counter-clockwise when seen from above
+        std::vector<unsigned int> indices = { 0, 3, 2, 2, 1, 0 };
         return std::make_unique<Mesh>(vertices, indices);
     }
 
     std::unique_ptr<Mesh> Mesh::CreatePyramid()
     {
-        // Square pyramid: base at y=0, apex at y=1
-        // Base corners: (±0.5, 0, ±0.5), Apex: (0, 1, 0)
+        // Square pyramid: base at y=0, apex at y=0.8
+        // Base corners: (±0.5, 0, ±0.5), Apex: (0, 0.8, 0)
         // Side normals: outward-facing, pre-normalized
-        // For a 1×1 base and height=1: side slope = 0.5/sqrt(1.25)
-        //   s = 0.4472 (Y component), c = 0.8944 (XZ component)
-        const float s = 0.4472f;
-        const float c = 0.8944f;
+        // For a 1×1 base and height=0.8: normal = (0, 0.5, 0.8) / sqrt(0.89)
+        //   s = 0.5300 (Y component), c = 0.8480 (XZ component)
+        const float s = 0.5300f;
+        const float c = 0.8480f;
 
         std::vector<Vertex> vertices = {
             // Front face (facing +Z)
             {{-0.5f, 0.0f,  0.5f, 1.0f}, { 0,  s,  c}, {1, 1, 1, 1}, {0.0f, 0.0f}},
             {{ 0.5f, 0.0f,  0.5f, 1.0f}, { 0,  s,  c}, {1, 1, 1, 1}, {1.0f, 0.0f}},
-            {{ 0.0f, 1.0f,  0.0f, 1.0f}, { 0,  s,  c}, {1, 1, 1, 1}, {0.5f, 1.0f}},
+            {{ 0.0f, 0.8f,  0.0f, 1.0f}, { 0,  s,  c}, {1, 1, 1, 1}, {0.5f, 1.0f}},
 
             // Back face (facing -Z)
             {{ 0.5f, 0.0f, -0.5f, 1.0f}, { 0,  s, -c}, {1, 1, 1, 1}, {0.0f, 0.0f}},
             {{-0.5f, 0.0f, -0.5f, 1.0f}, { 0,  s, -c}, {1, 1, 1, 1}, {1.0f, 0.0f}},
-            {{ 0.0f, 1.0f,  0.0f, 1.0f}, { 0,  s, -c}, {1, 1, 1, 1}, {0.5f, 1.0f}},
+            {{ 0.0f, 0.8f,  0.0f, 1.0f}, { 0,  s, -c}, {1, 1, 1, 1}, {0.5f, 1.0f}},
 
             // Right face (facing +X)
             {{ 0.5f, 0.0f,  0.5f, 1.0f}, { c,  s,  0}, {1, 1, 1, 1}, {0.0f, 0.0f}},
             {{ 0.5f, 0.0f, -0.5f, 1.0f}, { c,  s,  0}, {1, 1, 1, 1}, {1.0f, 0.0f}},
-            {{ 0.0f, 1.0f,  0.0f, 1.0f}, { c,  s,  0}, {1, 1, 1, 1}, {0.5f, 1.0f}},
+            {{ 0.0f, 0.8f,  0.0f, 1.0f}, { c,  s,  0}, {1, 1, 1, 1}, {0.5f, 1.0f}},
 
             // Left face (facing -X)
             {{-0.5f, 0.0f, -0.5f, 1.0f}, {-c,  s,  0}, {1, 1, 1, 1}, {0.0f, 0.0f}},
             {{-0.5f, 0.0f,  0.5f, 1.0f}, {-c,  s,  0}, {1, 1, 1, 1}, {1.0f, 0.0f}},
-            {{ 0.0f, 1.0f,  0.0f, 1.0f}, {-c,  s,  0}, {1, 1, 1, 1}, {0.5f, 1.0f}},
+            {{ 0.0f, 0.8f,  0.0f, 1.0f}, {-c,  s,  0}, {1, 1, 1, 1}, {0.5f, 1.0f}},
 
             // Base face (facing -Y, quad)
             {{-0.5f, 0.0f, -0.5f, 1.0f}, { 0, -1,  0}, {1, 1, 1, 1}, {0.0f, 0.0f}},

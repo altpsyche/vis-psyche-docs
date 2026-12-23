@@ -306,7 +306,11 @@ The body is like the first constructor without the file loading. The format depe
 +            VP_CORE_WARN("Unsupported channel count: {}, defaulting to RGBA", channels);
 +        }
 +
++        // OpenGL expects every row to start at a multiple of 4 bytes, but our rows have no padding.
++        // With 1 to 3 channels that skews the image, so read tightly packed rows, then restore the default
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 +        glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, m_Width, m_Height, 0, dataFormat, GL_UNSIGNED_BYTE, data);
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 +        glGenerateMipmap(GL_TEXTURE_2D);
 +        glBindTexture(GL_TEXTURE_2D, 0);
 +    }

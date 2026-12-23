@@ -720,6 +720,11 @@ Store the application pointer and wire events.
 +		m_App = app.get();  // Store raw pointer for event routing
 
  		if (!Init(config))
+ 		{
+ 			VP_CORE_ERROR("Engine initialization failed!");
++			m_App = nullptr;
+ 			return;
+ 		}
 ...
  		// Destroy the application while the OpenGL context still exists: its shaders, textures and
  		// buffers call glDelete* in their destructors

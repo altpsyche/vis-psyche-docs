@@ -157,7 +157,7 @@ Front face (CCW):        Back face (CW):
 > Disable face culling for thin geometry like leaves, cloth, or decals that are visible from both sides. Enable it for solid meshes (cubes, characters, buildings) to improve performance.
 
 > [!NOTE]
-> Culling is off by default, and we leave it off in the Sandbox. It only works if every mesh has the correct winding. The triangles of our `CreatePlane()` are clockwise when you look at them from above, so with culling the ground would disappear.
+> Culling is off by default, and we leave it off in the Sandbox. It only works if every mesh has the correct winding. All our own meshes are counter-clockwise when seen from outside, but a loaded model may not be.
 
 ---
 

@@ -367,7 +367,8 @@ Every factory method must call `ComputeTangents` before constructing the mesh:
      }
 ...
          };
-         std::vector<unsigned int> indices = { 0, 1, 2, 2, 3, 0 };
+         // Counter-clockwise when seen from above
+         std::vector<unsigned int> indices = { 0, 3, 2, 2, 1, 0 };
 +        ComputeTangents(vertices, indices);
          return std::make_unique<Mesh>(vertices, indices);
      }
