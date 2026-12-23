@@ -150,8 +150,10 @@ This subtracts the component of T that lies along N, ensuring T is perpendicular
 3. **Compute the bitangent** from the cross product to guarantee a perfectly orthogonal frame:
 
 ```
-B = cross(N, T')
+B = cross(N, T') * handedness
 ```
+
+The cross product gives one of two possible directions. The accumulated bitangent tells which one is right: `handedness` is `-1` if the two point in opposite directions, otherwise `+1`. It is negative when the UV mapping is **mirrored**. Our `CreatePlane()` is such a case: seen from above, its texture is mirrored.
 
 > [!IMPORTANT]
 > Gram-Schmidt orthogonalization is essential. Without it, non-uniform UV mapping or mesh deformation can produce a non-orthogonal TBN matrix, leading to skewed or incorrect lighting.
@@ -163,7 +165,7 @@ B = cross(N, T')
 Normal mapping requires changes across the entire vertex pipeline:
 
 ```
-Vertex Struct          SetupMesh Layout        Vertex Shader
+Vertex Struct          Mesh Layout             Vertex Shader
  + Tangent (vec3)       + Push<float>(3)       + aTangent (location 4)
  + Bitangent (vec3)     + Push<float>(3)       + aBitangent (location 5)
        |                       |                      |
@@ -188,60 +190,34 @@ The vertex stride increases from **13 floats** (vec4 + vec3 + vec4 + vec2) to **
 
 Add `Tangent` and `Bitangent` fields to the `Vertex` struct, initialized to zero by default.
 
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.h
+**Update `VizEngine/src/VizEngine/Core/Mesh.h`:**
 
-struct Vertex
-{
-    glm::vec4 Position;
-    glm::vec3 Normal;
-    glm::vec4 Color;
-    glm::vec2 TexCoords;
-    glm::vec3 Tangent;    // Tangent vector for normal mapping (Chapter 34)
-    glm::vec3 Bitangent;  // Bitangent vector for normal mapping (Chapter 34)
+```diff
+         glm::vec4 Color;
+         glm::vec2 TexCoords;
++        glm::vec3 Tangent = glm::vec3(0.0f);    // Tangent vector for normal mapping (Chapter 34)
++        glm::vec3 Bitangent = glm::vec3(0.0f);  // Bitangent vector for normal mapping (Chapter 34)
 
-    Vertex() = default;
-
-    // Constructor with normal
-    Vertex(const glm::vec4& pos, const glm::vec3& norm, const glm::vec4& col, const glm::vec2& tex)
-        : Position(pos), Normal(norm), Color(col), TexCoords(tex),
-          Tangent(0.0f), Bitangent(0.0f) {}
-
-    // Legacy constructor (defaults normal to up)
-    Vertex(const glm::vec4& pos, const glm::vec4& col, const glm::vec2& tex)
-        : Position(pos), Normal(0.0f, 1.0f, 0.0f), Color(col), TexCoords(tex),
-          Tangent(0.0f), Bitangent(0.0f) {}
-};
+         Vertex() = default;
 ```
 
-Both constructors initialize tangent and bitangent to zero. The actual values are computed later by `ComputeTangents()` or loaded from glTF data.
+The constructors stay as they are: without an own value, tangent and bitangent start at zero. The actual values are computed later by `ComputeTangents()` or loaded from glTF data.
 
 ---
 
-## Step 2: Update SetupMesh Layout
+## Step 2: Update the Vertex Buffer Layout
 
 The vertex buffer layout must match the new struct. Add two `Push<float>(3)` calls for the tangent and bitangent attributes.
 
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- SetupMesh()
+**Update `VizEngine/src/VizEngine/Core/Mesh.cpp`:**
 
-void Mesh::SetupMesh(const float* vertexData, size_t vertexDataSize,
-                     const unsigned int* indices, size_t indexCount)
-{
-    m_VertexArray = std::make_unique<VertexArray>();
-    m_VertexBuffer = std::make_unique<VertexBuffer>(vertexData, static_cast<unsigned int>(vertexDataSize));
+```diff
+         layout.Push<float>(4);  // Color
+         layout.Push<float>(2);  // TexCoords
++        layout.Push<float>(3);  // Tangent (Chapter 34)
++        layout.Push<float>(3);  // Bitangent (Chapter 34)
 
-    VertexBufferLayout layout;
-    layout.Push<float>(4); // Position (vec4)
-    layout.Push<float>(3); // Normal (vec3)
-    layout.Push<float>(4); // Color (vec4)
-    layout.Push<float>(2); // TexCoords (vec2)
-    layout.Push<float>(3); // Tangent (vec3)   - Chapter 34: Normal Mapping
-    layout.Push<float>(3); // Bitangent (vec3) - Chapter 34: Normal Mapping
-
-    m_VertexArray->LinkVertexBuffer(*m_VertexBuffer, layout);
-    m_IndexBuffer = std::make_unique<IndexBuffer>(indices, static_cast<unsigned int>(indexCount));
-}
+         m_VertexArray->LinkVertexBuffer(*m_VertexBuffer, layout);
 ```
 
 Each `Push<float>(N)` call creates one vertex attribute at the next sequential location. The resulting layout is:
@@ -263,80 +239,95 @@ Each `Push<float>(N)` call creates one vertex attribute at the next sequential l
 
 This is the core algorithm. It processes every triangle, computes tangent and bitangent vectors from the triangle edges and UV deltas, accumulates them per-vertex, then orthogonalizes.
 
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- ComputeTangents()
+**Update `VizEngine/src/VizEngine/Core/Mesh.cpp`:**
 
-static void ComputeTangents(std::vector<Vertex>& vertices,
-                            const std::vector<unsigned int>& indices)
-{
-    // Zero out tangents/bitangents for accumulation
-    for (auto& v : vertices)
-    {
-        v.Tangent = glm::vec3(0.0f);
-        v.Bitangent = glm::vec3(0.0f);
-    }
+```diff
+ #include "VizEngine/Log.h"
 
-    // Process each triangle
-    for (size_t i = 0; i + 2 < indices.size(); i += 3)
-    {
-        Vertex& v0 = vertices[indices[i + 0]];
-        Vertex& v1 = vertices[indices[i + 1]];
-        Vertex& v2 = vertices[indices[i + 2]];
-
-        glm::vec3 edge1 = glm::vec3(v1.Position) - glm::vec3(v0.Position);
-        glm::vec3 edge2 = glm::vec3(v2.Position) - glm::vec3(v0.Position);
-
-        glm::vec2 deltaUV1 = v1.TexCoords - v0.TexCoords;
-        glm::vec2 deltaUV2 = v2.TexCoords - v0.TexCoords;
-
-        float det = deltaUV1.x * deltaUV2.y - deltaUV2.x * deltaUV1.y;
-        if (std::abs(det) < 1e-8f)
-            continue;  // Degenerate UV triangle, skip
-
-        float invDet = 1.0f / det;
-
-        glm::vec3 tangent;
-        tangent.x = invDet * (deltaUV2.y * edge1.x - deltaUV1.y * edge2.x);
-        tangent.y = invDet * (deltaUV2.y * edge1.y - deltaUV1.y * edge2.y);
-        tangent.z = invDet * (deltaUV2.y * edge1.z - deltaUV1.y * edge2.z);
-
-        glm::vec3 bitangent;
-        bitangent.x = invDet * (-deltaUV2.x * edge1.x + deltaUV1.x * edge2.x);
-        bitangent.y = invDet * (-deltaUV2.x * edge1.y + deltaUV1.x * edge2.y);
-        bitangent.z = invDet * (-deltaUV2.x * edge1.z + deltaUV1.x * edge2.z);
-
-        // Accumulate per-vertex (shared vertices get averaged)
-        v0.Tangent += tangent;
-        v1.Tangent += tangent;
-        v2.Tangent += tangent;
-
-        v0.Bitangent += bitangent;
-        v1.Bitangent += bitangent;
-        v2.Bitangent += bitangent;
-    }
-
-    // Normalize and orthogonalize (Gram-Schmidt)
-    for (auto& v : vertices)
-    {
-        const glm::vec3& n = v.Normal;
-        glm::vec3& t = v.Tangent;
-
-        if (glm::length(t) < 1e-6f)
-        {
-            // Fallback: generate tangent from normal
-            if (std::abs(n.x) < 0.9f)
-                t = glm::normalize(glm::cross(n, glm::vec3(1.0f, 0.0f, 0.0f)));
-            else
-                t = glm::normalize(glm::cross(n, glm::vec3(0.0f, 1.0f, 0.0f)));
-        }
-
-        // Gram-Schmidt: make tangent perpendicular to normal
-        t = glm::normalize(t - n * glm::dot(n, t));
-
-        // Compute bitangent from cross product (ensures orthogonal frame)
-        v.Bitangent = glm::cross(n, t);
-    }
-}
++#include <cmath>
++
+ namespace VizEngine
+ {
++    // =========================================================================
++    // Tangent Computation (Chapter 34: Normal Mapping)
++    // =========================================================================
++    static void ComputeTangents(std::vector<Vertex>& vertices,
++                                const std::vector<unsigned int>& indices)
++    {
++        // Zero out tangents/bitangents for accumulation
++        for (auto& v : vertices)
++        {
++            v.Tangent = glm::vec3(0.0f);
++            v.Bitangent = glm::vec3(0.0f);
++        }
++
++        // Process each triangle
++        for (size_t i = 0; i + 2 < indices.size(); i += 3)
++        {
++            Vertex& v0 = vertices[indices[i + 0]];
++            Vertex& v1 = vertices[indices[i + 1]];
++            Vertex& v2 = vertices[indices[i + 2]];
++
++            glm::vec3 edge1 = glm::vec3(v1.Position) - glm::vec3(v0.Position);
++            glm::vec3 edge2 = glm::vec3(v2.Position) - glm::vec3(v0.Position);
++
++            glm::vec2 deltaUV1 = v1.TexCoords - v0.TexCoords;
++            glm::vec2 deltaUV2 = v2.TexCoords - v0.TexCoords;
++
++            float det = deltaUV1.x * deltaUV2.y - deltaUV2.x * deltaUV1.y;
++            if (std::abs(det) < 1e-8f)
++                continue;  // Degenerate UV triangle, skip
++
++            float invDet = 1.0f / det;
++
++            glm::vec3 tangent;
++            tangent.x = invDet * (deltaUV2.y * edge1.x - deltaUV1.y * edge2.x);
++            tangent.y = invDet * (deltaUV2.y * edge1.y - deltaUV1.y * edge2.y);
++            tangent.z = invDet * (deltaUV2.y * edge1.z - deltaUV1.y * edge2.z);
++
++            glm::vec3 bitangent;
++            bitangent.x = invDet * (-deltaUV2.x * edge1.x + deltaUV1.x * edge2.x);
++            bitangent.y = invDet * (-deltaUV2.x * edge1.y + deltaUV1.x * edge2.y);
++            bitangent.z = invDet * (-deltaUV2.x * edge1.z + deltaUV1.x * edge2.z);
++
++            // Accumulate per-vertex (shared vertices get averaged)
++            v0.Tangent += tangent;
++            v1.Tangent += tangent;
++            v2.Tangent += tangent;
++
++            v0.Bitangent += bitangent;
++            v1.Bitangent += bitangent;
++            v2.Bitangent += bitangent;
++        }
++
++        // Normalize and orthogonalize (Gram-Schmidt)
++        for (auto& v : vertices)
++        {
++            const glm::vec3& n = v.Normal;
++            glm::vec3& t = v.Tangent;
++
++            if (glm::length(t) < 1e-6f)
++            {
++                // Fallback: generate tangent from normal
++                if (std::abs(n.x) < 0.9f)
++                    t = glm::normalize(glm::cross(n, glm::vec3(1.0f, 0.0f, 0.0f)));
++                else
++                    t = glm::normalize(glm::cross(n, glm::vec3(0.0f, 1.0f, 0.0f)));
++            }
++
++            // Gram-Schmidt: make tangent perpendicular to normal
++            t = glm::normalize(t - n * glm::dot(n, t));
++
++            // Compute bitangent from cross product (ensures orthogonal frame)
++            // The accumulated bitangent tells if the UV mapping is mirrored
++            glm::vec3 b = glm::cross(n, t);
++            float handedness = glm::dot(b, v.Bitangent) < 0.0f ? -1.0f : 1.0f;
++            v.Bitangent = b * handedness;
++        }
++    }
++
+     Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
+     {
 ```
 
 ### Algorithm Walkthrough
@@ -355,7 +346,7 @@ For each triangle, the algorithm:
 For each vertex, the algorithm:
 1. Checks if the accumulated tangent is valid (non-zero length). If not, it generates a fallback tangent by crossing the normal with a reference axis
 2. Subtracts the component of T along N (`t - n * dot(n, t)`) and normalizes
-3. Recomputes the bitangent as `cross(N, T)` to guarantee an orthogonal frame
+3. Recomputes the bitangent as `cross(N, T)` to guarantee an orthogonal frame, and flips it if the UV mapping is mirrored
 
 > [!TIP]
 > The fallback tangent generation handles edge cases like vertices with degenerate UVs (all triangles sharing the vertex were skipped). By crossing the normal with a reference axis, we always produce a valid tangent frame, even if it does not perfectly align with the texture.
@@ -364,55 +355,108 @@ For each vertex, the algorithm:
 
 ## Step 4: Update Factory Methods
 
-Every factory method must call `ComputeTangents` before constructing the mesh. Here is how each one is updated:
+Every factory method must call `ComputeTangents` before constructing the mesh:
 
-### CreatePyramid
+**Update `VizEngine/src/VizEngine/Core/Mesh.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- CreatePyramid() (end of function)
+```diff
+         }
 
-    // ... vertices and indices defined above ...
++        ComputeTangents(vertices, indices);
+         return std::make_unique<Mesh>(vertices, indices);
+     }
+...
+         };
+         std::vector<unsigned int> indices = { 0, 1, 2, 2, 3, 0 };
++        ComputeTangents(vertices, indices);
+         return std::make_unique<Mesh>(vertices, indices);
+     }
+...
+         };
 
-    ComputeTangents(vertices, indices);
-    return std::make_unique<Mesh>(vertices, indices);
-}
-```
-
-### CreateCube
-
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- CreateCube() (end of function)
-
-    // ... 24 vertices (4 per face) and 36 indices defined above ...
-
-    ComputeTangents(vertices, indices);
-    return std::make_unique<Mesh>(vertices, indices);
-}
-```
-
-### CreatePlane
-
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- CreatePlane() (end of function)
-
-    // ... 4 vertices and 6 indices defined above ...
-
-    ComputeTangents(vertices, indices);
-    return std::make_unique<Mesh>(vertices, indices);
-}
++        ComputeTangents(vertices, indices);
+         return std::make_unique<Mesh>(vertices, indices);
+     }
 ```
 
 ### CreateSphere
 
-```cpp
-// VizEngine/src/VizEngine/Core/Mesh.cpp -- CreateSphere() (end of function)
+A curved surface is a good test for tangent frames, because they differ at every vertex. So we add a fourth shape, a **UV sphere**: rings of vertices from top to bottom, with `x` running around the sphere and `y` from pole to pole.
 
-    // ... UV sphere vertices and indices generated above ...
+**Update `VizEngine/src/VizEngine/Core/Mesh.h`:**
 
-    ComputeTangents(vertices, indices);
-    return std::make_unique<Mesh>(vertices, indices);
-}
+```diff
+         static std::unique_ptr<Mesh> CreateCube();
+         static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f);
++        static std::unique_ptr<Mesh> CreateSphere(float radius = 1.0f, int segments = 32);
+
+     private:
 ```
+
+**Update `VizEngine/src/VizEngine/Core/Mesh.cpp`:**
+
+```diff
+     }
+
++    std::unique_ptr<Mesh> Mesh::CreateSphere(float radius, int segments)
++    {
++        std::vector<Vertex> vertices;
++        std::vector<unsigned int> indices;
++
++        const glm::vec4 white(1.0f, 1.0f, 1.0f, 1.0f);
++        const float PI = 3.14159265359f;
++
++        // Generate vertices: rings from the top (y = 0) to the bottom (y = segments)
++        for (int y = 0; y <= segments; ++y)
++        {
++            for (int x = 0; x <= segments; ++x)
++            {
++                float xSegment = static_cast<float>(x) / static_cast<float>(segments);
++                float ySegment = static_cast<float>(y) / static_cast<float>(segments);
++
++                // Spherical coordinates
++                float xPos = std::cos(xSegment * 2.0f * PI) * std::sin(ySegment * PI);
++                float yPos = std::cos(ySegment * PI);
++                float zPos = std::sin(xSegment * 2.0f * PI) * std::sin(ySegment * PI);
++
++                // On a unit sphere, the position is also the normal
++                glm::vec3 normal(xPos, yPos, zPos);
++
++                vertices.emplace_back(
++                    glm::vec4(normal * radius, 1.0f),
++                    normal,
++                    white,
++                    glm::vec2(xSegment, ySegment)
++                );
++            }
++        }
++
++        // Generate indices: two triangles per quad
++        for (int y = 0; y < segments; ++y)
++        {
++            for (int x = 0; x < segments; ++x)
++            {
++                unsigned int current = static_cast<unsigned int>(y * (segments + 1) + x);
++                unsigned int next = current + static_cast<unsigned int>(segments + 1);
++
++                indices.push_back(current);
++                indices.push_back(current + 1);
++                indices.push_back(next);
++
++                indices.push_back(current + 1);
++                indices.push_back(next + 1);
++                indices.push_back(next);
++            }
++        }
++
++        ComputeTangents(vertices, indices);
++        return std::make_unique<Mesh>(vertices, indices);
++    }
++
+ }  // namespace VizEngine
+```
+
+Every ring has `segments + 1` vertices. The first and the last vertex are at the same position, but have the U coordinates 0 and 1. Without the double vertex, the texture would run backwards through the last column.
 
 The pattern is the same for every factory method: define geometry as before, call `ComputeTangents`, then construct the `Mesh`. Tangent computation runs once at mesh creation time, not every frame.
 
@@ -424,171 +468,163 @@ The glTF format supports an optional `TANGENT` attribute. When present, it is st
 
 ### Loading the TANGENT Attribute
 
-```cpp
-// VizEngine/src/VizEngine/Core/Model.cpp -- LoadMeshes(), after TEXCOORD_0 loading
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-// Load tangent data (Chapter 34: Normal Mapping)
-// glTF stores TANGENT as vec4 (xyz = tangent direction, w = handedness sign)
-const float* tangents = nullptr;
-if (primitive.attributes.find("TANGENT") != primitive.attributes.end())
-{
-    int tanAccessorIndex = primitive.attributes.at("TANGENT");
-    if (tanAccessorIndex >= 0 && tanAccessorIndex < static_cast<int>(gltfModel.accessors.size()))
-    {
-        const auto& tanAccessor = gltfModel.accessors[tanAccessorIndex];
-        if (ValidateAttributeBuffer(gltfModel, tanAccessor, vertexCount, 4, "Tangent"))
-        {
-            tangents = GetBufferData<float>(gltfModel, tanAccessor);
-        }
-    }
-    else
-    {
-        VP_CORE_WARN("TANGENT accessor index {} out of range", tanAccessorIndex);
-    }
-}
+```diff
+                 //--------------------------------------------------------------
++                // TANGENT — optional (Chapter 34)
++                // vec4: xyz = tangent direction, w = handedness sign
++                //--------------------------------------------------------------
++                const float* tangents = nullptr;
++                if (primitive.attributes.find("TANGENT") != primitive.attributes.end())
++                {
++                    int tanIdx = primitive.attributes.at("TANGENT");
++                    if (tanIdx >= 0 && tanIdx < static_cast<int>(gltfModel.accessors.size()))
++                    {
++                        const auto& tanAccessor = gltfModel.accessors[tanIdx];
++                        if (ValidateAttributeBuffer(gltfModel, tanAccessor, vertexCount, 4, "TANGENT"))
++                            tangents = GetBufferData<float>(gltfModel, tanAccessor);
++                    }
++                }
++
++                //--------------------------------------------------------------
+                 // Build vertex array
+                 //--------------------------------------------------------------
 ```
 
 ### Applying Tangent Data Per-Vertex
 
 When tangent data is available from glTF, the bitangent is reconstructed from the cross product of the normal and tangent, scaled by the handedness sign:
 
-```cpp
-// VizEngine/src/VizEngine/Core/Model.cpp -- inside per-vertex loop
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-// Chapter 34: Load tangent from glTF (vec4: xyz=tangent, w=handedness)
-if (tangents)
-{
-    v.Tangent = glm::vec3(
-        tangents[i * 4 + 0],
-        tangents[i * 4 + 1],
-        tangents[i * 4 + 2]
-    );
-    float handedness = tangents[i * 4 + 3];  // +1 or -1
-    v.Bitangent = glm::cross(v.Normal, v.Tangent) * handedness;
-}
+```diff
+                     v.Color = glm::vec4(1.0f);  // material tint applied at render time
+
++                    if (tangents)
++                    {
++                        v.Tangent = glm::vec3(
++                            tangents[i * 4 + 0],
++                            tangents[i * 4 + 1],
++                            tangents[i * 4 + 2]
++                        );
++                        float handedness = tangents[i * 4 + 3];  // +1 or -1
++                        v.Bitangent = glm::cross(v.Normal, v.Tangent) * handedness;
++                    }
++
+                     vertices.push_back(v);
+                 }
 ```
 
 > [!NOTE]
-> The glTF specification stores tangents as vec4 rather than storing a separate bitangent. The `w` component encodes **handedness** -- whether the UV coordinate system is right-handed (+1) or left-handed (-1). This is more compact (4 floats instead of 6) and avoids ambiguity in mirrored UV islands.
+> The glTF specification stores tangents as vec4 rather than storing a separate bitangent. The `w` component encodes **handedness** -- whether the bitangent points along `cross(N, T)` (+1) or against it (-1). This is more compact (4 floats instead of 6) and avoids ambiguity in mirrored UV islands.
 
 ### Fallback: Compute Tangents When Not Provided
 
 Many glTF files do not include pre-computed tangent data. In that case, we apply the same edge/deltaUV algorithm used by the factory methods:
 
-```cpp
-// VizEngine/src/VizEngine/Core/Model.cpp -- after index loading, before mesh creation
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-// Chapter 34: Compute tangents if not provided by glTF
-if (!tangents && !vertices.empty() && !indices.empty())
-{
-    // Use the same tangent computation algorithm as Mesh factory methods
-    for (auto& v : vertices)
-    {
-        v.Tangent = glm::vec3(0.0f);
-        v.Bitangent = glm::vec3(0.0f);
-    }
+```diff
+ #include "tiny_gltf.h"
 
-    for (size_t ti = 0; ti + 2 < indices.size(); ti += 3)
-    {
-        Vertex& v0 = vertices[indices[ti + 0]];
-        Vertex& v1 = vertices[indices[ti + 1]];
-        Vertex& v2 = vertices[indices[ti + 2]];
++#include <cmath>
+ #include <cstdint>
+ #include <filesystem>
+...
+                 }
 
-        glm::vec3 edge1 = glm::vec3(v1.Position) - glm::vec3(v0.Position);
-        glm::vec3 edge2 = glm::vec3(v2.Position) - glm::vec3(v0.Position);
-        glm::vec2 dUV1 = v1.TexCoords - v0.TexCoords;
-        glm::vec2 dUV2 = v2.TexCoords - v0.TexCoords;
-
-        float det = dUV1.x * dUV2.y - dUV2.x * dUV1.y;
-        if (std::abs(det) < 1e-8f) continue;
-        float invDet = 1.0f / det;
-
-        glm::vec3 tan;
-        tan.x = invDet * (dUV2.y * edge1.x - dUV1.y * edge2.x);
-        tan.y = invDet * (dUV2.y * edge1.y - dUV1.y * edge2.y);
-        tan.z = invDet * (dUV2.y * edge1.z - dUV1.y * edge2.z);
-
-        v0.Tangent += tan; v1.Tangent += tan; v2.Tangent += tan;
-    }
-
-    for (auto& v : vertices)
-    {
-        const glm::vec3& n = v.Normal;
-        glm::vec3& t = v.Tangent;
-        if (glm::length(t) < 1e-6f)
-        {
-            t = (std::abs(n.x) < 0.9f)
-                ? glm::normalize(glm::cross(n, glm::vec3(1, 0, 0)))
-                : glm::normalize(glm::cross(n, glm::vec3(0, 1, 0)));
-        }
-        t = glm::normalize(t - n * glm::dot(n, t));
-        v.Bitangent = glm::cross(n, t);
-    }
-}
++                // Chapter 34: Compute tangents if not provided by glTF
++                if (!tangents && !vertices.empty() && !indices.empty())
++                {
++                    // Use the same tangent computation algorithm as Mesh factory methods
++                    for (auto& v : vertices)
++                    {
++                        v.Tangent = glm::vec3(0.0f);
++                        v.Bitangent = glm::vec3(0.0f);
++                    }
++
++                    for (size_t ti = 0; ti + 2 < indices.size(); ti += 3)
++                    {
++                        Vertex& v0 = vertices[indices[ti + 0]];
++                        Vertex& v1 = vertices[indices[ti + 1]];
++                        Vertex& v2 = vertices[indices[ti + 2]];
++
++                        glm::vec3 edge1 = glm::vec3(v1.Position) - glm::vec3(v0.Position);
++                        glm::vec3 edge2 = glm::vec3(v2.Position) - glm::vec3(v0.Position);
++                        glm::vec2 dUV1 = v1.TexCoords - v0.TexCoords;
++                        glm::vec2 dUV2 = v2.TexCoords - v0.TexCoords;
++
++                        float det = dUV1.x * dUV2.y - dUV2.x * dUV1.y;
++                        if (std::abs(det) < 1e-8f) continue;
++                        float invDet = 1.0f / det;
++
++                        glm::vec3 tan;
++                        tan.x = invDet * (dUV2.y * edge1.x - dUV1.y * edge2.x);
++                        tan.y = invDet * (dUV2.y * edge1.y - dUV1.y * edge2.y);
++                        tan.z = invDet * (dUV2.y * edge1.z - dUV1.y * edge2.z);
++
++                        v0.Tangent += tan; v1.Tangent += tan; v2.Tangent += tan;
++                    }
++
++                    for (auto& v : vertices)
++                    {
++                        const glm::vec3& n = v.Normal;
++                        glm::vec3& t = v.Tangent;
++                        if (glm::length(t) < 1e-6f)
++                        {
++                            t = (std::abs(n.x) < 0.9f)
++                                ? glm::normalize(glm::cross(n, glm::vec3(1, 0, 0)))
++                                : glm::normalize(glm::cross(n, glm::vec3(0, 1, 0)));
++                        }
++                        t = glm::normalize(t - n * glm::dot(n, t));
++                        v.Bitangent = glm::cross(n, t);
++                    }
++                }
++
+                 m_Model->m_Meshes.push_back(std::make_shared<Mesh>(vertices, indices));
 ```
 
 > [!TIP]
-> The fallback tangent computation in the glTF loader only computes tangents (not bitangents) during the per-triangle pass. The bitangent is derived from `cross(N, T)` during orthogonalization, which is sufficient and avoids accumulating a second vector.
+> The fallback tangent computation in the glTF loader only computes tangents (not bitangents) during the per-triangle pass. The bitangent is `cross(N, T)`, as if the handedness were +1. This is right for the usual, not mirrored UV mapping. A model with mirrored UVs and a normal map should bring its own `TANGENT` data.
 
 ---
 
 ## Step 6: Update the Vertex Shader
 
-The vertex shader declares two new input attributes (`aTangent`, `aBitangent`) and constructs the TBN matrix by transforming all three basis vectors through the normal matrix.
+The vertex shader declares two new input attributes (`aTangent`, `aBitangent`) and constructs the TBN matrix by transforming all three basis vectors to world space.
 
-```glsl
-// VizEngine/src/resources/shaders/defaultlit.shader -- vertex shader
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-#shader vertex
-#version 460 core
+```diff
+ layout (location = 2) in vec4 aColor;
+ layout (location = 3) in vec2 aTexCoord;
++layout (location = 4) in vec3 aTangent;    // Chapter 34: Normal Mapping
++layout (location = 5) in vec3 aBitangent;  // Chapter 34: Normal Mapping
 
-// Match existing Mesh vertex layout (see Mesh.cpp SetupMesh)
-layout(location = 0) in vec4 aPos;       // Position (vec4)
-layout(location = 1) in vec3 aNormal;    // Normal (vec3)
-layout(location = 2) in vec4 aColor;     // Color (vec4)
-layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
-layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
-layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
+ out vec3 v_FragPos;
+...
+ out vec2 v_TexCoord;
+ out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
++out mat3 v_TBN;                // Tangent-Bitangent-Normal matrix
 
-out vec3 v_FragPos;
-out vec3 v_Normal;
-out vec4 v_Color;
-out vec2 v_TexCoords;
-out vec4 v_FragPosLightSpace;  // Position in light space (Chapter 29: Shadow Mapping)
-out mat3 v_TBN;                // Tangent-Bitangent-Normal matrix (Chapter 34)
+ uniform mat4 u_Model;
+...
+     // Transform position to light space for shadow mapping
+     v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
++
++    // Build TBN matrix for normal mapping
++    // T and B lie in the surface, so they transform like positions, not like normals
++    vec3 T = normalize(mat3(u_Model) * aTangent);
++    vec3 B = normalize(mat3(u_Model) * aBitangent);
++    vec3 N = normalize(v_Normal);
++    v_TBN = mat3(T, B, N);
 
-uniform mat4 u_Model;
-uniform mat4 u_MVP;
-uniform mat4 u_LightSpaceMatrix;
-
-void main()
-{
-    // Transform position to world space
-    vec4 worldPos = u_Model * aPos;
-    v_FragPos = worldPos.xyz;
-
-    // Transform normal to world space using in-shader normal matrix
-    mat3 normalMatrix = mat3(transpose(inverse(u_Model)));
-    v_Normal = normalMatrix * aNormal;
-
-    v_Color     = aColor;
-    v_TexCoords = aTexCoords;
-
-    // Transform position to light space for shadow mapping
-    v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
-
-    // Build TBN matrix for normal mapping (Chapter 34)
-    vec3 T = normalize(normalMatrix * aTangent);
-    vec3 B = normalize(normalMatrix * aBitangent);
-    vec3 N = normalize(normalMatrix * aNormal);
-    v_TBN = mat3(T, B, N);
-
-    gl_Position = u_MVP * aPos;
-}
+     gl_Position = u_MVP * aPos;
 ```
 
 > [!NOTE]
-> The normal matrix (`transpose(inverse(mat3(model)))`) correctly transforms direction vectors under non-uniform scaling. Chapter 37 will optimize this by computing it once on the CPU and passing it as a `u_NormalMatrix` uniform instead of recomputing per-vertex.
+> The normal matrix (`transpose(inverse(mat3(model)))`) is only for normals. It keeps the normal perpendicular to the surface when an object is scaled differently per axis. Tangent and bitangent run **along** the surface, so the model matrix itself is correct for them.
 
 ---
 
@@ -596,62 +632,39 @@ void main()
 
 The fragment shader declares the normal map sampler and a boolean toggle. When enabled, it samples the normal map, remaps from `[0,1]` to `[-1,1]`, and transforms the result to world space using the interpolated TBN matrix.
 
-```glsl
-// VizEngine/src/resources/shaders/defaultlit.shader -- fragment shader (relevant additions)
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-in vec3 v_FragPos;
-in vec3 v_Normal;
-in vec4 v_Color;
-in vec2 v_TexCoords;
-in mat3 v_TBN;  // Tangent-Bitangent-Normal matrix (Chapter 34)
+```diff
+ in vec2 v_TexCoord;
+ in vec4 v_FragPosLightSpace;
++in mat3 v_TBN;
 
-// Existing uniforms from Chapter 17
-uniform vec3 u_LightDirection;
-uniform vec3 u_LightAmbient;
-uniform vec3 u_LightDiffuse;
-uniform vec3 u_LightSpecular;
-uniform vec3 u_ViewPos;
-uniform vec4 u_ObjectColor;
-uniform sampler2D u_MainTex;
-uniform float u_Roughness;
+ // Light
+...
+ // Shadow mapping
+ uniform sampler2D u_ShadowMap;
++
++// Normal mapping
++uniform sampler2D u_NormalTexture;
++uniform bool u_UseNormalMap;
 
-// Chapter 34: Normal map
-uniform sampler2D u_NormalTexture;
-uniform bool u_UseNormalMap;
+ // Calculate shadow with PCF (0.0 = lit, 1.0 = in shadow, in between = soft edge)
+...
+     vec3 norm = normalize(v_Normal);
 
-void main()
-{
-    // Sample albedo texture
-    vec4 texColor = texture(u_MainTex, v_TexCoords);
-    vec3 baseColor = texColor.rgb * v_Color.rgb * u_ObjectColor.rgb;
-
-    // Determine surface normal: vertex normal or normal-mapped
-    vec3 N = normalize(v_Normal);
-    if (u_UseNormalMap)
-    {
-        vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb;
-        normalMap = normalMap * 2.0 - 1.0;   // [0,1] -> [-1,1] tangent space
-        N = normalize(v_TBN * normalMap);     // Transform to world space via TBN
-    }
-
-    // Blinn-Phong lighting with perturbed normal
-    vec3 lightDir = normalize(-u_LightDirection);
-    vec3 viewDir  = normalize(u_ViewPos - v_FragPos);
-    vec3 halfDir  = normalize(lightDir + viewDir);
-
-    vec3 ambient  = u_LightAmbient * baseColor;
-
-    float diff    = max(dot(N, lightDir), 0.0);
-    vec3 diffuse  = u_LightDiffuse * diff * baseColor;
-
-    float shininess = mix(256.0, 8.0, u_Roughness);
-    float spec    = pow(max(dot(N, halfDir), 0.0), shininess);
-    vec3 specular = u_LightSpecular * spec;
-
-    vec3 result = ambient + diffuse + specular;
-    FragColor   = vec4(result, texColor.a * u_ObjectColor.a);
-}
++    // Replace it with the normal from the normal map
++    if (u_UseNormalMap)
++    {
++        vec3 normalMap = texture(u_NormalTexture, v_TexCoord).rgb;
++        normalMap = normalMap * 2.0 - 1.0;    // [0,1] -> [-1,1] tangent space
++        norm = normalize(v_TBN * normalMap);  // Transform to world space via TBN
++    }
++
+     // Direction from the fragment towards the light (opposite of the light's direction)
+     vec3 lightDir = normalize(-u_LightDirection);
 ```
+
+The rest of `main()` stays the same. Diffuse, specular and shadow bias all use `norm`, so they pick up the new normal automatically.
 
 ### The Normal Map Pipeline in Detail
 
@@ -662,10 +675,10 @@ void main()
 2. Remap to [-1,1]:  normalMap = normalMap * 2.0 - 1.0
                      Result: (0.0, 0.0, 1.0) -- pointing along tangent-space Z
 
-3. Transform:        N = normalize(v_TBN * normalMap)
+3. Transform:        norm = normalize(v_TBN * normalMap)
                      Result: world-space normal, perturbed by the map
 
-4. Use in lighting:  All subsequent dot(N, L), dot(N, V), etc. use
+4. Use in lighting:  All subsequent dot(norm, lightDir), dot(norm, halfDir) use
                      the perturbed normal for per-pixel detail
 ```
 
@@ -675,68 +688,239 @@ When `u_UseNormalMap` is `false`, the shader falls back to the interpolated vert
 
 ## Step 8: Material Integration
 
-The shader now has `u_NormalTexture` and `u_UseNormalMap` uniforms. Three pieces connect the pipeline.
+The shader now has `u_NormalTexture` and `u_UseNormalMap` uniforms. Four small changes connect them to the scene.
 
 ### Extend Material Struct (Material.h)
 
 Add `NormalTexture` to the `Material` struct from Chapter 20:
 
-```cpp
-// VizEngine/src/VizEngine/Core/Material.h
-struct VizEngine_API Material
-{
-    std::string Name = "Unnamed";
+**Update `VizEngine/src/VizEngine/Core/Material.h`:**
 
-    glm::vec4 BaseColor = glm::vec4(1.0f);
-    float     Roughness = 0.5f;
+```diff
+         std::shared_ptr<Texture> BaseColorTexture = nullptr;  // nullptr = use solid color
++        std::shared_ptr<Texture> NormalTexture = nullptr;     // Chapter 34: Normal Mapping
 
-    std::shared_ptr<Texture> BaseColorTexture = nullptr;
-    std::shared_ptr<Texture> NormalTexture    = nullptr;  // Chapter 34: Normal Mapping
-
-    bool HasNormalTexture() const { return NormalTexture != nullptr; }
-};
+         Material() = default;
 ```
 
 ### glTF Normal Texture Loading (Model.cpp)
 
 Add one line to `LoadMaterials()` to extract the normal texture index:
 
-```cpp
-// In Model::ModelLoader::LoadMaterials() -- Model.cpp
-if (gltfMat.normalTexture.index >= 0)
-{
-    material.NormalTexture = LoadTexture(gltfModel, gltfMat.normalTexture.index);
-}
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
+
+```diff
+             if (pbr.baseColorTexture.index >= 0)
+                 material.BaseColorTexture = LoadTexture(gltfModel, pbr.baseColorTexture.index);
++
++            // Normal texture
++            if (gltfMat.normalTexture.index >= 0)
++                material.NormalTexture = LoadTexture(gltfModel, gltfMat.normalTexture.index);
+
+             m_Model->m_Materials.push_back(std::move(material));
+```
+
+### Extend SceneObject (SceneObject.h)
+
+An object needs a place for its normal map, next to `TexturePtr`:
+
+**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
+
+```diff
+         float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
+         std::shared_ptr<Texture> TexturePtr;        // Optional texture
++        std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
+
+         // State
 ```
 
 ### Wiring Normal Texture in the Sandbox
 
-In `OnRender()` (or a per-object render helper), bind the normal texture to slot 1 and set the shader flags:
+`RenderSingleObject()` binds the normal map and sets the shader flags. Add the members for the demo scene at the same time:
 
-```cpp
-// For each SceneObject in OnRender():
-if (mat.NormalTexture)
-{
-    mat.NormalTexture->Bind(1);
-    m_DefaultLitShader->SetInt("u_NormalTexture", 1);
-    m_DefaultLitShader->SetBool("u_UseNormalMap", true);
-}
-else
-{
-    m_DefaultLitShader->SetBool("u_UseNormalMap", false);
-}
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		m_DefaultLitShader->SetInt("u_MainTex", 0);
+
++		// Normal map (texture unit 2)
++		bool useNormalMap = m_EnableNormalMaps && obj.NormalTexturePtr;
++		if (useNormalMap)
++		{
++			obj.NormalTexturePtr->Bind(2);
++			m_DefaultLitShader->SetInt("u_NormalTexture", 2);
++		}
++		m_DefaultLitShader->SetBool("u_UseNormalMap", useNormalMap);
++
+ 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
+ 	}
+...
+ 	float m_OutlineScale = 1.05f;
+
++	// Normal mapping
++	bool m_EnableNormalMaps = true;
++	std::shared_ptr<VizEngine::Texture> m_BumpNormalMap;
++	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
++
+ 	// Duck model assets (for spawning)
+ 	std::shared_ptr<VizEngine::Mesh> m_DuckMesh;
 ```
 
-Texture slot 0 is used by the albedo map (`u_MainTex`). Slot 1 is used by the normal map (`u_NormalTexture`). The boolean `u_UseNormalMap` lets the shader fall back to vertex normals when no normal map is available.
+Texture slot 0 is used by the albedo map (`u_MainTex`), and slot 1 by the shadow map (`u_ShadowMap`). So the normal map (`u_NormalTexture`) gets slot 2. The boolean `u_UseNormalMap` lets the shader fall back to vertex normals when no normal map is available.
+
+Models bring their own normal map, if they have one. Copy it like the base color texture:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 					duckObj.TexturePtr = material.BaseColorTexture;
+ 				}
++				duckObj.NormalTexturePtr = material.NormalTexture;
+ 			}
+ 		}
+```
 
 > [!TIP]
 > You can control the "strength" of normal mapping by blending between the flat tangent-space normal `(0,0,1)` and the sampled value before transforming:
 > ```glsl
-> vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb * 2.0 - 1.0;
+> vec3 normalMap = texture(u_NormalTexture, v_TexCoord).rgb * 2.0 - 1.0;
 > normalMap = mix(vec3(0.0, 0.0, 1.0), normalMap, u_NormalStrength);
-> N = normalize(v_TBN * normalMap);
+> norm = normalize(v_TBN * normalMap);
 > ```
 > This is not implemented in the current shader but is a common extension.
+
+---
+
+## Step 9: A Normal Map to Look At
+
+The duck has no normal map, so we need another one to see the effect. Normal maps are usually painted or baked in a modelling tool. A regular grid of bumps is simple enough to calculate:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ #include <algorithm>
++#include <cmath>
+ #include <cstdint>
+ #include <memory>
+...
+ 	}
+
++	// Generate a normal map: a grid of round bumps
++	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
++	{
++		std::vector<unsigned char> pixels(static_cast<size_t>(size) * size * 4);
++
++		for (int y = 0; y < size; y++)
++		{
++			for (int x = 0; x < size; x++)
++			{
++				// Position inside the bump cell, from -1 to 1
++				float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
++				float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
++				float cx = (u - std::floor(u)) * 2.0f - 1.0f;
++				float cy = (v - std::floor(v)) * 2.0f - 1.0f;
++
++				// Flat between the bumps, tilted away from the center on a bump
++				glm::vec3 normal(0.0f, 0.0f, 1.0f);
++				float r2 = (cx * cx + cy * cy) / (0.8f * 0.8f);
++				if (r2 < 1.0f)
++				{
++					float tilt = 4.0f * (1.0f - r2);  // Fades out at the edge of the bump
++					normal = glm::normalize(glm::vec3(cx * tilt, cy * tilt, 1.0f));
++				}
++
++				// [-1,1] -> [0,1] -> byte
++				size_t i = (static_cast<size_t>(y) * size + x) * 4;
++				pixels[i + 0] = static_cast<unsigned char>((normal.x * 0.5f + 0.5f) * 255.0f + 0.5f);
++				pixels[i + 1] = static_cast<unsigned char>((normal.y * 0.5f + 0.5f) * 255.0f + 0.5f);
++				pixels[i + 2] = static_cast<unsigned char>((normal.z * 0.5f + 0.5f) * 255.0f + 0.5f);
++				pixels[i + 3] = 255;
++			}
++		}
++
++		return std::make_shared<VizEngine::Texture>(pixels.data(), size, size, 4);
++	}
++
+ 	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
+ 	{
+```
+
+A normal on a bump leans away from the center of the bump: to the right on its right side, and up (towards larger V) on its upper side.
+
+Create the sphere mesh and the normal map in `OnCreate()`. Then give the map to the ground, the cube, and a new sphere:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
+ 		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f).release());
++		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
++		m_BumpNormalMap = CreateBumpNormalMap(1024, 16);
+
+ 		// =========================================================================
+...
+ 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
+ 		ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
++		ground.NormalTexturePtr = m_BumpNormalMap;
+
+ 		// Add a pyramid
+...
+ 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
+ 		cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
++		cube.NormalTexturePtr = m_BumpNormalMap;
+
+ 		// =========================================================================
+...
+ 			VP_ERROR("Failed to load Duck model!");
+ 		}
++
++		// Add a sphere
++		auto& sphere = m_Scene.Add(m_SphereMesh, "Sphere");
++		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.2f, -4.0f);
++		sphere.Color = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);
++		sphere.NormalTexturePtr = m_BumpNormalMap;
+
+ 		// Add a transparent glass pane
+```
+
+A checkbox in the **OpenGL Essentials** panel lets us compare:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		}
+
++		if (uiManager.CollapsingHeader("Normal Mapping (Ch 34)"))
++		{
++			uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps);
++		}
++
+ 		uiManager.EndWindow();
+ 	}
+```
+
+---
+
+## Step 10: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+1. Ground, cube and sphere are covered with round bumps. The bumps are bright on the side that faces the light. Their outlines stay flat, because the geometry did not change.
+2. Turn off **Enable Normal Maps** in **OpenGL Essentials**. The bumps disappear, and all surfaces are smooth again.
+3. Change the light direction in the **Lighting** panel. The bright sides of the bumps move with the light, on all three objects in the same way.
+4. Shadows, glass pane, outline and skybox work as before.
 
 ---
 
@@ -744,13 +928,13 @@ Texture slot 0 is used by the albedo map (`u_MainTex`). Slot 1 is used by the no
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| **Lighting looks unchanged with normal map** | `u_UseNormalMap` not set to `true` | Ensure the material binding code sets the uniform when a normal texture is present |
-| **Surface appears completely wrong/inverted** | Normal map stored in DirectX convention (Y-flipped) | Negate the green channel: `normalMap.y = -normalMap.y` before transforming |
+| **Lighting looks unchanged with normal map** | `u_UseNormalMap` not set to `true` | Check that the object has a `NormalTexturePtr` and that `RenderSingleObject()` sets the uniform |
+| **Bumps look like dents, or light comes from the wrong side** | Normal map stored in DirectX convention (Y-flipped) | Negate the green channel: `normalMap.y = -normalMap.y` before transforming |
 | **Black or dark patches on mesh** | TBN matrix has zero-length vectors | Check that `ComputeTangents` is called; verify UVs are not degenerate |
 | **Seams visible at UV island boundaries** | Tangent discontinuity at UV seams | This is expected; average tangents at shared vertices or use MikkTSpace for production |
 | **Normal map has no effect on glTF model** | Model lacks UV coordinates | Normal maps require valid texture coordinates; check `TEXCOORD_0` attribute |
-| **Shading flickers or shimmers** | Non-orthogonal TBN from skipped Gram-Schmidt | Ensure orthogonalization runs for every vertex, including fallback cases |
-| **Crash in ComputeTangents** | Empty vertex or index arrays | The function guards with `i + 2 < indices.size()` and length checks, but verify mesh data is valid before calling |
+| **Shadows disappear when normal maps are on** | Normal map bound to the slot of the shadow map | Slot 1 belongs to the shadow map, use slot 2 |
+| **Crash in ComputeTangents** | An index is larger than the number of vertices | Check the index generation of the mesh. Empty arrays are fine |
 | **glTF model tangents look wrong** | Handedness sign ignored | Multiply bitangent by `tangents[i * 4 + 3]` (the w component) |
 
 ---
@@ -806,14 +990,14 @@ You have:
 - Extended the `Vertex` struct with `Tangent` and `Bitangent` vectors (vec3 each)
 - Updated the vertex buffer layout from 13 to 19 floats per vertex
 - Implemented `ComputeTangents()` with edge/deltaUV computation and Gram-Schmidt orthogonalization
-- Updated all four factory methods (`CreatePyramid`, `CreateCube`, `CreatePlane`, `CreateSphere`) to compute tangent frames
+- Added `CreateSphere()`, and made all four factory methods compute tangent frames
 - Updated the glTF loader to read the `TANGENT` attribute (vec4 with handedness) or fall back to automatic computation
 - Built the TBN matrix in the vertex shader from transformed tangent, bitangent, and normal vectors
 - Sampled and applied normal maps in the fragment shader using the `[0,1]` to `[-1,1]` remap and TBN transformation
 - Extended `Material` struct with `NormalTexture`, loaded from glTF `normalTexture.index`
-- Wired `u_NormalTexture` and `u_UseNormalMap` shader uniforms directly in the Sandbox render path
+- Added `NormalTexturePtr` to `SceneObject`, and wired `u_NormalTexture` and `u_UseNormalMap` in `RenderSingleObject()`
 
-Your engine now supports **per-pixel surface detail** through normal mapping. Flat geometry can exhibit the appearance of complex surface structure -- bricks, scratches, fabric weave, pores -- all without adding a single triangle. This technique is foundational to modern real-time rendering and works seamlessly with the PBR lighting pipeline from earlier chapters.
+Your engine now supports **per-pixel surface detail** through normal mapping. Flat geometry can exhibit the appearance of complex surface structure -- bricks, scratches, fabric weave, pores -- all without adding a single triangle. This technique is foundational to modern real-time rendering and works in the same way with the PBR lighting that follows in later chapters.
 
 ---
 
