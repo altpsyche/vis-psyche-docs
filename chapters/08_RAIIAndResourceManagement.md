@@ -25,7 +25,7 @@ glDeleteBuffers(1, &VBO);  // Memory leak!
 
 What can go wrong:
 - **Forget to delete** → GPU memory leak
-- **Delete twice** → Crash or corruption
+- **Delete twice** → May delete a newer resource that reuses the same ID
 - **Exception thrown** → Cleanup code never runs
 
 ---
@@ -82,7 +82,8 @@ VertexBuffer b = a;          // Default: copies m_ID
 
 // Now both a and b have the same ID
 // When b is destroyed → glDeleteBuffers(ID)
-// When a is destroyed → glDeleteBuffers(ID) again!  // Crash!
+// Now a uses a buffer that no longer exists!
+// When a is destroyed → glDeleteBuffers(ID) again, even if a new buffer got that ID
 ```
 
 ### Solution: Delete Copy, Allow Move
@@ -256,7 +257,7 @@ With RAII, resource management is automatic:
 void RenderScene()
 {
     VertexBuffer vbo(vertices, sizeof(vertices));
-    IndexBuffer ibo(indices, sizeof(indices));
+    IndexBuffer ibo(indices, 6);  // 6 indices
     
     // Use buffers...
     vbo.Bind();

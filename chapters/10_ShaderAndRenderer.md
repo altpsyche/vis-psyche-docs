@@ -19,11 +19,23 @@ Create a `Shader` class that handles loading, compiling, and using GLSL shader p
 
 ## Shader File Format
 
-Use a single file with markers:
+Both shaders of a program live in one file. A `#shader` line marks where each one starts:
 
-## Step 1: Create Shader.h
+```glsl
+#shader vertex
+// ... vertex shader code ...
 
-**Create `resources/shaders/unlit.shader`:**
+#shader fragment
+// ... fragment shader code ...
+```
+
+`#shader` is our own marker, not GLSL. Our `Shader` class removes these lines before it compiles the code.
+
+---
+
+## Step 1: Create unlit.shader
+
+**Create `VizEngine/src/resources/shaders/unlit.shader`:**
 
 ```glsl
 #shader vertex
@@ -32,7 +44,7 @@ Use a single file with markers:
 layout (location = 0) in vec4 aPos;       // Position (w=1)
 layout (location = 1) in vec3 aNormal;    // Normal (unused in unlit)
 layout (location = 2) in vec4 aColor;     // Vertex color
-layout (location = 3) in vec2 aTexCoord;  // Texture coords
+layout (location = 3) in vec2 aTexCoord;  // Texture coords (used in Chapter 11)
 
 out vec4 v_Color;
 out vec2 v_TexCoord;
@@ -54,15 +66,15 @@ in vec2 v_TexCoord;
 out vec4 FragColor;
 
 uniform vec4 u_ObjectColor;
-uniform sampler2D u_MainTex;
 
 void main()
 {
-    // Sample texture and multiply with vertex color and object color
-    vec4 texColor = texture(u_MainTex, v_TexCoord);
-    FragColor = texColor * v_Color * u_ObjectColor;
+    // Multiply vertex color with object color
+    FragColor = v_Color * u_ObjectColor;
 }
 ```
+
+The `layout (location = ...)` numbers match the order of the `Push` calls in Chapter 9.
 
 ---
 
@@ -183,6 +195,8 @@ namespace VizEngine
 > [!IMPORTANT]
 > The Shader constructor throws `std::runtime_error` if parsing or compilation fails. This follows the RAII principle: an object should be valid if construction succeeds. Callers should use try-catch or let the exception propagate.
 
+**Continue `VizEngine/src/VizEngine/OpenGL/Shader.cpp`:**
+
 ```cpp
     Shader::~Shader()
     {
@@ -258,16 +272,7 @@ namespace VizEngine
         const char* src = source.c_str();
         glShaderSource(shader, 1, &src, nullptr);
         glCompileShader(shader);
-
-        int success;
-        glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
-        if (!success)
-        {
-            CheckCompileErrors(shader, type == GL_VERTEX_SHADER ? "VERTEX" : "FRAGMENT");
-            glDeleteShader(shader);
-            return 0;
-        }
-        return shader;
+        return shader;  // CreateShader checks for errors
     }
 
     unsigned int Shader::CreateShader(const std::string& vert, const std::string& frag)
@@ -400,20 +405,120 @@ namespace VizEngine
 
 ---
 
-## Usage Example
+## Step 4: Update CMakeLists.txt
 
-```cpp
-Shader shader("resources/shaders/unlit.shader");
+**Update `VizEngine/CMakeLists.txt`:**
 
-// In render loop
-shader.Bind();
-shader.SetMatrix4fv("u_MVP", mvpMatrix);
-shader.SetVec4("u_Color", glm::vec4(1.0f));
-shader.SetInt("u_UseTexture", 0);
-shader.SetVec3("u_LightDirection", light.GetDirection());
-
-// Draw calls...
+```diff
+     src/VizEngine/OpenGL/VertexArray.cpp     # NEW
++    src/VizEngine/OpenGL/Shader.cpp
+     src/VizEngine/OpenGL/glad.c
+...
+     src/VizEngine/OpenGL/VertexBufferLayout.h # NEW
++    src/VizEngine/OpenGL/Shader.h
+     include/glad/glad.h
 ```
+
+---
+
+## Step 5: Copy the Resources
+
+The program opens `resources/shaders/unlit.shader`. That path is relative to the folder the program runs from, but the file is in `VizEngine/src/resources/`. So the build has to copy the `resources` folder next to the executable.
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+     target_compile_options(Sandbox PRIVATE -Wall -Wextra -Wpedantic)
+ endif()
++
++# Start in the executable's folder when debugging in Visual Studio
++set_target_properties(Sandbox PROPERTIES
++    VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Sandbox>"
++)
++
++# Folder of the executable. Visual Studio adds a folder per configuration (Debug, Release).
++set(SANDBOX_OUTPUT_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
++get_property(IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
++if(IS_MULTI_CONFIG)
++    set(SANDBOX_OUTPUT_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>")
++endif()
++
++# Copy the resources on every build
++add_custom_target(SandboxResources
++    COMMENT "Copying resources to output directory..."
++    COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/resources"
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/src/resources"
++        "${SANDBOX_OUTPUT_DIR}/resources"
++    VERBATIM
++)
++add_dependencies(Sandbox SandboxResources)
+```
+
+> [!NOTE]
+> We use a custom target because it runs on every build. A `POST_BUILD` command would run only when the executable is linked again, so an edited shader would not be copied until some C++ code changed too.
+
+---
+
+## Step 6: Draw the Quad
+
+Load the shader after the buffers, and draw in the main loop. We have no camera yet, so `u_MVP` is the identity matrix: positions go straight to the screen.
+
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
+
+```diff
+ #include "OpenGL/VertexBuffer.h"
+ #include "OpenGL/IndexBuffer.h"
++#include "OpenGL/Shader.h"
+
+ namespace VizEngine
+...
+         vao.LinkVertexBuffer(vbo, layout);
+
++        // Load the shader
++        Shader shader("resources/shaders/unlit.shader");
++
+         // Main loop
+         while (!window.WindowShouldClose())
+...
+             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+-            // Rendering goes here
++            // Set uniforms
++            shader.Bind();
++            shader.SetMatrix4fv("u_MVP", glm::mat4(1.0f));
++            shader.SetVec4("u_ObjectColor", glm::vec4(1.0f));
++
++            // Draw the quad
++            vao.Bind();
++            ibo.Bind();
++            glDrawElements(GL_TRIANGLES, ibo.GetCount(), GL_UNSIGNED_INT, nullptr);
+
+             window.SwapBuffers();
+```
+
+> [!IMPORTANT]
+> Shader paths are relative to the folder you run from. Visual Studio already starts in the right folder. In a terminal, change to the executable's folder first.
+
+---
+
+## Step 7: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+A quad with a different color in each corner fills the middle of the window. From now on, always run the Sandbox this way.
 
 ---
 
@@ -421,7 +526,7 @@ shader.SetVec3("u_LightDirection", light.GetDirection());
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| "Shader not found" | Wrong filepath | Use path relative to executable |
+| "Failed to open shader" | Started from the wrong folder | Run the Sandbox from the executable's folder |
 | Uniform warning | Typo in uniform name | Check shader source matches C++ |
 | Black output | Shader not bound | Call `shader.Bind()` before draw |
 

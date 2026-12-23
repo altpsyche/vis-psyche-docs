@@ -21,7 +21,10 @@ A `GLFWManager` class that handles:
 
 ```bash
 mkdir VizEngine/src/VizEngine/OpenGL
+mv VizEngine/src/glad.c VizEngine/src/VizEngine/OpenGL/glad.c
 ```
+
+`glad.c` is OpenGL code, so it moves into the new folder.
 
 ---
 
@@ -292,10 +295,13 @@ namespace VizEngine
 
 ## Step 6: Update CMakeLists.txt
 
-Add the new OpenGL files.
+Add the new OpenGL files, and change the path of `glad.c`.
+
+**Update both file lists in `VizEngine/CMakeLists.txt`:**
 
 ```cmake
 set(VIZENGINE_SOURCES
+    # Core
     src/VizEngine/Application.cpp
     src/VizEngine/Log.cpp
     # OpenGL
@@ -305,12 +311,13 @@ set(VIZENGINE_SOURCES
 )
 
 set(VIZENGINE_HEADERS
+    # Core headers
     src/VizEngine.h
     src/VizEngine/Application.h
     src/VizEngine/Core.h
     src/VizEngine/EntryPoint.h
     src/VizEngine/Log.h
-    # OpenGL
+    # OpenGL headers
     src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
@@ -323,50 +330,71 @@ set(VIZENGINE_HEADERS
 
 ## Step 7: Update Application.cpp
 
-Use `GLFWManager` in `Application::Run`:
+Use `GLFWManager` in `Application::Run`.
+
+**Replace `VizEngine/src/VizEngine/Application.cpp`:**
 
 ```cpp
+// VizEngine/src/VizEngine/Application.cpp
+
+#include "Application.h"
+#include "Log.h"
 #include "OpenGL/GLFWManager.h"
 #include "OpenGL/ErrorHandling.h"
 
-int Application::Run()
+namespace VizEngine
 {
-    // Create window (constructor initializes everything)
-    GLFWManager window(1280, 720, "VizPsyche Engine");
-
-    // Load OpenGL functions (after context is current)
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    Application::Application()
     {
-        VP_CORE_CRITICAL("Failed to initialize GLAD!");
-        return -1;
+        VP_CORE_TRACE("Application constructor");
     }
 
-    VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
-
-    // Enable features
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_DEPTH_TEST);
-
-    // Enable debug output
-    ErrorHandling::HandleErrors();
-
-    // Main loop
-    while (!window.WindowShouldClose())
+    Application::~Application()
     {
-        window.PollEvents();
-        window.ProcessInput();
-
-        glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        // Rendering goes here
-
-        window.SwapBuffers();
+        VP_CORE_TRACE("Application destructor");
     }
 
-    return 0;
-}
+    int Application::Run()
+    {
+        // Create window (constructor initializes everything)
+        GLFWManager window(1280, 720, "VizPsyche Engine");
+
+        // Load OpenGL functions (after context is current)
+        if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+        {
+            VP_CORE_CRITICAL("Failed to initialize GLAD!");
+            return -1;
+        }
+
+        VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
+
+        // Enable features
+        // Blending stays off by default: only transparent draws enable it, and they disable it again
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_DEPTH_TEST);
+
+        // Enable debug output
+        ErrorHandling::HandleErrors();
+
+        // Main loop
+        while (!window.WindowShouldClose())
+        {
+            window.PollEvents();
+            window.ProcessInput();
+
+            // Clear the screen
+            glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+            // Rendering goes here
+
+            window.SwapBuffers();
+        }
+
+        return 0;
+    }
+
+}  // namespace VizEngine
 ```
 
 > [!NOTE]
@@ -380,8 +408,13 @@ int Application::Run()
 ## Step 8: Build and Run
 
 ```bash
+# Windows
 cmake --build build --config Debug
 .\build\bin\Debug\Sandbox.exe
+
+# Linux
+cmake --build build
+./build/bin/Sandbox
 ```
 
 ---
@@ -389,11 +422,12 @@ cmake --build build --config Debug
 ## Expected Output
 
 ```
-[HH:MM:SS] [VizEngine] [info] VizEngine initialized
-[HH:MM:SS] [VizEngine] [trace] GLFW initialized
-[HH:MM:SS] [VizEngine] [info] Window created: 1280x720 - 'VizPsyche Engine'
-[HH:MM:SS] [VizEngine] [info] OpenGL 4.6.0 NVIDIA ...
-[HH:MM:SS] [VizEngine] [trace] OpenGL debug output enabled
+[HH:MM:SS] [VizPsyche] [info] VizEngine initialized
+...
+[HH:MM:SS] [VizPsyche] [trace] GLFW initialized
+[HH:MM:SS] [VizPsyche] [info] Window created: 1280x720 - 'VizPsyche Engine'
+[HH:MM:SS] [VizPsyche] [info] OpenGL 4.6.0 NVIDIA ...
+[HH:MM:SS] [VizPsyche] [trace] OpenGL debug output enabled
 ```
 
 Window displays. Press Escape to close.
@@ -418,8 +452,9 @@ VizEngine/src/VizEngine/OpenGL/
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| "GLFWManager.h not found" | Include path wrong | Use `"VizEngine/OpenGL/GLFWManager.h"` |
-| Window opens and closes | `ProcessInput()` not called | Ensure loop calls `ProcessInput()` |
+| "GLFWManager.h not found" | Include path wrong | From `Application.cpp`, use `"OpenGL/GLFWManager.h"` |
+| "Cannot find source file: src/glad.c" | Old path in CMake | Use `src/VizEngine/OpenGL/glad.c` |
+| Escape does nothing | `ProcessInput()` not called | Ensure loop calls `ProcessInput()` |
 | No debug messages | Driver doesn't support | Check OpenGL 4.3+ |
 
 ---

@@ -239,9 +239,9 @@ glUseProgram(program);
 
 Common uniforms:
 - `u_MVP` — Transformation matrix
-- `u_Color` — Object color
+- `u_ObjectColor` — Object color
 - `u_Time` — Animation time
-- `u_Texture` — Texture sampler
+- `u_MainTex` — Texture sampler
 
 ```cpp
 // Get location (cache this!)
@@ -267,8 +267,11 @@ World Space (scene coordinates)
 View Space (camera-relative)
        │  × Projection Matrix
        ▼
-Clip Space (normalized device coordinates)
-       │  (GPU perspective divide)
+Clip Space (what the vertex shader writes to gl_Position)
+       │  ÷ w (perspective divide, done by the GPU)
+       ▼
+Normalized Device Coordinates (-1 to 1 on each axis)
+       │  Viewport transform (done by the GPU)
        ▼
 Screen Space (pixel coordinates)
 ```

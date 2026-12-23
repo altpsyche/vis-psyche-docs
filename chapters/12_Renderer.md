@@ -136,40 +136,77 @@ namespace VizEngine
 
 ## Step 3: Update CMakeLists.txt
 
-```cmake
-set(VIZENGINE_SOURCES
-    # ... existing ...
-    src/VizEngine/OpenGL/Renderer.cpp
-)
+**Update `VizEngine/CMakeLists.txt`:**
 
-set(VIZENGINE_HEADERS
-    # ... existing ...
-    src/VizEngine/OpenGL/Renderer.h
-)
+```diff
+     src/VizEngine/OpenGL/Shader.cpp
++    src/VizEngine/OpenGL/Renderer.cpp
+...
+     src/VizEngine/OpenGL/Shader.h
++    src/VizEngine/OpenGL/Renderer.h
 ```
 
 ---
 
-## Usage Example
+## Step 4: Use the Renderer
 
-```cpp
-Renderer renderer;
+Replace the raw OpenGL calls in the main loop.
 
-// In render loop
-float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
-renderer.Clear(clearColor);
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-// Draw a mesh manually
-shader.Bind();
-shader.SetMatrix4fv("u_MVP", mvp);
-renderer.Draw(mesh.GetVertexArray(), mesh.GetIndexBuffer(), shader);
+```diff
+ #include "OpenGL/GLFWManager.h"
+ #include "OpenGL/ErrorHandling.h"
++#include "OpenGL/Renderer.h"
+ #include "OpenGL/VertexArray.h"
+ #include "OpenGL/VertexBuffer.h"
+...
+         Texture texture("resources/textures/uvchecker.png");
 
-// Or use Scene::Render which calls renderer.Draw internally
-scene.Render(renderer, shader, camera);
++        Renderer renderer;
++        float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
++
+         // Main loop
+         while (!window.WindowShouldClose())
+...
+             // Clear the screen
+-            glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++            renderer.Clear(clearColor);
+
+             // Set uniforms
+...
+             // Draw the quad
+-            vao.Bind();
+-            ibo.Bind();
+-            glDrawElements(GL_TRIANGLES, ibo.GetCount(), GL_UNSIGNED_INT, nullptr);
++            renderer.Draw(vao, ibo, shader);
+
+             window.SwapBuffers();
 ```
 
 > [!NOTE]
-> The `Draw()` method takes a VertexArray and IndexBuffer separately. Mesh provides `GetVertexArray()` and `GetIndexBuffer()` accessors for this purpose.
+> `Draw()` takes the vertex array and the index buffer separately. Set the uniforms before you call it.
+
+---
+
+## Step 5: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The picture is the same as in Chapter 11. Only the code changed.
 
 ---
 
@@ -191,7 +228,7 @@ Benefits of centralized Draw:
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Nothing renders | Shader not bound | `Draw()` binds shader - ensure uniforms set first |
+| Nothing renders | Uniforms not set | `Draw()` binds the shader, but you must set its uniforms first |
 | Objects overlap | Depth not cleared | Use `Clear()` which clears depth |
 | Wrong indices | IBO mismatch | Ensure IBO matches VAO |
 

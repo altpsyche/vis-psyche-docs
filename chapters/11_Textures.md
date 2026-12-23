@@ -38,25 +38,27 @@ Save to: `VizEngine/vendor/stb_image/stb_image.h`
 
 ### Step 4: Update CMakeLists.txt
 
-```cmake
-# Add to VENDOR_SOURCES (create this section if needed)
-set(VENDOR_SOURCES
-    vendor/stb_image/stb_image.cpp
-)
+Third-party sources get their own list, which we pass to `add_library`.
 
-# Update add_library to include vendor sources
-add_library(VizEngine SHARED
-    ${VIZENGINE_SOURCES}
-    ${VIZENGINE_HEADERS}
-    ${VENDOR_SOURCES}
-)
+**Update `VizEngine/CMakeLists.txt`:**
 
-# Add include directory
-target_include_directories(VizEngine
-    PRIVATE
-        # ... existing ...
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb_image
-)
+```diff
+     include/KHR/khrplatform.h
+ )
++
++# Vendor sources
++set(VENDOR_SOURCES
++    vendor/stb_image/stb_image.cpp
++)
+...
+     ${VIZENGINE_SOURCES}
+     ${VIZENGINE_HEADERS}
++    ${VENDOR_SOURCES}
+ )
+...
+         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glfw/include
++        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb_image
+ )
 ```
 
 ---
@@ -133,6 +135,9 @@ namespace VizEngine
         
         // Load image (force 4 channels - RGBA)
         m_LocalBuffer = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+
+        // The flip flag is global in stb_image: reset it, or later glTF images would be flipped too
+        stbi_set_flip_vertically_on_load(0);
 
         if (!m_LocalBuffer)
         {
@@ -218,16 +223,14 @@ namespace VizEngine
 
 ## Step 7: Update CMakeLists.txt Sources
 
-```cmake
-set(VIZENGINE_SOURCES
-    # ... existing ...
-    src/VizEngine/OpenGL/Texture.cpp      # NEW
-)
+**Update `VizEngine/CMakeLists.txt`:**
 
-set(VIZENGINE_HEADERS
-    # ... existing ...
-    src/VizEngine/OpenGL/Texture.h        # NEW
-)
+```diff
+     src/VizEngine/OpenGL/Shader.cpp
++    src/VizEngine/OpenGL/Texture.cpp
+...
+     src/VizEngine/OpenGL/Shader.h
++    src/VizEngine/OpenGL/Texture.h
 ```
 
 ---
@@ -238,21 +241,14 @@ set(VIZENGINE_HEADERS
 
 Vertices need UV coordinates (0-1 range) to map texture pixels:
 
-```cpp
-struct Vertex {
-    glm::vec3 Position;
-    glm::vec3 Color;
-    glm::vec2 TexCoords;  // NEW
-};
+| Quad corner | UV |
+|-------------|----|
+| Bottom-left | (0, 0) |
+| Bottom-right | (1, 0) |
+| Top-right | (1, 1) |
+| Top-left | (0, 1) |
 
-float vertices[] = {
-    // Position           Color            TexCoords
-    -0.5f, -0.5f, 0.0f,   1.0f, 1.0f, 1.0f,  0.0f, 0.0f,  // Bottom-left
-     0.5f, -0.5f, 0.0f,   1.0f, 1.0f, 1.0f,  1.0f, 0.0f,  // Bottom-right
-     0.5f,  0.5f, 0.0f,   1.0f, 1.0f, 1.0f,  1.0f, 1.0f,  // Top-right
-    -0.5f,  0.5f, 0.0f,   1.0f, 1.0f, 1.0f,  0.0f, 1.0f,  // Top-left
-};
-```
+These are the last two columns of the vertex data in `Application.cpp`. The shader receives them as `aTexCoord`.
 
 ### Texture Slots
 
@@ -284,50 +280,92 @@ shader.SetInt("u_Texture2", 1);
 
 ---
 
-## Usage Example
+## Step 8: Add a Texture File
 
-```cpp
-// Load texture
-Texture texture("assets/textures/wood.png");
+We use a UV checker image. Every cell looks different, so a wrong UV coordinate is easy to spot.
 
-// In render loop
-texture.Bind(0);
+1. Create the folder `VizEngine/src/resources/textures`
+2. Download [uvchecker.png](https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/uvchecker.png) from the engine repository, where it is in `VizEngine/src/resources/textures`
+3. Save it as `VizEngine/src/resources/textures/uvchecker.png`
 
-shader.Bind();
-shader.SetInt("u_Texture", 0);
-shader.SetInt("u_UseTexture", 1);
+> [!TIP]
+> Any other PNG image works too, if you save it under the same name.
 
-vao.Bind();
-glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+The build from Chapter 10 copies the whole `resources` folder, so there is nothing to change in CMake.
 
-texture.Unbind();
+---
+
+## Step 9: Update the Shader
+
+The fragment shader now samples the texture and multiplies it with the two colors.
+
+**Update `VizEngine/src/resources/shaders/unlit.shader`:**
+
+```diff
+ uniform vec4 u_ObjectColor;
++uniform sampler2D u_MainTex;
+
+ void main()
+ {
+-    // Multiply vertex color with object color
+-    FragColor = v_Color * u_ObjectColor;
++    // Sample texture and multiply with vertex color and object color
++    vec4 texColor = texture(u_MainTex, v_TexCoord);
++    vec3 combinedColor = v_Color.rgb * u_ObjectColor.rgb * texColor.rgb;
++    FragColor = vec4(combinedColor, texColor.a * u_ObjectColor.a);
+ }
 ```
 
 ---
 
-## Shader Update
+## Step 10: Use the Texture
 
-Ensure your shader samples the texture:
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-```glsl
-#shader fragment
-#version 460 core
+```diff
+ #include "OpenGL/IndexBuffer.h"
+ #include "OpenGL/Shader.h"
++#include "OpenGL/Texture.h"
 
-in vec2 texCoord;
-out vec4 FragColor;
+ namespace VizEngine
+...
+         Shader shader("resources/shaders/unlit.shader");
 
-uniform sampler2D u_Texture;
-uniform int u_UseTexture;
-uniform vec4 u_Color;
++        // Load the texture
++        Texture texture("resources/textures/uvchecker.png");
++
+         // Main loop
+         while (!window.WindowShouldClose())
+...
+             shader.SetVec4("u_ObjectColor", glm::vec4(1.0f));
 
-void main()
-{
-    if (u_UseTexture == 1)
-        FragColor = texture(u_Texture, texCoord) * u_Color;
-    else
-        FragColor = u_Color;
-}
++            // Bind the texture to slot 0 and tell the shader to read slot 0
++            texture.Bind(0);
++            shader.SetInt("u_MainTex", 0);
++
+             // Draw the quad
+             vao.Bind();
 ```
+
+---
+
+## Step 11: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The quad shows the checker image, tinted by the four corner colors.
 
 ---
 
@@ -342,9 +380,15 @@ VizEngine/
 │   └── stb_image/          # NEW
 │       ├── stb_image.h
 │       └── stb_image.cpp
-└── src/VizEngine/OpenGL/
-    ├── Texture.cpp         # NEW
-    └── Texture.h           # NEW
+└── src/
+    ├── resources/
+    │   ├── shaders/
+    │   │   └── unlit.shader
+    │   └── textures/       # NEW
+    │       └── uvchecker.png
+    └── VizEngine/OpenGL/
+        ├── Texture.cpp     # NEW
+        └── Texture.h       # NEW
 ```
 
 ---
@@ -353,9 +397,9 @@ VizEngine/
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Texture upside down | Different coordinate origin | `stbi_set_flip_vertically_on_load(true)` |
-| Black texture | Texture not bound | Call `texture.Bind()` before draw |
-| Wrong texture shows | Slot mismatch | Ensure `Bind(N)` matches `SetInt("u_Texture", N)` |
+| Texture upside down | Different coordinate origin | Call `stbi_set_flip_vertically_on_load(1)` before the load |
+| Black quad | Texture not loaded or not bound | Look for "Failed to load texture" in the log, and call `texture.Bind()` before draw |
+| Wrong texture shows | Slot mismatch | Ensure `Bind(N)` matches `SetInt("u_MainTex", N)` |
 | Blurry texture | Linear filtering on pixel art | Use `GL_NEAREST` filter |
 
 ---

@@ -26,6 +26,7 @@ Apply the RAII patterns from Chapter 8 to create OpenGL buffer wrappers. By the 
 
 #pragma once
 
+#include <cstddef>
 #include "VizEngine/Core.h"
 
 namespace VizEngine
@@ -429,10 +430,11 @@ namespace VizEngine
 
 ## Step 5: Update CMakeLists.txt
 
-**Update `VizEngine/CMakeLists.txt` to add the new files:**
+**Update both file lists in `VizEngine/CMakeLists.txt`:**
 
 ```cmake
 set(VIZENGINE_SOURCES
+    # Core
     src/VizEngine/Application.cpp
     src/VizEngine/Log.cpp
     # OpenGL
@@ -441,16 +443,17 @@ set(VIZENGINE_SOURCES
     src/VizEngine/OpenGL/VertexBuffer.cpp    # NEW
     src/VizEngine/OpenGL/IndexBuffer.cpp     # NEW
     src/VizEngine/OpenGL/VertexArray.cpp     # NEW
-    src/glad.c
+    src/VizEngine/OpenGL/glad.c
 )
 
 set(VIZENGINE_HEADERS
+    # Core headers
     src/VizEngine.h
     src/VizEngine/Application.h
     src/VizEngine/Core.h
     src/VizEngine/EntryPoint.h
     src/VizEngine/Log.h
-    # OpenGL
+    # OpenGL headers
     src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
@@ -465,41 +468,82 @@ set(VIZENGINE_HEADERS
 
 ---
 
-## Step 6: Usage Example
+## Step 6: Create a Quad in Application.cpp
 
-```cpp
-// Create vertex data
-float vertices[] = {
-    // Position          Color
-    -0.5f, -0.5f, 0.0f,  1.0f, 0.0f, 0.0f,
-     0.5f, -0.5f, 0.0f,  0.0f, 1.0f, 0.0f,
-     0.5f,  0.5f, 0.0f,  0.0f, 0.0f, 1.0f,
-    -0.5f,  0.5f, 0.0f,  1.0f, 1.0f, 0.0f,
-};
+Every vertex in this book has the same four attributes, in this order: position, normal, color, and texture coordinates. We use only position and color at first. Later chapters use the rest, so we describe all four from the start.
 
-unsigned int indices[] = {
-    0, 1, 2,
-    2, 3, 0
-};
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-// Create buffer objects
-VertexBuffer vbo(vertices, sizeof(vertices));
-IndexBuffer ibo(indices, 6);
+```diff
+ #include "OpenGL/GLFWManager.h"
+ #include "OpenGL/ErrorHandling.h"
++#include "OpenGL/VertexArray.h"
++#include "OpenGL/VertexBuffer.h"
++#include "OpenGL/IndexBuffer.h"
 
-// Define layout
-VertexBufferLayout layout;
-layout.Push<float>(3);  // Position
-layout.Push<float>(3);  // Color
+ namespace VizEngine
+...
+         ErrorHandling::HandleErrors();
 
-// Create and configure VAO
-VertexArray vao;
-vao.LinkVertexBuffer(vbo, layout);
-
-// Later, to draw:
-vao.Bind();
-ibo.Bind();
-glDrawElements(GL_TRIANGLES, ibo.GetCount(), GL_UNSIGNED_INT, 0);
++        // Vertex data for a quad
++        float vertices[] = {
++            // Position (x, y, z, w)      Normal             Color (r, g, b, a)        TexCoord
++            -0.5f, -0.5f, 0.0f, 1.0f,     0.0f, 0.0f, 1.0f,  1.0f, 0.0f, 0.0f, 1.0f,   0.0f, 0.0f,
++             0.5f, -0.5f, 0.0f, 1.0f,     0.0f, 0.0f, 1.0f,  0.0f, 1.0f, 0.0f, 1.0f,   1.0f, 0.0f,
++             0.5f,  0.5f, 0.0f, 1.0f,     0.0f, 0.0f, 1.0f,  0.0f, 0.0f, 1.0f, 1.0f,   1.0f, 1.0f,
++            -0.5f,  0.5f, 0.0f, 1.0f,     0.0f, 0.0f, 1.0f,  1.0f, 1.0f, 0.0f, 1.0f,   0.0f, 1.0f,
++        };
++
++        unsigned int indices[] = {
++            0, 1, 2,
++            2, 3, 0
++        };
++
++        // Create buffer objects
++        VertexBuffer vbo(vertices, sizeof(vertices));
++        IndexBuffer ibo(indices, 6);
++
++        // Define layout (same order as the columns above)
++        VertexBufferLayout layout;
++        layout.Push<float>(4);  // Position
++        layout.Push<float>(3);  // Normal
++        layout.Push<float>(4);  // Color
++        layout.Push<float>(2);  // TexCoord
++
++        // Create and configure VAO
++        VertexArray vao;
++        vao.LinkVertexBuffer(vbo, layout);
++
+         // Main loop
+         while (!window.WindowShouldClose())
 ```
+
+> [!NOTE]
+> Nothing is drawn yet. The quad needs a shader, and we build that class in Chapter 10.
+
+---
+
+## Step 7: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+.\build\bin\Debug\Sandbox.exe
+
+# Linux
+cmake --build build
+./build/bin/Sandbox
+```
+
+The window is still empty, but the log shows the new objects:
+
+```
+[HH:MM:SS] [VizPsyche] [trace] VertexBuffer created: ID=1
+[HH:MM:SS] [VizPsyche] [trace] IndexBuffer created: ID=2, Count=6
+[HH:MM:SS] [VizPsyche] [trace] VertexArray created: ID=1
+```
+
+Press Escape. The three "deleted" messages prove that the destructors run.
 
 ---
 
@@ -512,6 +556,7 @@ VizEngine/src/VizEngine/OpenGL/
 ├── ErrorHandling.h
 ├── GLFWManager.cpp
 ├── GLFWManager.h
+├── glad.c
 ├── IndexBuffer.cpp      # NEW
 ├── IndexBuffer.h        # NEW
 ├── VertexArray.cpp      # NEW
