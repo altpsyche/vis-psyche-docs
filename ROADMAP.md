@@ -19,13 +19,13 @@
 
 ## Current State
 
-At the end of Chapter 45, the engine contains:
+At the end of Chapter 46, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Camera, Input, Light, Material, Mesh, Model, Scene, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
@@ -135,7 +135,7 @@ At the end of Chapter 45, the engine contains:
 | 43 | Scene Renderer Architecture | SceneRenderer, RenderPath strategy, ShadowPass, PostProcessPipeline | Complete
 | 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout, instanced shadow depth shader | Complete
 | 45 | Depth & Normal Prepass | Multi-pass foundation, early-Z, shared depth texture, world-space normals, invariant positions | Complete
-| 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers | Planned
+| 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers, light range | Complete
 | 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass | Planned
 | 48 | SSAO | Screen-space ambient occlusion, hemisphere sampling, bilateral blur | Planned
 | 49 | Screen-Space Reflections | Ray marching, roughness-based blending, IBL fallback | Planned
@@ -145,10 +145,9 @@ At the end of Chapter 45, the engine contains:
 
 **What the planned chapters still need**
 
-The engine at the end of Chapter 45 does not have these yet. Each chapter introduces what it needs.
+The engine at the end of Chapter 46 does not have these yet. Each chapter introduces what it needs.
 
-- **Ch 46**: the prepass from Ch 45 already runs for a path whose `NeedsDepthPrepass()` returns true, but `Prepass` is null when its shaders failed to load, so the path needs a fallback. `Shader` only compiles vertex and fragment stages. Compute shaders, `glDispatchCompute` and memory barriers are new engine code. The attenuation of a point light never reaches zero, so tile culling also needs a range per light. `GPUPointLight` has room for it in the unused `Position.w`.
-- **Ch 47**: transparent and instanced objects still need a forward pass after the deferred lighting pass. The outlines use the stencil buffer of the HDR framebuffer, so the geometry pass must share its depth-stencil texture or copy it.
+- **Ch 47**: transparent and instanced objects still need a forward pass after the deferred lighting pass. The outlines use the stencil buffer of the HDR framebuffer, so the geometry pass must share its depth-stencil texture or copy it. Point lights fade to zero at their range (Ch 46), and the deferred lighting shader must use the same fade, or its image will not match the forward paths.
 - **Ch 48**: the prepass normals are in world space, and its depth texture is also attached to the HDR framebuffer, so SSAO must draw into a framebuffer of its own. `PostProcessPipeline` has no place for an effect before bloom. The SSAO result must reach the ambient term in the lighting shader, not the finished image.
 - **Ch 49**: reflections need roughness and metallic per pixel. The G-buffer has them, but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
 - **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new.

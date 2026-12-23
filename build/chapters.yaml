@@ -50,6 +50,7 @@ chapters:
   - chapters/43_SceneRendererArchitecture.md
   - chapters/44_LightManagementSSBOs.md
   - chapters/45_DepthNormalPrepass.md
+  - chapters/46_ForwardPlusRendering.md
 
 appendices:
   - chapters/A_Reference.md

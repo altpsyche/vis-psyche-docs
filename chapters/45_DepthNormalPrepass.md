@@ -931,7 +931,7 @@ The forward path still loops over every light for every fragment it shades. The 
 
 **Chapter 46: Forward+ Rendering** will reduce the lights. It divides the screen into tiles and uses the depth from this chapter to find the lights that reach each tile. The normals are for the screen-space effects in Chapters 48 and 49.
 
-> **Next:** Chapter 46: Forward+ Rendering (planned)
+> **Next:** [Chapter 46: Forward+ Rendering](46_ForwardPlusRendering.md)
 
 > **Previous:** [Chapter 44: Light Management & SSBOs](44_LightManagementSSBOs.md)
 
