@@ -10,7 +10,7 @@ Control which fragments survive the pipeline with depth testing, stencil masking
 
 Every frame, your GPU rasterizes thousands of fragments. But not all of them should end up on screen. Two objects might overlap. A back face might be invisible. You might want to highlight a selected object with a glowing outline. The mechanisms that decide which fragments survive are **depth testing**, **stencil testing**, and **face culling**.
 
-Until now, we have relied on OpenGL's default depth test (`GL_LESS`) that was enabled back in Chapter 7. That works for basic scenes, but advanced rendering demands finer control:
+Until now, we have relied on OpenGL's default depth function (`GL_LESS`). `glEnable(GL_DEPTH_TEST)` in `Engine::Init` turns the test on. That works for basic scenes, but advanced rendering demands finer control:
 
 - **Skyboxes** need `GL_LEQUAL` so the box at depth 1.0 passes the test (Chapter 31).
 - **Transparent objects** must disable depth *writing* while keeping depth *testing* (Chapter 33).
@@ -36,7 +36,7 @@ In this chapter, you will add depth function control, stencil buffer operations,
 
 ### The Depth Buffer
 
-The depth buffer (also called the Z-buffer) stores a floating-point depth value for every pixel on screen. When a fragment is rasterized, OpenGL compares its depth against the value already in the buffer. The **depth function** determines whether the fragment passes or is discarded.
+The depth buffer (also called the Z-buffer) stores a depth value between 0.0 (near) and 1.0 (far) for every pixel on screen. When a fragment is rasterized, OpenGL compares its depth against the value already in the buffer. The **depth function** determines whether the fragment passes or is discarded.
 
 ```
 Fragment depth: 0.45
@@ -134,7 +134,7 @@ glStencilMask(0x00);  // No bits writable — stencil buffer is read-only
 
 ### Face Culling
 
-Every triangle has a **winding order** -- the order in which its vertices appear on screen. By convention, counter-clockwise (CCW) winding means the triangle is front-facing. OpenGL can skip back-facing triangles entirely, saving roughly 50% of rasterization work for closed meshes.
+Every triangle has a **winding order** -- the order in which its vertices appear on screen. By convention, counter-clockwise (CCW) winding means the triangle is front-facing. OpenGL can skip back-facing triangles entirely. In a closed mesh that is about half of all triangles, and none of them would be visible anyway.
 
 ```
 Front face (CCW):        Back face (CW):
@@ -156,16 +156,20 @@ Front face (CCW):        Back face (CW):
 > [!TIP]
 > Disable face culling for thin geometry like leaves, cloth, or decals that are visible from both sides. Enable it for solid meshes (cubes, characters, buildings) to improve performance.
 
+> [!NOTE]
+> Culling is off by default, and we leave it off in the Sandbox. It only works if every mesh has the correct winding. The triangles of our `CreatePlane()` are clockwise when you look at them from above, so with culling the ground would disappear.
+
 ---
 
 ## Architecture Overview
 
-In this chapter, we build four pieces:
+In this chapter, we build these pieces:
 
 ```
 Renderer (state management)
 ├── SetDepthFunc()          — Choose comparison function
 ├── SetDepthMask()          — Enable/disable depth writes
+├── SetColorMask()          — Enable/disable color writes
 ├── EnableStencilTest()     — Turn on stencil testing
 ├── DisableStencilTest()    — Turn off stencil testing
 ├── SetStencilFunc()        — Configure stencil comparison
@@ -182,7 +186,12 @@ Framebuffer (depth-stencil attachment)
 Outline Shader
 └── outline.shader           — Minimal solid-color shader
 
+UIManager (widget)
+└── CollapsingHeader()       — Foldable section for the new controls
+
 SandboxApp (integration)
+├── RenderSingleObject()     — Draw one object with the lit shader
+├── RenderSceneObjects()     — Draw all objects
 └── RenderStencilOutline()   — Two-pass stencil outline algorithm
 ```
 
@@ -196,144 +205,123 @@ Add depth, stencil, and face culling control methods to the `Renderer` class. Th
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.h
+```diff
+         void DisablePolygonOffset();
 
-#pragma once
-
-#include "Shader.h"
-#include "VertexArray.h"
-#include "VertexBuffer.h"
-#include "IndexBuffer.h"
-#include "VizEngine/Core.h"
-#include <vector>
-#include <array>
-
-namespace VizEngine
-{
-	class VizEngine_API Renderer
-	{
-	public:
-		void Clear(float clearColor[4]);
-		void ClearDepth();
-		void SetViewport(int x, int y, int width, int height);
-		void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
-
-		// Viewport stack for safe state management
-		void PushViewport();
-		void PopViewport();
-		void GetViewport(int& x, int& y, int& width, int& height) const;
-
-		// Shadow mapping helpers
-		void EnablePolygonOffset(float factor, float units);
-		void DisablePolygonOffset();
-
-		// Depth test control (for post-processing)
-		void EnableDepthTest();
-		void DisableDepthTest();
-
-		// =====================================================================
-		// Chapter 32: Depth & Stencil Testing
-		// =====================================================================
-
-		// Depth function control
-		void SetDepthFunc(unsigned int func);  // GL_LESS, GL_LEQUAL, GL_ALWAYS, etc.
-		void SetDepthMask(bool write);         // Enable/disable depth writing
-
-		// Stencil testing
-		void EnableStencilTest();
-		void DisableStencilTest();
-		void SetStencilFunc(unsigned int func, int ref, unsigned int mask);
-		void SetStencilOp(unsigned int sfail, unsigned int dpfail, unsigned int dppass);
-		void SetStencilMask(unsigned int mask);
-		void ClearStencil();
-
-		// Face culling
-		void EnableFaceCulling();
-		void DisableFaceCulling();
-		void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
-
-		// ...
-	private:
-		std::vector<std::array<int, 4>> m_ViewportStack;
-	};
-}
++        // =====================================================================
++        // Chapter 32: Depth & Stencil Testing
++        // =====================================================================
++
++        // Depth function control
++        void SetDepthFunc(unsigned int func);  // GL_LESS, GL_LEQUAL, GL_ALWAYS, etc.
++        void SetDepthMask(bool write);         // Enable/disable depth writing
++        void SetColorMask(bool write);         // Enable/disable color writing
++
++        // Stencil testing
++        void EnableStencilTest();
++        void DisableStencilTest();
++        void SetStencilFunc(unsigned int func, int ref, unsigned int mask);
++        void SetStencilOp(unsigned int sfail, unsigned int dpfail, unsigned int dppass);
++        void SetStencilMask(unsigned int mask);
++        void ClearStencil();
++
++        // Face culling
++        void EnableFaceCulling();
++        void DisableFaceCulling();
++        void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
++
+         // Viewport stack for safe state management
+         void PushViewport();
 ```
 
 The methods are grouped into three logical sections: **depth control**, **stencil testing**, and **face culling**. Each takes OpenGL enum values directly (`GL_LESS`, `GL_ALWAYS`, etc.) so that the caller has full control without VizEngine needing to define its own enum wrappers.
 
-**Implement in `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.cpp
+```diff
+     {
+         glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+     }
+...
+     }
 
-// =========================================================================
-// Chapter 32: Depth & Stencil Testing
-// =========================================================================
-
-void Renderer::SetDepthFunc(unsigned int func)
-{
-	glDepthFunc(func);
-}
-
-void Renderer::SetDepthMask(bool write)
-{
-	glDepthMask(write ? GL_TRUE : GL_FALSE);
-}
-
-void Renderer::EnableStencilTest()
-{
-	glEnable(GL_STENCIL_TEST);
-}
-
-void Renderer::DisableStencilTest()
-{
-	glDisable(GL_STENCIL_TEST);
-}
-
-void Renderer::SetStencilFunc(unsigned int func, int ref, unsigned int mask)
-{
-	glStencilFunc(func, ref, mask);
-}
-
-void Renderer::SetStencilOp(unsigned int sfail, unsigned int dpfail, unsigned int dppass)
-{
-	glStencilOp(sfail, dpfail, dppass);
-}
-
-void Renderer::SetStencilMask(unsigned int mask)
-{
-	glStencilMask(mask);
-}
-
-void Renderer::ClearStencil()
-{
-	glClear(GL_STENCIL_BUFFER_BIT);
-}
-
-void Renderer::EnableFaceCulling()
-{
-	glEnable(GL_CULL_FACE);
-}
-
-void Renderer::DisableFaceCulling()
-{
-	glDisable(GL_CULL_FACE);
-}
-
-void Renderer::SetCullFace(unsigned int face)
-{
-	glCullFace(face);
-}
++    // =========================================================================
++    // Chapter 32: Depth & Stencil Testing
++    // =========================================================================
++
++    void Renderer::SetDepthFunc(unsigned int func)
++    {
++        glDepthFunc(func);
++    }
++
++    void Renderer::SetDepthMask(bool write)
++    {
++        glDepthMask(write ? GL_TRUE : GL_FALSE);
++    }
++
++    void Renderer::SetColorMask(bool write)
++    {
++        const GLboolean w = write ? GL_TRUE : GL_FALSE;
++        glColorMask(w, w, w, w);
++    }
++
++    void Renderer::EnableStencilTest()
++    {
++        glEnable(GL_STENCIL_TEST);
++    }
++
++    void Renderer::DisableStencilTest()
++    {
++        glDisable(GL_STENCIL_TEST);
++    }
++
++    void Renderer::SetStencilFunc(unsigned int func, int ref, unsigned int mask)
++    {
++        glStencilFunc(func, ref, mask);
++    }
++
++    void Renderer::SetStencilOp(unsigned int sfail, unsigned int dpfail, unsigned int dppass)
++    {
++        glStencilOp(sfail, dpfail, dppass);
++    }
++
++    void Renderer::SetStencilMask(unsigned int mask)
++    {
++        glStencilMask(mask);
++    }
++
++    void Renderer::ClearStencil()
++    {
++        glClear(GL_STENCIL_BUFFER_BIT);
++    }
++
++    void Renderer::EnableFaceCulling()
++    {
++        glEnable(GL_CULL_FACE);
++    }
++
++    void Renderer::DisableFaceCulling()
++    {
++        glDisable(GL_CULL_FACE);
++    }
++
++    void Renderer::SetCullFace(unsigned int face)
++    {
++        glCullFace(face);
++    }
++
+ }  // namespace VizEngine
 ```
 
 > [!NOTE]
-> Notice that `SetDepthMask()` takes a `bool` instead of a raw `GL_TRUE`/`GL_FALSE`. This is a deliberate ergonomic choice -- booleans are clearer at the call site than magic OpenGL constants. The implementation converts to the GL type internally.
+> Notice that `SetDepthMask()` and `SetColorMask()` take a `bool` instead of a raw `GL_TRUE`/`GL_FALSE`. This is a deliberate ergonomic choice -- booleans are clearer at the call site than magic OpenGL constants. The implementation converts to the GL type internally.
 
 Each function is a single OpenGL call. The value of wrapping them is not abstraction for its own sake -- it is **DLL boundary safety**. Without these wrappers, `SandboxApp` would need to link GLAD directly, which creates duplicate OpenGL function pointer state and leads to subtle crashes.
 
 > [!IMPORTANT]
-> The `Clear()` method already clears all three buffers (`GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT`). The `ClearStencil()` method clears *only* the stencil buffer, which is needed mid-frame when you want to reset the stencil mask without affecting color or depth.
+> `Clear()` now clears all three buffers (`GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT`). A clear obeys the write masks, so `SetDepthMask(true)` and `SetStencilMask(0xFF)` must be restored before the next frame starts. The `ClearStencil()` method clears *only* the stencil buffer, which is needed mid-frame when you want to reset the stencil mask without affecting color or depth.
 
 ---
 
@@ -343,70 +331,90 @@ In Chapter 27, we attached separate depth textures using `AttachDepthTexture()`.
 
 **Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.h`:**
 
-Add the new method declaration:
-
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Framebuffer.h
-
-/**
- * Attach a combined depth-stencil texture (Chapter 32).
- * @param texture The texture to attach (format must be GL_DEPTH24_STENCIL8 or GL_DEPTH32F_STENCIL8)
- */
-void AttachDepthStencilTexture(std::shared_ptr<Texture> texture);
+```diff
+ 		/**
++		 * Attach a combined depth-stencil texture (Chapter 32).
++		 * @param texture The texture to attach (format must be GL_DEPTH24_STENCIL8 or GL_DEPTH32F_STENCIL8)
++		 */
++		void AttachDepthStencilTexture(std::shared_ptr<Texture> texture);
++
++		/**
+ 		 * Check if the framebuffer is complete and ready for rendering.
+ 		 * Call this after adding all attachments.
 ```
 
-**Implement in `VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp
+```diff
+ 	}
 
-void Framebuffer::AttachDepthStencilTexture(std::shared_ptr<Texture> texture)
-{
-	if (!texture)
-	{
-		VP_CORE_ERROR("Framebuffer: Cannot attach null depth-stencil texture");
-		return;
-	}
-
-	if (texture->GetWidth() != m_Width || texture->GetHeight() != m_Height)
-	{
-		VP_CORE_WARN("Framebuffer: Depth-stencil texture dimensions ({}x{}) don't match framebuffer ({}x{})",
-			texture->GetWidth(), texture->GetHeight(), m_Width, m_Height);
-	}
-
-	Bind();
-	glFramebufferTexture2D(
-		GL_FRAMEBUFFER,
-		GL_DEPTH_STENCIL_ATTACHMENT,
-		GL_TEXTURE_2D,
-		texture->GetID(),
-		0
-	);
-
-	m_DepthAttachment = texture;
-
-	VP_CORE_INFO("Framebuffer {}: Attached depth-stencil texture {}", m_fbo, texture->GetID());
-}
++	void Framebuffer::AttachDepthStencilTexture(std::shared_ptr<Texture> texture)
++	{
++		if (!texture)
++		{
++			VP_CORE_ERROR("Framebuffer: Cannot attach null depth-stencil texture");
++			return;
++		}
++
++		if (texture->GetWidth() != m_Width || texture->GetHeight() != m_Height)
++		{
++			VP_CORE_WARN("Framebuffer: Depth-stencil texture dimensions ({}x{}) don't match framebuffer ({}x{})",
++				texture->GetWidth(), texture->GetHeight(), m_Width, m_Height);
++		}
++
++		Bind();
++		glFramebufferTexture2D(
++			GL_FRAMEBUFFER,
++			GL_DEPTH_STENCIL_ATTACHMENT,
++			GL_TEXTURE_2D,
++			texture->GetID(),
++			0
++		);
++
++		m_DepthAttachment = texture;
++
++		VP_CORE_INFO("Framebuffer {}: Attached depth-stencil texture {}", m_fbo, texture->GetID());
++	}
++
+ 	bool Framebuffer::IsComplete() const
+ 	{
 ```
 
 The key difference from `AttachDepthTexture()` is the attachment point: `GL_DEPTH_STENCIL_ATTACHMENT` instead of `GL_DEPTH_ATTACHMENT`. This tells OpenGL to use the texture for **both** depth and stencil operations simultaneously.
 
 ### Creating the Depth-Stencil Texture
 
-When you create the texture for this attachment, use the combined format:
+The offscreen framebuffer from Chapter 27 needs the combined format:
 
-```cpp
-// In SandboxApp::OnCreate()
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
-	fbWidth, fbHeight,
-	GL_DEPTH24_STENCIL8,    // Internal format: 24-bit depth + 8-bit stencil
-	GL_DEPTH_STENCIL,       // Format
-	GL_UNSIGNED_INT_24_8    // Data type: packed 24+8
-);
+```diff
+ 		);
 
-m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
+-		// Create depth attachment (Depth24)
++		// Create depth-stencil attachment (depth + stencil for outlines)
+ 		m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
+ 			fbWidth, fbHeight,
+-			GL_DEPTH_COMPONENT24,   // Internal format
+-			GL_DEPTH_COMPONENT,     // Format
+-			GL_FLOAT                // Data type
++			GL_DEPTH24_STENCIL8,    // Internal format: 24-bit depth + 8-bit stencil
++			GL_DEPTH_STENCIL,       // Format
++			GL_UNSIGNED_INT_24_8    // Data type: packed 24+8
+ 		);
+...
+ 		m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
+ 		m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
+-		m_Framebuffer->AttachDepthTexture(m_FramebufferDepth);
++		m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
+
+ 		// Verify framebuffer is complete
 ```
+
+The window needs a stencil buffer too. GLFW asks for 8 stencil bits by default, so the default framebuffer already has one.
+
+> [!IMPORTANT]
+> A `GL_DEPTH24_STENCIL8` texture on `GL_DEPTH_ATTACHMENT` (the old method) gives the framebuffer no stencil buffer. The stencil test then always passes, and stencil operations silently do nothing.
 
 ### Depth-Stencil Format Reference
 
@@ -427,18 +435,11 @@ The stencil outline technique needs a shader that outputs a **solid color** with
 **Create `VizEngine/src/resources/shaders/outline.shader`:**
 
 ```glsl
-// VizEngine/src/resources/shaders/outline.shader
-
 #shader vertex
 #version 460 core
 
 // Chapter 32: Simple solid-color shader for stencil outlines
 layout(location = 0) in vec4 aPos;
-layout(location = 1) in vec3 aNormal;
-layout(location = 2) in vec4 aColor;
-layout(location = 3) in vec2 aTexCoords;
-layout(location = 4) in vec3 aTangent;
-layout(location = 5) in vec3 aBitangent;
 
 uniform mat4 u_Model;
 uniform mat4 u_View;
@@ -465,12 +466,12 @@ void main()
 
 A few things to note about this shader:
 
-- The **vertex shader** still declares all vertex attributes (`aNormal`, `aColor`, `aTexCoords`, `aTangent`, `aBitangent`) even though it only uses `aPos`. This is because the VAO layout is shared with the main PBR shader, and mismatched attribute locations would cause OpenGL errors or garbage data.
+- The **vertex shader** declares only the position. The VAO of our meshes also provides normals, colors and texture coordinates, but a shader may ignore attributes it does not need.
 - The **fragment shader** outputs a single `u_OutlineColor` uniform. This color (typically a bright orange or yellow) is configurable from the ImGui panel.
 - There is no lighting calculation -- the outline should be a flat, unshaded color that stands out clearly against the rendered scene.
 
 > [!NOTE]
-> The outline shader uses the same `#shader vertex` / `#shader fragment` preprocessor format as all other VizEngine shaders. The `Shader` class parser splits on these markers when loading the file (see Chapter 8).
+> The outline shader uses the same `#shader vertex` / `#shader fragment` preprocessor format as all other VizEngine shaders. The `Shader` class parser splits on these markers when loading the file (see Chapter 10).
 
 ---
 
@@ -491,8 +492,10 @@ Pass 1: Mark the Object in the Stencil Buffer
    → On depth+stencil pass, replace stencil with ref (1)
 5. Set depth func: GL_LEQUAL
    → Allow re-rendering at the same depth as the original draw
-6. Render the selected object normally
-7. Restore depth func to GL_LESS
+6. Turn color writes and depth writes off
+   → The object is already on screen, only the stencil buffer may change
+7. Render the selected object with the same shader and matrices
+8. Restore color writes and depth func GL_LESS
 
 Pass 2: Draw the Outline Where Stencil != 1
 ──────────────────────────────────────────────
@@ -500,22 +503,21 @@ Pass 2: Draw the Outline Where Stencil != 1
    → Only draw where stencil is NOT 1 (outside the object)
 2. Set stencil mask: 0x00
    → Don't modify stencil buffer during this pass
-3. Disable depth writes (SetDepthMask(false))
-   → Outline always renders on top, doesn't occlude anything
+3. Keep depth writes off
+   → The outline does not hide anything that is drawn later
 4. Render a scaled-up version of the object with the outline shader
 5. Restore all state
 ```
 
-The result: a colored border appears around the object's silhouette. The border width is controlled by the scale factor -- a scale of `1.05` produces a thin outline, while `1.3` produces a thick one.
+The result: a colored border appears around the object's silhouette. The border width is controlled by the scale factor -- a scale of `1.05` produces a thin outline, while `1.3` produces a thick one. The depth test stays on, so an object in front of the selected one also covers its outline.
 
 ```
 ┌─────────────────────────────┐
 │                             │
-│     ┌───────────────┐       │
-│     │ ░░░░░░░░░░░░░ │       │  ░ = Original object (stencil = 1)
-│     │ ░░░░░░░░░░░░░ │       │  █ = Scaled-up outline (stencil != 1)
-│     │ ░░░░░░░░░░░░░ │       │
-│     └───────────────┘       │
+│     █████████████████       │
+│     █░░░░░░░░░░░░░░░█       │  ░ = Original object (stencil = 1)
+│     █░░░░░░░░░░░░░░░█       │  █ = Scaled-up outline (stencil != 1)
+│     █░░░░░░░░░░░░░░░█       │
 │     █████████████████       │  ← Outline visible only OUTSIDE original
 │                             │
 └─────────────────────────────┘
@@ -523,124 +525,142 @@ The result: a colored border appears around the object's silhouette. The border 
 
 ### Implementation
 
-Add these member variables to `SandboxApp`:
+Add the member variables, and load the outline shader in `OnCreate()`. `m_SelectedObject` already exists: it is the selection of the **Scene Objects** panel from Chapter 24.
 
-```cpp
-// SandboxApp member variables
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Chapter 32: Stencil Outlines
-std::shared_ptr<VizEngine::Shader> m_OutlineShader;
-bool m_EnableOutlines = true;
-glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
-float m_OutlineScale = 1.05f;
-int m_SelectedObject = 0;
+```diff
+ 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
+ 		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
++		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
+ 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+...
+ 	// Assets
+ 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
++	std::shared_ptr<VizEngine::Shader> m_OutlineShader;
+ 	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
+ 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
+...
+ 	std::unique_ptr<VizEngine::Skybox> m_Skybox;
+ 	bool m_ShowSkybox = true;
++
++	// Stencil outlines
++	bool m_EnableOutlines = true;
++	glm::vec4 m_OutlineColor = glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);  // Orange
++	float m_OutlineScale = 1.05f;
+
+ 	// Duck model assets (for spawning)
 ```
 
-Load the outline shader in `OnCreate()`:
+Until now, `m_Scene.Render()` drew all objects in one call. The outline needs to draw **one** object, exactly as the main pass draws it. So the Sandbox gets its own two helpers:
 
-```cpp
-// In SandboxApp::OnCreate()
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
+```diff
+ 	// Helpers
+ 	// =========================================================================
++	// Draw one object with the lit shader
++	void RenderSingleObject(VizEngine::SceneObject& obj, VizEngine::Renderer& renderer)
++	{
++		m_DefaultLitShader->Bind();
++
++		// Matrices
++		glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
++		glm::mat4 mvp = m_Camera.GetViewProjectionMatrix() * model;
++		m_DefaultLitShader->SetMatrix4fv("u_MVP", mvp);
++		m_DefaultLitShader->SetMatrix4fv("u_Model", model);
++
++		// Material
++		m_DefaultLitShader->SetVec4("u_ObjectColor", obj.Color);
++		m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
++
++		auto& texture = obj.TexturePtr ? obj.TexturePtr : m_DefaultTexture;
++		texture->Bind(0);
++		m_DefaultLitShader->SetInt("u_MainTex", 0);
++
++		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
++	}
++
++	// Draw all objects with the lit shader
++	void RenderSceneObjects()
++	{
++		auto& renderer = VizEngine::Engine::Get().GetRenderer();
++
++		for (auto& obj : m_Scene)
++		{
++			if (!obj.Active || !obj.MeshPtr) continue;
++			RenderSingleObject(obj, renderer);
++		}
++	}
++
+ 	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
+ 	{
 ```
 
-Create the framebuffer with a combined depth-stencil attachment:
+`RenderSingleObject()` sets the same uniforms as `Scene::Render()`. The one difference: an object without a texture gets the default texture.
 
-```cpp
-// In SandboxApp::OnCreate()
+Now add the outline pass below them:
 
-int fbWidth = 800;
-int fbHeight = 800;
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Create color attachment (RGBA8)
-m_FramebufferColor = std::make_shared<VizEngine::Texture>(
-	fbWidth, fbHeight,
-	GL_RGBA8,           // Internal format
-	GL_RGBA,            // Format
-	GL_UNSIGNED_BYTE    // Data type
-);
+```diff
+ 	}
 
-// Create depth-stencil attachment (Chapter 32: depth + stencil for outlines)
-m_FramebufferDepth = std::make_shared<VizEngine::Texture>(
-	fbWidth, fbHeight,
-	GL_DEPTH24_STENCIL8,    // Internal format (Chapter 32)
-	GL_DEPTH_STENCIL,       // Format
-	GL_UNSIGNED_INT_24_8    // Data type
-);
-
-// Create framebuffer and attach textures
-m_Framebuffer = std::make_shared<VizEngine::Framebuffer>(fbWidth, fbHeight);
-m_Framebuffer->AttachColorTexture(m_FramebufferColor, 0);
-m_Framebuffer->AttachDepthStencilTexture(m_FramebufferDepth);
-
-// Verify framebuffer is complete
-if (!m_Framebuffer->IsComplete())
-{
-	VP_ERROR("Framebuffer is not complete! Disabling offscreen render.");
-}
-```
-
-> [!IMPORTANT]
-> Note that we use `AttachDepthStencilTexture()` instead of `AttachDepthTexture()`. If you attach a `GL_DEPTH24_STENCIL8` texture to `GL_DEPTH_ATTACHMENT` (the old method), OpenGL will ignore the stencil bits and stencil operations will silently fail.
-
-> [!NOTE]
-> **HDR Pipeline Integration**: If you have the HDR pipeline from Chapter 39, the HDR framebuffer (`m_HDRFramebuffer`) also needs `AttachDepthStencilTexture()` with `GL_DEPTH24_STENCIL8`. Since the stencil outline is rendered within the HDR framebuffer's render pass, both framebuffers must have stencil support for outlines to appear in the final output.
-
-Implement the `RenderStencilOutline()` helper method:
-
-```cpp
-// SandboxApp::RenderStencilOutline() — Chapter 32
-
-void RenderStencilOutline(VizEngine::Renderer& renderer)
-{
-	if (!m_EnableOutlines || !m_OutlineShader) return;
-	if (m_SelectedObject < 0 || m_SelectedObject >= static_cast<int>(m_Scene.Size())) return;
-
-	auto& obj = m_Scene[static_cast<size_t>(m_SelectedObject)];
-	if (!obj.Active || !obj.MeshPtr) return;
-
-	// Pass 1: Fill stencil buffer with 1s where the selected object is
-	renderer.ClearStencil();
-	renderer.EnableStencilTest();
-	renderer.SetStencilFunc(GL_ALWAYS, 1, 0xFF);
-	renderer.SetStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
-	renderer.SetStencilMask(0xFF);
-	renderer.SetDepthFunc(GL_LEQUAL);  // Allow re-rendering at same depth
-
-	// Re-render selected object (writes 1s to stencil where visible)
-	RenderSingleObject(obj, renderer);
-
-	renderer.SetDepthFunc(GL_LESS);  // Restore
-
-	// Pass 2: Render scaled-up outline where stencil != 1
-	renderer.SetStencilFunc(GL_NOTEQUAL, 1, 0xFF);
-	renderer.SetStencilMask(0x00);     // Don't write to stencil
-	renderer.SetDepthMask(false);      // Don't write to depth
-
-	m_OutlineShader->Bind();
-	m_OutlineShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-	m_OutlineShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-	m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
-
-	glm::mat4 scaledModel = glm::scale(
-		obj.ObjectTransform.GetModelMatrix(),
-		glm::vec3(m_OutlineScale)
-	);
-	m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
-
-	obj.MeshPtr->Bind();
-	renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
-
-	// Restore state
-	renderer.SetDepthMask(true);
-	renderer.SetStencilMask(0xFF);
-	renderer.DisableStencilTest();
-}
++	// Draw a colored border around the selected object
++	void RenderStencilOutline(VizEngine::Renderer& renderer)
++	{
++		if (!m_EnableOutlines || !m_OutlineShader) return;
++		if (m_SelectedObject < 0 || m_SelectedObject >= static_cast<int>(m_Scene.Size())) return;
++
++		auto& obj = m_Scene[static_cast<size_t>(m_SelectedObject)];
++		if (!obj.Active || !obj.MeshPtr) return;
++
++		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
++		renderer.ClearStencil();
++		renderer.EnableStencilTest();
++		renderer.SetStencilFunc(GL_ALWAYS, 1, 0xFF);
++		renderer.SetStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
++		renderer.SetStencilMask(0xFF);
++		renderer.SetDepthFunc(GL_LEQUAL);  // Allow re-rendering at same depth
++		renderer.SetColorMask(false);
++		renderer.SetDepthMask(false);
++
++		// Same shader and matrices as the main pass, so the depth values match exactly
++		RenderSingleObject(obj, renderer);
++
++		renderer.SetColorMask(true);
++		renderer.SetDepthFunc(GL_LESS);
++
++		// Pass 2: Render scaled-up outline where stencil != 1
++		renderer.SetStencilFunc(GL_NOTEQUAL, 1, 0xFF);
++		renderer.SetStencilMask(0x00);     // Don't write to stencil
++
++		m_OutlineShader->Bind();
++		m_OutlineShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
++		m_OutlineShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
++		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
++
++		glm::mat4 scaledModel = glm::scale(
++			obj.ObjectTransform.GetModelMatrix(),
++			glm::vec3(m_OutlineScale)
++		);
++		m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
++
++		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
++
++		// Restore state
++		renderer.SetDepthMask(true);
++		renderer.SetStencilMask(0xFF);
++		renderer.DisableStencilTest();
++	}
++
+ 	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
+ 	{
 ```
 
 Let's walk through the critical lines:
 
-1. **`ClearStencil()`** -- Resets the stencil buffer to all zeros. We do this at the start of the outline pass, not at frame start, because `Clear()` already handles it there. The explicit clear here ensures a clean slate even if other stencil operations ran earlier in the frame.
+1. **`ClearStencil()`** -- Resets the stencil buffer to all zeros. `Clear()` already does this at frame start. The explicit clear here ensures a clean slate even if other stencil operations ran earlier in the frame.
 
 2. **`SetStencilFunc(GL_ALWAYS, 1, 0xFF)`** -- Every fragment that passes the depth test will pass the stencil test. The reference value `1` is what gets written to the stencil buffer (via `GL_REPLACE` in the next call).
 
@@ -648,69 +668,156 @@ Let's walk through the critical lines:
 
 4. **`SetDepthFunc(GL_LEQUAL)`** -- The selected object was already drawn during the main scene pass. Its fragments are in the depth buffer at their exact depth values. Using `GL_LESS` would fail (same depth is not less than itself), so we switch to `GL_LEQUAL` to allow the re-render to pass.
 
-5. **`SetStencilFunc(GL_NOTEQUAL, 1, 0xFF)`** -- For Pass 2, only draw where the stencil is *not* 1. This means the outline only appears **outside** the original object silhouette.
+5. **`SetColorMask(false)`** and **`SetDepthMask(false)`** -- The object is already on screen with its final color. Pass 1 may only change the stencil buffer. This matters most for transparent objects (Chapter 33): drawn twice, they would look twice as opaque.
 
-6. **`SetDepthMask(false)`** -- The outline should not write to the depth buffer. This ensures it does not occlude other objects or interfere with subsequent rendering passes.
+6. **`SetStencilFunc(GL_NOTEQUAL, 1, 0xFF)`** -- For Pass 2, only draw where the stencil is *not* 1. This means the outline only appears **outside** the original object silhouette.
 
-7. **`glm::scale(..., glm::vec3(m_OutlineScale))`** -- The outline geometry is a slightly larger version of the original mesh. The scale factor controls the outline thickness. Values between `1.01` and `1.3` work well for most objects.
+7. **Depth writes stay off in Pass 2** -- The outline is a visual aid, not scene geometry, so it does not write to the depth buffer.
+
+8. **`glm::scale(..., glm::vec3(m_OutlineScale))`** -- The outline geometry is a slightly larger version of the original mesh. The scale factor controls the outline thickness. Values between `1.01` and `1.3` work well for most objects.
 
 ### Calling the Outline Pass
 
-Call `RenderStencilOutline()` from `OnRender()` after the main scene and skybox have been drawn:
+In `OnRender()`, use the helpers in both passes, and call `RenderStencilOutline()` after the skybox:
 
-```cpp
-// In SandboxApp::OnRender()
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Render scene objects...
-RenderSceneObjects();
+```diff
+ 			m_Framebuffer->Bind();
+ 			renderer.Clear(m_ClearColor);
+-			m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
++			RenderSceneObjects();
 
-// Render skybox before outlines so outline is visible on top
-if (m_ShowSkybox && m_Skybox)
-{
-	m_Skybox->Render(m_Camera);
-}
+ 			// Skybox after the scene, before Unbind()
+...
+ 				m_Skybox->Render(m_Camera);
+ 			}
++
++			// Outline last, so nothing draws over it
++			RenderStencilOutline(renderer);
 
-// Chapter 32: Stencil Outline Pass (after skybox so outline is visible)
-RenderStencilOutline(renderer);
+ 			m_Framebuffer->Unbind();
+...
+ 		// Render scene to screen (same as framebuffer for demonstration)
+ 		renderer.Clear(m_ClearColor);
+-		m_Scene.Render(renderer, *m_DefaultLitShader, m_Camera);
++		RenderSceneObjects();
+
+ 		// Skybox after the scene
+...
+ 			m_Skybox->Render(m_Camera);
+ 		}
++
++		// Outline last, so nothing draws over it
++		RenderStencilOutline(renderer);
+ 	}
 ```
 
+The shadow pass keeps its `m_Scene.Render()` call with the depth shader.
+
 > [!TIP]
-> Render outlines **after** the skybox. If you render them before, the skybox pass might overwrite the outline fragments in the color buffer (the skybox renders at depth 1.0 and covers the full screen).
+> Render outlines **after** the skybox. The outline does not write depth. Where it stands in front of the sky, the depth buffer still holds 1.0, so a skybox drawn later would pass the depth test and paint over it.
 
 ### ImGui Controls
 
-Add an ImGui panel to control outline parameters:
+The next chapters add more controls to the same panel, so we group them in foldable sections. Add a wrapper for that:
 
-```cpp
-// In SandboxApp::OnImGuiRender()
+**Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
 
-// Chapter 32: Stencil Outlines
-if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
-{
-	uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
-	uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
-	uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
-	uiManager.Text("Outline drawn on: %s",
-		(m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
-			? m_Scene[static_cast<size_t>(m_SelectedObject)].Name.c_str()
-			: "None");
-	uiManager.Text("Toggle: F5");
-}
+```diff
+ 		bool ColorEdit3(const char* label, float* color);
+ 		bool ColorEdit4(const char* label, float* color);
++
++		// Layout
++		bool CollapsingHeader(const char* label);
+
+ 		// Selection
 ```
 
-Add a keyboard toggle:
+**Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
-```cpp
-// In SandboxApp::OnEvent()
+```diff
+ 	}
 
-// F5 toggles Stencil Outlines (Chapter 32)
-if (event.GetKeyCode() == VizEngine::KeyCode::F5 && !event.IsRepeat())
-{
-	m_EnableOutlines = !m_EnableOutlines;
-	VP_INFO("Stencil Outlines: {}", m_EnableOutlines ? "ON" : "OFF");
-	return true;  // Consumed
-}
++	bool UIManager::CollapsingHeader(const char* label)
++	{
++		return ImGui::CollapsingHeader(label);
++	}
++
+ 	bool UIManager::Selectable(const char* label, bool selected)
+ 	{
 ```
+
+Then add a panel that controls the outline parameters:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		uiManager.EndWindow();
++
++		// =========================================================================
++		// OpenGL Essentials Panel
++		// =========================================================================
++		uiManager.StartWindow("OpenGL Essentials");
++
++		if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
++		{
++			uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
++			uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
++			uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
++			uiManager.Text("Outline drawn on: %s",
++				(m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
++					? m_Scene[static_cast<size_t>(m_SelectedObject)].Name.c_str()
++					: "None");
++			uiManager.Text("Toggle: F5");
++		}
++
++		uiManager.EndWindow();
+ 	}
+```
+
+Finally, add a keyboard toggle to the key handler in `OnEvent()`:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 					return true;  // Consumed
+ 				}
++				// F5 toggles Stencil Outlines
++				if (event.GetKeyCode() == VizEngine::KeyCode::F5 && !event.IsRepeat())
++				{
++					m_EnableOutlines = !m_EnableOutlines;
++					VP_INFO("Stencil Outlines: {}", m_EnableOutlines ? "ON" : "OFF");
++					return true;  // Consumed
++				}
+ 				return false;
+ 			}
+```
+
+---
+
+## Step 5: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+1. Click **Cube** in the Scene Objects panel. An orange outline appears around the cube, in the window and in the offscreen preview.
+2. Select the other objects. The outline moves with the selection. At first the ground is selected, so its outline runs along its outer edge.
+3. Move the camera so that another object covers part of the selected one. The outline is hidden there too.
+4. Change the outline color and the scale in **OpenGL Essentials**.
+5. Press **F5**. The outline turns off and on.
+6. Shadows and skybox look the same as before.
 
 ---
 
@@ -718,12 +825,12 @@ if (event.GetKeyCode() == VizEngine::KeyCode::F5 && !event.IsRepeat())
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| **No outline visible** | Stencil buffer not allocated | Use `GL_DEPTH24_STENCIL8` format and `AttachDepthStencilTexture()` |
-| **Outline fills entire object** | Stencil func set to `GL_ALWAYS` in Pass 2 | Ensure Pass 2 uses `GL_NOTEQUAL` |
-| **Outline flickers or Z-fights** | Depth func still `GL_LESS` during re-render | Switch to `GL_LEQUAL` for Pass 1, restore to `GL_LESS` after |
-| **Outline occluded by other objects** | Depth writes enabled during outline pass | Set `SetDepthMask(false)` before drawing the outline |
+| **Outline color covers the whole object** | Framebuffer has no stencil buffer | Use `GL_DEPTH24_STENCIL8` format and `AttachDepthStencilTexture()` |
+| **Outline color covers the whole object** | Pass 1 fails the depth test, so it writes no 1s | Use `GL_LEQUAL` and the same shader and matrices as the main pass |
+| **Selected object disappears** | Color or depth writes still off after Pass 1 | Restore `SetColorMask(true)` before Pass 2, `SetDepthMask(true)` at the end |
+| **Outline hidden by other objects** | The depth test is on in Pass 2 | This is expected. For an outline that shows through, use `SetDepthFunc(GL_ALWAYS)` in Pass 2 |
 | **Outline too thick or thin** | Scale factor too high or low | Adjust `m_OutlineScale` (1.01 = thin, 1.3 = thick) |
-| **Outline appears inside object** | Scale origin not at object center | Ensure the model's pivot point is at its center |
+| **Outline thicker on one side** | Mesh scales from its origin, not from its center | The duck shows this, because its origin is at its feet. Use meshes with a centered origin |
 | **Stencil test does nothing** | Stencil test not enabled | Call `EnableStencilTest()` before stencil operations |
 | **Black screen after stencil pass** | Forgot to restore state | Always restore `SetDepthMask(true)`, `SetStencilMask(0xFF)`, and `DisableStencilTest()` |
 | **Stencil works on screen but not in FBO** | FBO uses depth-only attachment | Use `AttachDepthStencilTexture()` with `GL_DEPTH24_STENCIL8` |
@@ -773,7 +880,7 @@ Switching to `GL_LEQUAL` allows fragments at the same depth to pass. This is nec
 
 ```cpp
 renderer.SetDepthFunc(GL_LEQUAL);
-RenderSingleObject(obj, renderer);  // Re-render for stencil
+RenderSingleObject(obj, renderer);  // Re-render for stencil (color and depth writes off)
 renderer.SetDepthFunc(GL_LESS);     // Restore immediately
 ```
 
@@ -795,9 +902,9 @@ The recommended render order for a frame with outlines:
 1. Clear buffers (color + depth + stencil)
 2. Render opaque scene objects        — depth test ON, depth write ON
 3. Render skybox                      — depth func GL_LEQUAL, depth write OFF
-4. Render stencil outlines            — stencil test ON, depth write OFF
-5. Render transparent objects         — depth test ON, depth write OFF, blending ON
-6. Post-processing                    — fullscreen quad, depth test OFF
+4. Render transparent objects         — depth test ON, depth write OFF, blending ON (Chapter 33)
+5. Render stencil outlines            — stencil test ON, depth write OFF
+6. Post-processing                    — fullscreen quad, depth test OFF (Part XI)
 ```
 
 ---
@@ -808,7 +915,7 @@ The recommended render order for a frame with outlines:
 
 You have:
 
-- Added **depth function control** (`SetDepthFunc`, `SetDepthMask`) to the Renderer
+- Added **depth function control** (`SetDepthFunc`, `SetDepthMask`) and a **color mask** (`SetColorMask`) to the Renderer
 - Implemented **stencil buffer operations** (`EnableStencilTest`, `SetStencilFunc`, `SetStencilOp`, `SetStencilMask`, `ClearStencil`)
 - Added **face culling control** (`EnableFaceCulling`, `DisableFaceCulling`, `SetCullFace`)
 - Created a **combined depth-stencil framebuffer attachment** (`AttachDepthStencilTexture` with `GL_DEPTH24_STENCIL8`)

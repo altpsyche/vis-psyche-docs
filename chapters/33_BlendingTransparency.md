@@ -2,13 +2,13 @@
 
 # Chapter 33: Blending & Transparency
 
-Enable alpha blending in the renderer and implement order-dependent transparency with a two-pass opaque/transparent rendering strategy.
+Enable alpha blending in the renderer and implement order-dependent transparency that draws opaque objects first and transparent objects last.
 
 ---
 
 ## Introduction
 
-So far, every object we render is fully opaque. The fragment shader outputs a color and it completely replaces whatever was in the framebuffer at that pixel. But real scenes contain **translucent** elements: tinted glass, particle effects, holographic UI overlays, volumetric fog, water surfaces, and fading objects.
+So far, every object we render is fully opaque: the engine starts with blending turned off (Chapter 23). The fragment shader outputs a color and it completely replaces whatever was in the framebuffer at that pixel. But real scenes contain **translucent** elements: tinted glass, particle effects, holographic UI overlays, volumetric fog, water surfaces, and fading objects.
 
 **Why blending matters:**
 
@@ -103,84 +103,81 @@ Blending and transparency in VizPsyche spans three layers:
    +-- EnableBlending() / DisableBlending()
    +-- SetBlendFunc(src, dst)
    +-- SetBlendEquation(mode)
-   +-- SetDepthMask(bool)
+   +-- SetDepthMask(bool)            (from Chapter 32)
 
 2. Shader (fragment output)
    +-- FragColor = vec4(result, texColor.a * u_ObjectColor.a)
        (u_ObjectColor is vec4 — alpha already lives in its w component)
 
 3. SandboxApp (rendering strategy)
-   +-- OnRender()
-       +-- Classify objects: opaque (Color.a == 1.0) vs transparent (Color.a < 1.0)
-       +-- Render opaque objects (normal depth test + write)
-       +-- Sort transparent back-to-front, render with blending ON + depth write OFF
+   +-- RenderSceneObjects()          Opaque objects only (Color.a == 1.0)
+   +-- RenderTransparentObjects()    Color.a < 1.0: sort back-to-front,
+   |                                 render with blending ON + depth write OFF
+   +-- OnRender()                    Opaque, skybox, transparent, outline
 ```
 
-Each layer has a single responsibility: the Renderer wraps OpenGL state, the shader uses the alpha that arrives via `u_ObjectColor`, and the application orchestrates the two-pass rendering.
+Each layer has a single responsibility: the Renderer wraps OpenGL state, the shader uses the alpha that arrives via `u_ObjectColor`, and the application decides the drawing order.
 
 ---
 
 ## Step 1: Renderer Blending Methods
 
-The `Renderer` class gets four new methods that wrap the corresponding OpenGL calls. This keeps all raw OpenGL behind the engine's API boundary, which is important for our DLL architecture.
+The `Renderer` class gets four new methods that wrap the corresponding OpenGL calls. The application does not have to call OpenGL functions itself.
 
-**`VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.h
+```diff
+         void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
 
-class VizEngine_API Renderer
-{
-public:
-    // ... existing methods ...
-
-    // =====================================================================
-    // Chapter 33: Blending & Transparency
-    // =====================================================================
-
-    void EnableBlending();
-    void DisableBlending();
-    void SetBlendFunc(unsigned int src, unsigned int dst);
-    void SetBlendEquation(unsigned int mode);
-
-    // ... rest of class ...
-};
++        // =====================================================================
++        // Chapter 33: Blending & Transparency
++        // =====================================================================
++
++        void EnableBlending();
++        void DisableBlending();
++        void SetBlendFunc(unsigned int src, unsigned int dst);
++        void SetBlendEquation(unsigned int mode);
++
+         // Viewport stack for safe state management
+         void PushViewport();
 ```
 
-**`VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Renderer.cpp
+```diff
+     }
 
-// =========================================================================
-// Chapter 33: Blending & Transparency
-// =========================================================================
-
-void Renderer::EnableBlending()
-{
-    glEnable(GL_BLEND);
-}
-
-void Renderer::DisableBlending()
-{
-    glDisable(GL_BLEND);
-}
-
-void Renderer::SetBlendFunc(unsigned int src, unsigned int dst)
-{
-    glBlendFunc(src, dst);
-}
-
-void Renderer::SetBlendEquation(unsigned int mode)
-{
-    glBlendEquation(mode);
-}
++    // =========================================================================
++    // Chapter 33: Blending & Transparency
++    // =========================================================================
++
++    void Renderer::EnableBlending()
++    {
++        glEnable(GL_BLEND);
++    }
++
++    void Renderer::DisableBlending()
++    {
++        glDisable(GL_BLEND);
++    }
++
++    void Renderer::SetBlendFunc(unsigned int src, unsigned int dst)
++    {
++        glBlendFunc(src, dst);
++    }
++
++    void Renderer::SetBlendEquation(unsigned int mode)
++    {
++        glBlendEquation(mode);
++    }
++
+ }  // namespace VizEngine
 ```
 
 Each method is a thin wrapper. `EnableBlending()` activates the blend stage in the OpenGL pipeline. `SetBlendFunc()` configures the source and destination factors. `SetBlendEquation()` sets the mathematical operation (addition, subtraction, etc.).
 
 > [!TIP]
-> Notice that `SetBlendFunc` takes raw `unsigned int` parameters. This lets client code pass OpenGL constants like `GL_SRC_ALPHA` and `GL_ONE_MINUS_SRC_ALPHA` directly. The engine re-exports these constants through the `Commons.h` header.
+> Notice that `SetBlendFunc` takes raw `unsigned int` parameters. This lets client code pass OpenGL constants like `GL_SRC_ALPHA` and `GL_ONE_MINUS_SRC_ALPHA` directly. The Sandbox can use these constants because `VizEngine.h` includes headers that include `glad/glad.h`.
 
 ---
 
@@ -193,7 +190,7 @@ No shader changes needed. The `defaultlit.shader` from Chapter 17 already output
 FragColor = vec4(result, texColor.a * u_ObjectColor.a);
 ```
 
-`u_ObjectColor` is a `vec4`. Its `w` component is the alpha. When `Scene::Render` sets this uniform per-object, it passes the full `obj.Color` vec4 — so `obj.Color.a` flows through automatically.
+`u_ObjectColor` is a `vec4`. Its `w` component is the alpha. When `RenderSingleObject()` sets this uniform per object, it passes the full `obj.Color` vec4 — so `obj.Color.a` flows through automatically.
 
 When `obj.Color.a` is `1.0` (the default), the object is fully opaque. When it is less than `1.0`, the blend stage mixes the fragment with the framebuffer background according to the blend function you configure.
 
@@ -206,12 +203,21 @@ When `obj.Color.a` is `1.0` (the default), the object is fully opaque. When it i
 
 Transparency is controlled through `SceneObject::Color.a`. No extra infrastructure is needed — `Color` is already a `vec4`.
 
-**Set alpha when creating an object:**
+**Set alpha when creating an object.** Add a glass pane at the end of the scene setup in `OnCreate()`:
 
-```cpp
-auto& glass = m_Scene.Add(m_CubeMesh, "GlassPane");
-glass.ObjectTransform.Position = glm::vec3(0.0f, 1.0f, 0.0f);
-glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			VP_ERROR("Failed to load Duck model!");
+ 		}
++
++		// Add a transparent glass pane
++		auto& glass = m_Scene.Add(m_CubeMesh, "Glass Pane");
++		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
++		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
++		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
+
+ 		// =========================================================================
 ```
 
 **The ImGui color editor already includes alpha:**
@@ -221,143 +227,172 @@ glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
 uiManager.ColorEdit4("Color", &obj.Color.x);
 ```
 
-`ColorEdit4` shows an alpha slider. Drag it below 1.0 in the UI and the object becomes transparent on the next frame — no code change needed.
+`ColorEdit4` shows an alpha slider. Once the rendering below is in place, dragging it below 1.0 makes any object transparent on the next frame.
 
 **The alpha flows through automatically:**
 
 ```
-obj.Color.a  →  Scene::Render sets u_ObjectColor = obj.Color  →  shader outputs FragColor.a = texColor.a * u_ObjectColor.a  →  blend stage mixes with framebuffer
+obj.Color.a  →  RenderSingleObject sets u_ObjectColor = obj.Color  →  shader outputs FragColor.a = texColor.a * u_ObjectColor.a  →  blend stage mixes with framebuffer
 ```
 
 The only thing left is to separate opaque and transparent objects at render time so they're drawn in the right order.
 
 ---
 
-## Step 4: Two-Pass Rendering in SandboxApp
+## Step 4: Opaque and Transparent Passes in SandboxApp
 
-Update `OnRender()` in `SandboxApp.cpp` to split rendering into two passes. Classify objects by their `Color.a`, render opaque first, then sort and render transparent with blending.
+Chapter 32 gave us `RenderSceneObjects()`, which draws every object. Let it skip the transparent objects, and add a second helper that draws only those:
 
-**`Sandbox/src/SandboxApp.cpp` — replace the body of `OnRender()`:**
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-void OnRender() override
-{
-    auto& engine   = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
+```diff
+ #include <cstdint>
+ #include <memory>
+ #include <string>
++#include <vector>
 
-    // Set light and camera uniforms
-    m_DefaultLitShader->Bind();
-    m_DefaultLitShader->SetVec3("u_LightDirection", m_Light.GetDirection());
-    m_DefaultLitShader->SetVec3("u_LightAmbient",   m_Light.Ambient);
-    m_DefaultLitShader->SetVec3("u_LightDiffuse",   m_Light.Diffuse);
-    m_DefaultLitShader->SetVec3("u_LightSpecular",  m_Light.Specular);
-    m_DefaultLitShader->SetVec3("u_ViewPos",        m_Camera.GetPosition());
+ class Sandbox : public VizEngine::Application
+ {
+...
+ 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
+ 	}
 
-    renderer.Clear(m_ClearColor);
+-	// Draw all objects with the lit shader
++	// Draw all opaque objects with the lit shader
+ 	void RenderSceneObjects()
+ 	{
+ 		auto& renderer = VizEngine::Engine::Get().GetRenderer();
+...
+ 		for (auto& obj : m_Scene)
+ 		{
+ 			if (!obj.Active || !obj.MeshPtr) continue;
++			if (obj.Color.a < 1.0f) continue;  // Drawn by RenderTransparentObjects()
+ 			RenderSingleObject(obj, renderer);
+ 		}
++	}
++
++	// Draw all transparent objects, farthest first
++	void RenderTransparentObjects()
++	{
++		auto& renderer = VizEngine::Engine::Get().GetRenderer();
++
++		std::vector<size_t> transparentIndices;
++		for (size_t i = 0; i < m_Scene.Size(); i++)
++		{
++			auto& obj = m_Scene[i];
++			if (!obj.Active || !obj.MeshPtr) continue;
++			if (obj.Color.a < 1.0f)
++				transparentIndices.push_back(i);
++		}
++
++		if (transparentIndices.empty()) return;
++
++		// Sort back-to-front
++		glm::vec3 camPos = m_Camera.GetPosition();
++		std::sort(transparentIndices.begin(), transparentIndices.end(),
++			[this, &camPos](size_t a, size_t b) {
++				float distA = glm::length(m_Scene[a].ObjectTransform.Position - camPos);
++				float distB = glm::length(m_Scene[b].ObjectTransform.Position - camPos);
++				return distA > distB;  // Far objects rendered first
++			});
++
++		renderer.EnableBlending();
++		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++		renderer.SetDepthMask(false);  // Test depth, but do not write it
++
++		for (size_t idx : transparentIndices)
++			RenderSingleObject(m_Scene[idx], renderer);
++
++		// Restore default state
++		renderer.SetDepthMask(true);
++		renderer.DisableBlending();
+ 	}
 
-    // =========================================================================
-    // Chapter 33: Two-Pass Rendering
-    // Classify scene objects: opaque (Color.a == 1.0) vs transparent (Color.a < 1.0)
-    // =========================================================================
-    std::vector<size_t> opaqueIndices;
-    std::vector<size_t> transparentIndices;
+ 	// Draw a colored border around the selected object
+```
 
-    for (size_t i = 0; i < m_Scene.Size(); i++)
-    {
-        auto& obj = m_Scene[i];
-        if (!obj.Active || !obj.MeshPtr) continue;
+Now call it in `OnRender()`. Transparent objects come **after** the skybox: the glass must blend with the sky behind it, so the sky has to be there already. The outline stays last.
 
-        if (obj.Color.a < 1.0f)
-            transparentIndices.push_back(i);
-        else
-            opaqueIndices.push_back(i);
-    }
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // Pass 1: Opaque objects — normal depth test + depth write
-    for (size_t idx : opaqueIndices)
-    {
-        auto& obj  = m_Scene[idx];
-        glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-        m_DefaultLitShader->SetMatrix4fv("u_Model", model);
-        m_DefaultLitShader->SetMatrix4fv("u_MVP",   m_Camera.GetViewProjectionMatrix() * model);
-        m_DefaultLitShader->SetVec4("u_ObjectColor", obj.Color);
-        m_DefaultLitShader->SetFloat("u_Roughness",  obj.Roughness);
+```diff
+ 			}
 
-        if (obj.TexturePtr)
-            obj.TexturePtr->Bind(0);
-        m_DefaultLitShader->SetInt("u_MainTex", 0);
++			// Transparent objects blend with everything behind them
++			RenderTransparentObjects();
++
+ 			// Outline last, so nothing draws over it
+ 			RenderStencilOutline(renderer);
+...
+ 			m_Skybox->Render(m_Camera);
+ 		}
++
++		// Transparent objects blend with everything behind them
++		RenderTransparentObjects();
 
-        renderer.Draw(obj.MeshPtr->GetVertexArray(),
-                      obj.MeshPtr->GetIndexBuffer(),
-                      *m_DefaultLitShader);
-    }
+ 		// Outline last, so nothing draws over it
+```
 
-    // Pass 2: Transparent objects — sort back-to-front, blend ON, depth write OFF
-    if (!transparentIndices.empty())
-    {
-        glm::vec3 camPos = m_Camera.GetPosition();
-        std::sort(transparentIndices.begin(), transparentIndices.end(),
-            [this, &camPos](size_t a, size_t b) {
-                float distA = glm::length(m_Scene[a].ObjectTransform.Position - camPos);
-                float distB = glm::length(m_Scene[b].ObjectTransform.Position - camPos);
-                return distA > distB;  // Far objects rendered first
-            });
+With blending available, the outline can use its alpha too:
 
-        renderer.EnableBlending();
-        renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        renderer.SetDepthMask(false);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-        for (size_t idx : transparentIndices)
-        {
-            auto& obj  = m_Scene[idx];
-            glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-            m_DefaultLitShader->SetMatrix4fv("u_Model", model);
-            m_DefaultLitShader->SetMatrix4fv("u_MVP",   m_Camera.GetViewProjectionMatrix() * model);
-            m_DefaultLitShader->SetVec4("u_ObjectColor", obj.Color);  // .a drives alpha
-            m_DefaultLitShader->SetFloat("u_Roughness",  obj.Roughness);
+```diff
+ 		m_OutlineShader->SetMatrix4fv("u_Model", scaledModel);
 
-            if (obj.TexturePtr)
-                obj.TexturePtr->Bind(0);
-            m_DefaultLitShader->SetInt("u_MainTex", 0);
++		// Blend, so the alpha of the outline color works
++		renderer.EnableBlending();
++		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++
+ 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
 
-            renderer.Draw(obj.MeshPtr->GetVertexArray(),
-                          obj.MeshPtr->GetIndexBuffer(),
-                          *m_DefaultLitShader);
-        }
+ 		// Restore state
++		renderer.DisableBlending();
+ 		renderer.SetDepthMask(true);
+ 		renderer.SetStencilMask(0xFF);
+```
 
-        // Restore default state
-        renderer.SetDepthMask(true);
-        renderer.DisableBlending();
-    }
-}
+Finally, add a short hint to the **OpenGL Essentials** panel:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		}
+
++		if (uiManager.CollapsingHeader("Transparency (Ch 33)"))
++		{
++			uiManager.Text("Set alpha < 1.0 via Color in Scene Objects.");
++			uiManager.Text("Transparent objects are sorted back-to-front.");
++		}
++
+ 		uiManager.EndWindow();
+ 	}
 ```
 
 The alpha flows from `obj.Color.a` → `u_ObjectColor.w` → `FragColor.a` → blend stage. No extra material system required.
+
+The shadow pass still draws all objects, so the glass casts a full shadow. A shadow map stores only depth, not how much light passes through.
 
 ---
 
 ## The Transparency Sorting Algorithm Explained
 
-The sorting algorithm in `RenderSceneObjects()` deserves a closer look. Here is what happens step by step:
+The code in these two helpers deserves a closer look. Here is what happens step by step:
 
 ### 1. Classification
 
 ```cpp
 if (obj.Color.a < 1.0f)
     transparentIndices.push_back(i);
-else
-    opaqueIndices.push_back(i);
 ```
 
-Every active object is classified as either opaque (`alpha == 1.0`) or transparent (`alpha < 1.0`). We collect indices rather than copying objects, keeping the operation lightweight.
+Every active object is either opaque (`alpha == 1.0`) or transparent (`alpha < 1.0`). `RenderSceneObjects()` skips the transparent ones, `RenderTransparentObjects()` collects them. We collect indices rather than copying objects, keeping the operation lightweight.
 
 ### 2. Opaque Pass
 
 ```cpp
-for (size_t idx : opaqueIndices)
-{
-    RenderSingleObject(m_Scene[idx], renderer);
-}
+if (obj.Color.a < 1.0f) continue;
+RenderSingleObject(obj, renderer);
 ```
 
 Opaque objects are rendered first, in any order, with the default depth test (`GL_LESS`) and depth writing enabled. After this pass, the depth buffer contains the correct depths for all opaque surfaces.
@@ -394,9 +429,6 @@ Three state changes are critical here:
 
 The depth mask is the subtle but crucial part. Depth testing remains enabled so that transparent objects are correctly occluded by opaque objects in front of them. But depth writing is disabled so that transparent objects do not occlude each other -- if Glass A is at depth 5 and Glass B is at depth 10, we want both to be visible, not have Glass A's depth reject Glass B.
 
-> [!NOTE]
-> **Two-Pass Depth Pattern**: This structure — write depth in pass 1, read-only in pass 2 — is the same principle as shadow mapping (Chapter 29). In that chapter, pass 1 renders the scene from the light's perspective to a shadow FBO (depth writes enabled), and pass 2 reads that depth texture without writing. Both techniques rely on precise depth mask state to prevent artifacts. If you've already implemented Chapter 29, this two-pass pattern should feel familiar.
-
 ### 5. State Restoration
 
 ```cpp
@@ -404,30 +436,34 @@ renderer.SetDepthMask(true);
 renderer.DisableBlending();
 ```
 
-After rendering all transparent objects, we restore the default state so that subsequent rendering passes (skybox, outlines, UI) are not affected.
+After rendering all transparent objects, we restore the default state so that everything drawn later is not affected. Without `SetDepthMask(true)`, even the next `Clear()` could not reset the depth buffer.
 
 ---
 
-## Setting Object Transparency at Runtime
+## Step 5: Build and Run
 
-The ImGui panel in the Sandbox already uses `ColorEdit4()` which includes an alpha slider:
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
 
-```cpp
-// Sandbox/src/SandboxApp.cpp (in OnImGuiRender, Scene Objects panel)
-
-uiManager.ColorEdit4("Color", &obj.Color.x);
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
 ```
 
-Since `obj.Color` is a `glm::vec4`, the fourth component (`obj.Color.a`) is the alpha. When you drag the alpha slider below 1.0 in the color editor, the object immediately becomes transparent and is routed through the blending pass on the next frame.
+1. A tinted glass pane turns in the middle of the scene. The duck and the skybox are visible through it.
+2. Select the pyramid and lower the alpha in **Color**. It becomes transparent too. Move the camera to the other side: the drawing order follows the camera, so pane and pyramid still blend correctly.
+3. Select the glass pane. Its outline appears, and the glass inside keeps its color.
+4. Lower the alpha of the outline color in **OpenGL Essentials**. The outline becomes translucent.
+5. Shadows, skybox, and the previews (**F2**, **F3**) still work.
 
-You can also set transparency programmatically when creating objects:
-
-```cpp
-// Example: Creating a transparent object
-auto& glass = m_Scene.Add(m_CubeMesh, "GlassPane");
-glass.ObjectTransform.Position = glm::vec3(0.0f, 1.0f, 0.0f);
-glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
-```
+> [!NOTE]
+> In the offscreen preview the glass can look slightly different. Blending also changes the alpha stored in the framebuffer texture, and ImGui uses that alpha when it draws the image.
 
 ---
 
@@ -436,11 +472,11 @@ glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | **Transparent objects invisible** | Blending not enabled | Ensure `EnableBlending()` is called before drawing transparent objects |
-| **Transparent objects flicker / z-fight** | Depth writing enabled during blend pass | Call `SetDepthMask(false)` before the transparent pass |
-| **Transparent objects occlude each other** | Wrong sort order | Sort back-to-front (`distA > distB`, not `<`) |
+| **Transparent objects hide each other** | Depth writing enabled during blend pass | Call `SetDepthMask(false)` before the transparent pass |
+| **Overlapping glass has wrong colors** | Wrong sort order | Sort back-to-front (`distA > distB`, not `<`) |
 | **Transparent objects not occluded by opaque** | Depth testing disabled | Keep `glDepthFunc(GL_LESS)` active; only disable depth *writing* |
 | **Opaque objects drawn with blending** | Forgot to classify or disable blending | Ensure opaque pass runs with blending off; transparent pass re-enables it |
-| **Black fringes around transparent edges** | Blend func not set correctly | Use `GL_SRC_ALPHA` / `GL_ONE_MINUS_SRC_ALPHA` for standard alpha blending |
+| **Glass is not see-through to the sky** | Skybox drawn after the transparent objects | Draw opaque objects, skybox, transparent objects, in this order |
 | **Blending state leaks to other passes** | State not restored after transparent pass | Always call `DisableBlending()` and `SetDepthMask(true)` after the pass |
 | **Objects pop between opaque/transparent** | Alpha toggling at threshold boundary | Use a small epsilon or hysteresis; `alpha < 1.0f` is the standard test |
 
@@ -450,7 +486,7 @@ glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
 
 ### 1. Always Render Opaque First
 
-Opaque objects fill the depth buffer. This allows transparent objects to be correctly depth-tested against them. Never interleave opaque and transparent draw calls.
+Opaque objects fill the depth buffer. This allows transparent objects to be correctly depth-tested against them. The skybox belongs to this group as well. Never interleave opaque and transparent draw calls.
 
 ### 2. Disable Depth Writing for Transparent Objects
 
@@ -458,7 +494,7 @@ Use `SetDepthMask(false)` during the transparent pass. Transparent fragments sho
 
 ### 3. Keep Depth Testing Enabled
 
-Disabling depth testing entirely (`DisableDepthTest()`) during the transparent pass would cause transparent objects to draw on top of opaque objects that are in front of them. Only disable depth *writing*, not depth *testing*.
+Disabling depth testing entirely (`glDisable(GL_DEPTH_TEST)`) during the transparent pass would cause transparent objects to draw on top of opaque objects that are in front of them. Only disable depth *writing*, not depth *testing*.
 
 ### 4. Restore State After Blending
 
@@ -469,7 +505,7 @@ renderer.SetDepthMask(true);
 renderer.DisableBlending();
 ```
 
-Other rendering passes (skybox, stencil outlines, post-processing) depend on the default state.
+Other rendering passes (shadows, stencil outlines, and later post-processing) depend on the default state.
 
 ### 5. Sort by Distance, Not Depth
 
@@ -509,7 +545,7 @@ The per-frame sort is `O(n log n)` where `n` is the number of transparent object
 You have:
 - Added `EnableBlending()`, `DisableBlending()`, `SetBlendFunc()`, and `SetBlendEquation()` to the Renderer
 - Understood that `defaultlit.shader` already supports alpha via `u_ObjectColor.a` — no shader changes needed
-- Split `OnRender()` into two passes: opaque first, then transparent back-to-front
+- Split the scene drawing into two passes: opaque first, then, after the skybox, transparent back-to-front
 - Added back-to-front sorting for transparent objects using the painter's algorithm
 - Properly managed depth mask state to avoid transparent-on-transparent occlusion errors
 
@@ -519,6 +555,6 @@ Any object in the scene can now be made transparent by setting its `Color.a` bel
 
 ## What's Next
 
-In **Chapter 34: Normal Mapping**, we'll add tangent-space normal maps to our PBR pipeline, giving flat surfaces the illusion of fine geometric detail without adding extra polygons.
+In **Chapter 34: Normal Mapping**, we'll add tangent-space normal maps to our lit shader, giving flat surfaces the illusion of fine geometric detail without adding extra polygons.
 
 > **Previous:** [Chapter 32: Depth & Stencil Testing](32_DepthStencilTesting.md) | **Next:** [Chapter 34: Normal Mapping](34_NormalMapping.md)
