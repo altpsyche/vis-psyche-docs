@@ -75,7 +75,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 ### Part XII: Multi-Path Rendering & Screen-Space Effects
 - [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
 - [Chapter 44: Light Management & SSBOs](44_LightManagementSSBOs.md)
-- Chapter 45: Depth & Normal Prepass (planned)
+- [Chapter 45: Depth & Normal Prepass](45_DepthNormalPrepass.md)
 - Chapter 46: Forward+ Rendering (planned)
 - Chapter 47: Deferred Rendering (planned)
 - Chapter 48: SSAO (planned)

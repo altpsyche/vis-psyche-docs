@@ -49,6 +49,7 @@ chapters:
   - chapters/42b_glTFMaterialMaps.md
   - chapters/43_SceneRendererArchitecture.md
   - chapters/44_LightManagementSSBOs.md
+  - chapters/45_DepthNormalPrepass.md
 
 appendices:
   - chapters/A_Reference.md

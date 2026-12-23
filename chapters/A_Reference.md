@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 44, VizPsyche has:
+As of Chapter 45, VizPsyche has:
 
 ### Core Systems
 - CMake build system (cross-platform ready)
@@ -67,13 +67,15 @@ As of Chapter 44, VizPsyche has:
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: shadow pass → render path → skybox → stencil outlines → post-processing
+- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing
 - RenderPath — abstract strategy interface (Forward now; Forward+ and Deferred are planned)
 - ForwardRenderPath — concrete forward rendering implementation
 - ShadowPass — shadow map generation from directional light perspective
+- DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
+- PrepassOutput — depth + normal textures from DepthNormalPrepass (struct from Ch43, filled since Ch45)
 - RenderPathType — enum for runtime render path switching (Forward / ForwardPlus / Deferred)
 
 ### GUI
@@ -143,7 +145,7 @@ As of Chapter 44, VizPsyche has:
 | `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch43) |
-| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35) |
+| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35), ClearColor (Ch45) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
@@ -162,10 +164,11 @@ As of Chapter 44, VizPsyche has:
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur + composite (Ch40) |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → render path → skybox → outlines → post-process (Ch43) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
+| `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
@@ -184,6 +187,8 @@ As of Chapter 44, VizPsyche has:
 | `resources/shaders/defaultlit.shader` | Cook-Torrance PBR with IBL and shadows |
 | `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
 | `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
+| `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
+| `resources/shaders/depth_normal_instanced.shader` | Depth and normal prepass for instanced objects (Ch45) |
 | `resources/shaders/outline.shader` | Stencil-based object outline |
 | `resources/shaders/instanced.shader` | Hardware-instanced PBR variant |
 | `resources/shaders/equirect_to_cube.shader` | Equirectangular HDR → cubemap |
@@ -302,7 +307,7 @@ VizEngine (namespace)
 │   ├── Framebuffer: Bind(), Unbind(), AttachColorTexture(),
 │   │     AttachDepthTexture(), AttachDepthStencilTexture(),
 │   │     SetDrawBuffers() [Ch43], IsComplete()
-│   ├── Renderer: Clear(), Draw(), DrawInstanced(), SetViewport(),
+│   ├── Renderer: Clear(), ClearColor() [Ch45], Draw(), DrawInstanced(), SetViewport(),
 │   │     SetDepthFunc(), SetDepthMask(), SetColorMask() [Ch32],
 │   │     EnableStencilTest(), SetStencilFunc/Op/Mask(), ClearStencil() [Ch32],
 │   │     EnableFaceCulling(), SetCullFace() [Ch32], EnableBlending(), SetBlendFunc() [Ch33],
@@ -350,7 +355,9 @@ VizEngine (namespace)
 │   │   ├── Set*() — shader, material, IBL, lights, skybox, outlines, post-process
 │   │   ├── GetPostProcess() → PostProcessPipeline*
 │   │   ├── GetLightManager() → LightManager* [Ch44]
-│   │   └── GetShadowPass() → ShadowPass*
+│   │   ├── GetShadowPass() → ShadowPass*
+│   │   ├── SetEnableDepthPrepass(), GetEnableDepthPrepass() [Ch45]
+│   │   └── GetDepthPrepass() → DepthNormalPrepass* [Ch45]
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
@@ -367,6 +374,12 @@ VizEngine (namespace)
 │   │   ├── ShadowPass(resolution = 2048)
 │   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
 │   │   ├── IsValid(), GetResolution(), GetShadowMap()
+│   │
+│   ├── DepthNormalPrepass [Ch45]
+│   │   ├── DepthNormalPrepass(width, height, depthTexture)
+│   │   ├── Process(scene, camera, renderer, drawInstanced = true) → PrepassOutput
+│   │   ├── OnResize(width, height, depthTexture)
+│   │   └── IsValid(), GetNormalTexture()
 │   │
 │   ├── LightManager [Ch44]
 │   │   ├── AddPointLight(), ClearPointLights(), GetPointLightCount()
@@ -421,7 +434,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. Only `RenderPathType::Forward` exists as of Chapter 44; the other two types log a warning and fall back to it.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. Only `RenderPathType::Forward` exists as of Chapter 45; the other two types log a warning and fall back to it.
 
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
@@ -456,6 +469,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
 | RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -511,6 +525,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - Shared mesh geometry via `shared_ptr` (multiple objects, one GPU upload)
 - Hardware instancing for large object counts via `SceneObject.InstanceCount` (Ch35)
 - HDR framebuffer avoids precision loss in intermediate render passes (Ch39)
+- Optional depth prepass, so hidden fragments are rejected before shading (Ch45)
 - PBR material system eliminates redundant shader state changes via `Bind()` (Ch42)
 
 ### Current Limitations (appropriate for learning)
@@ -518,7 +533,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - No frustum culling (all scene objects submitted every frame)
 - No draw call batching
 - No LOD (Level of Detail)
-- One active render path at a time (Forward only as of Ch44; Forward+ and Deferred are planned for later in Part XII)
+- One active render path at a time (Forward only as of Ch45; Forward+ and Deferred are planned for later in Part XII)
 
 ---
 
@@ -633,6 +648,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Normal, metallic-roughness and occlusion maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
 | SceneRenderer, RenderPath, ShadowPass, PostProcessPipeline | [43 Scene Renderer Architecture](43_SceneRendererArchitecture.md) |
 | ShaderStorageBuffer, LightManager, instanced shadows | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
+| DepthNormalPrepass, early-Z, `invariant gl_Position` | [45 Depth & Normal Prepass](45_DepthNormalPrepass.md) |
 
 ---
 

@@ -1261,7 +1261,7 @@ Chapter 44 removes the light cap from the forward path. The same SSBO binding po
 
 Before those advanced paths, **Chapter 45: Depth & Normal Prepass** adds an optional geometry pass that writes depth before the main render. Forward+ requires it; it also enables screen-space effects (SSAO, SSR) that need a camera-space depth buffer before shading begins.
 
-> **Next:** Chapter 45: Depth & Normal Prepass (planned)
+> **Next:** [Chapter 45: Depth & Normal Prepass](45_DepthNormalPrepass.md)
 
 > **Previous:** [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
 
