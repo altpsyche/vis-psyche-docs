@@ -149,7 +149,7 @@ void main()
     // Normalize normal (interpolation can denormalize)
     vec3 norm = normalize(v_Normal);
 
-    // Light direction (pointing FROM light TO fragment)
+    // Direction from the fragment towards the light (opposite of the light's direction)
     vec3 lightDir = normalize(-u_LightDirection);
 
     // === AMBIENT ===
@@ -190,29 +190,104 @@ void main()
 
 ---
 
-## Step 3: Set Light Uniforms
+## Step 3: Set the Per-Object Uniforms
 
-```cpp
-DirectionalLight light;
-light.Direction = glm::vec3(-0.5f, -1.0f, -0.3f);
-light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
-light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
-light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
+The new shader needs two more values for each object: the model matrix, for world-space positions and normals, and the roughness.
 
-// In render loop
-defaultLitShader.Bind();
-defaultLitShader.SetVec3("u_LightDirection", light.GetDirection());
-defaultLitShader.SetVec3("u_LightAmbient", light.Ambient);
-defaultLitShader.SetVec3("u_LightDiffuse", light.Diffuse);
-defaultLitShader.SetVec3("u_LightSpecular", light.Specular);
-defaultLitShader.SetVec3("u_ViewPos", camera.GetPosition());
+**Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
 
-// Scene::Render sets u_Roughness per object automatically
-scene.Render(renderer, defaultLitShader, camera);
+```diff
+             shader.SetMatrix4fv("u_MVP", mvp);
++            shader.SetMatrix4fv("u_Model", model);
+             shader.SetVec4("u_ObjectColor", obj.Color);
++            shader.SetFloat("u_Roughness", obj.Roughness);
+```
+
+---
+
+## Step 4: Update CMakeLists.txt
+
+**Update `VizEngine/CMakeLists.txt`:**
+
+```diff
+     src/VizEngine/Core/SceneObject.h
++    src/VizEngine/Core/Light.h
+     # GUI headers
+```
+
+---
+
+## Step 5: Set Light Uniforms
+
+The light and the camera position are the same for every object, so we set them once per frame, before `Scene::Render()`.
+
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
+
+```diff
+ #include "OpenGL/Texture.h"
+ #include "Core/Camera.h"
++#include "Core/Light.h"
+ #include "Core/Mesh.h"
+ #include "Core/Scene.h"
+...
+         {
+             ImGui::ColorEdit4("Color", &obj.Color.r);
++            ImGui::SliderFloat("Roughness", &obj.Roughness, 0.0f, 1.0f);
+             ImGui::Checkbox("Active", &obj.Active);
+         }
+...
+         // Load the shader
+-        Shader shader("resources/shaders/unlit.shader");
++        Shader defaultLitShader("resources/shaders/defaultlit.shader");
++
++        // Create the light
++        DirectionalLight light;
++        light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
++        light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
++        light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
++        light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
+
+         // Load the default texture and give it to every object without one
+...
+                 scene[i].ObjectTransform.Rotation.y += 0.5f * deltaTime;
+
++            // Set light uniforms
++            defaultLitShader.Bind();
++            defaultLitShader.SetVec3("u_LightDirection", light.GetDirection());
++            defaultLitShader.SetVec3("u_LightAmbient", light.Ambient);
++            defaultLitShader.SetVec3("u_LightDiffuse", light.Diffuse);
++            defaultLitShader.SetVec3("u_LightSpecular", light.Specular);
++            defaultLitShader.SetVec3("u_ViewPos", camera.GetPosition());
++
+             // Render the scene
+-            scene.Render(renderer, shader, camera);
++            scene.Render(renderer, defaultLitShader, camera);
+
+             // UI panels, drawn on top of the scene
 ```
 
 > [!NOTE]
-> **Scene::Render Update**: You should also update `Scene::Render()` in `Scene.cpp` to set `u_Model` (for world-space normals) and `u_Roughness` per object. The full implementation is shown in the application code.
+> `Direction` is the way the light travels. Our camera looks along +Z, so a light with a positive Z shines on the sides that we see.
+
+---
+
+## Step 6: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The sides of the cube and the pyramid now have different brightness, and it changes as they turn. Move the **Roughness** slider in the Inspector to change the highlight.
 
 ---
 
@@ -222,8 +297,8 @@ scene.Render(renderer, defaultLitShader, camera);
 |-------------|-------------------|------------|
 | 1.0 | 8 | Very matte |
 | 0.5 | 132 | Default |
-| 0.2 | 211 | Glossy |
-| 0.0 | 256 | Mirror-like |
+| 0.2 | 206 | Glossy |
+| 0.0 | 256 | Small, sharp highlight |
 
 `SceneObject::Roughness` starts at `0.5f`. Adjust per object for the desired look.
 

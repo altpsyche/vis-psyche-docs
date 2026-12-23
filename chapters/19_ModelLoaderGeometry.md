@@ -85,7 +85,7 @@ The only difference from what you might write naturally is the `class ModelLoade
 
 ## Step 2: Create Model.cpp — accessor helpers
 
-**Create `VizEngine/src/VizEngine/Core/Model.cpp`:**
+`Model.cpp` is long, so we write it in four parts. Each part goes below the previous one in the same file.
 
 Start with the includes and three small helper functions. The first two (`GetDirectory`, `GetFilename`) parse file paths. The third (`EndsWith`) detects `.glb` vs `.gltf` extension.
 
@@ -105,7 +105,9 @@ const unsigned char* GetBufferData(const tinygltf::Model& model, int accessorInd
 
 That works for well-formed files. glTF files from the wild are not guaranteed to be well-formed. A negative `bufferView` index, a buffer offset past the end of the buffer, interleaved data with a stride our code doesn't handle — all of these crash or corrupt silently if unchecked. Because this data comes from external files rather than our own code, we validate before we dereference.
 
-The template parameter `T` makes the cast explicit at the call site — `GetBufferData<float>` for positions and normals, which makes it immediately obvious what type is expected:
+The template parameter `T` makes the cast explicit at the call site — `GetBufferData<float>` for positions and normals, which makes it immediately obvious what type is expected.
+
+**Create `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Core/Model.cpp
@@ -118,8 +120,8 @@ The template parameter `T` makes the cast explicit at the call site — `GetBuff
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE_WRITE
 #include "tiny_gltf.h"
 
+#include <cstdint>
 #include <filesystem>
-#include <cmath>
 
 namespace VizEngine
 {
@@ -248,6 +250,8 @@ namespace VizEngine
 
 Still inside `Model.cpp`, define `Model::ModelLoader` and its `Load` entry point. The constructor takes a raw pointer to the `Model` being built — ModelLoader exists only during the load call and writes directly into the model's private members.
 
+**Continue `VizEngine/src/VizEngine/Core/Model.cpp`:**
+
 ```cpp
     //==========================================================================
     // ModelLoader — inner class definition (Model.h only forward-declares this)
@@ -334,6 +338,8 @@ Still inside `Model.cpp`, define `Model::ModelLoader` and its `Load` entry point
 This is the core of the chapter. Each glTF mesh contains one or more primitives — each primitive is a single draw call. We iterate all primitives, extract vertex attributes into a `std::vector<Vertex>`, build the index list, and hand both to `Mesh`.
 
 POSITION is the only required glTF attribute. NORMAL and TEXCOORD_0 are optional — our Blinn-Phong shader needs both, so we extract them when present and fall back to safe defaults when not.
+
+**Continue `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
 ```cpp
     void Model::ModelLoader::LoadMeshes(const tinygltf::Model& gltfModel)
@@ -467,7 +473,9 @@ POSITION is the only required glTF attribute. NORMAL and TEXCOORD_0 are optional
 
 ## Step 5: LoadIndices
 
-glTF allows index buffers to use three different integer widths: `uint8` for small meshes (< 256 vertices), `uint16` for typical meshes (< 65536 vertices), and `uint32` for large ones. Our `Mesh` uses `unsigned int` throughout, so we promote each type uniformly:
+glTF allows index buffers to use three different integer widths: `uint8` for small meshes (< 256 vertices), `uint16` for typical meshes (< 65536 vertices), and `uint32` for large ones. Our `Mesh` uses `unsigned int` throughout, so we promote each type uniformly. This part also closes the namespace.
+
+**Continue `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
 ```cpp
     void Model::ModelLoader::LoadIndices(
@@ -548,47 +556,74 @@ glTF allows index buffers to use three different integer widths: `uint8` for sma
 
 ## Step 6: Update CMakeLists.txt
 
-**Modify `VizEngine/CMakeLists.txt`:**
+**Update `VizEngine/CMakeLists.txt`:**
 
-In `VIZENGINE_SOURCES`, add:
-
-```cmake
-src/VizEngine/Core/Model.cpp
-```
-
-In `VIZENGINE_HEADERS`, add:
-
-```cmake
-src/VizEngine/Core/Model.h
+```diff
+     src/VizEngine/Core/TinyGLTF.cpp
++    src/VizEngine/Core/Model.cpp
+...
+     src/VizEngine/Core/Light.h
++    src/VizEngine/Core/Model.h
 ```
 
 `tinygltf` include path was already added in Chapter 18. No change needed there.
 
 ---
 
-## Usage Example
+## Step 7: Add the Duck to the Scene
 
-```cpp
-// Load a glTF binary model
-auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-if (!duck)
-{
-    VP_CORE_ERROR("Failed to load model");
-    return;
-}
+```diff
+ #include "Core/Light.h"
+ #include "Core/Mesh.h"
++#include "Core/Model.h"
+ #include "Core/Scene.h"
+ #include "GUI/UIManager.h"
+...
+         cube.ObjectTransform.Scale = glm::vec3(2.0f);
+         cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
++
++        // Load a glTF model and add each of its meshes to the scene
++        auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
++        if (duck)
++        {
++            for (size_t i = 0; i < duck->GetMeshCount(); i++)
++            {
++                auto& duckObj = scene.Add(duck->GetMeshes()[i], "Duck");
++                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
++                duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
++            }
++        }
++        else
++        {
++            VP_CORE_ERROR("Failed to load the duck model");
++        }
 
-VP_CORE_INFO("Duck: {} mesh(es)", duck->GetMeshCount());
-
-// Add each mesh to the scene
-for (size_t i = 0; i < duck->GetMeshCount(); i++)
-{
-    auto& obj = scene.Add(duck->GetMeshes()[i], "Duck");
-    obj.ObjectTransform.Scale = glm::vec3(0.01f);  // glTF uses meters — scale down
-}
+         // Create the camera: above the scene, 10 units in front of it, looking slightly down
 ```
 
-The duck renders lit by `defaultlit.shader` with correct normals from the glTF file. The material is the scene object's default color for now — Chapter 20 will replace that with the glTF material.
+**Why the scale of 0.01?** The duck's vertices are in centimeters. The file has a node that scales them to meters, but our loader reads only the meshes and not the nodes. So we apply the scale ourselves.
+
+---
+
+## Step 8: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The duck stands between the camera and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It still shows the default checker texture. Chapter 20 will replace that with the glTF material.
 
 ---
 
@@ -599,7 +634,7 @@ The duck renders lit by `defaultlit.shader` with correct normals from the glTF f
 | Returns `nullptr` | File not found | Path is relative to the executable, not the project root |
 | Correct shape, flat shading | glTF file missing NORMAL | Regenerate normals in your DCC tool and re-export |
 | Correct shape, all same UV | glTF file missing TEXCOORD_0 | Check export settings in Blender/Maya — enable UV export |
-| Wrong scale | glTF uses meters | Scale by 0.01 for centimeter-scale assets |
+| Wrong scale | The loader ignores the scale in glTF nodes | Set `ObjectTransform.Scale` (0.01 for centimeter-scale assets) |
 | Load succeeds but `GetMeshCount()` is 0 | All primitives were non-triangle | Check export: ensure triangulate is enabled |
 
 ---

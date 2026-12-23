@@ -11,9 +11,11 @@ Add **tinygltf** to load 3D models in the glTF format. This chapter covers the f
 ### Step 1: Add Submodule
 
 ```bash
-cd VizPsyche
 git submodule add https://github.com/syoyo/tinygltf.git VizEngine/vendor/tinygltf
+git -C VizEngine/vendor/tinygltf checkout v2.9.7
 ```
+
+The second command selects a release of version 2. The newest version of tinygltf has a different API and does not have the `tiny_gltf.h` that we use.
 
 ### Step 2: Create TinyGLTF.cpp
 
@@ -45,18 +47,69 @@ tinygltf is header-only but needs implementation defines in one file.
 
 ### Step 3: Update CMakeLists.txt
 
-```cmake
-set(VIZENGINE_SOURCES
-    # ... existing ...
-    src/VizEngine/Core/TinyGLTF.cpp    # NEW
-)
+**Update `VizEngine/CMakeLists.txt`:**
 
-target_include_directories(VizEngine
-    PRIVATE
-        # ... existing ...
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/tinygltf
-)
+```diff
+     src/VizEngine/Core/Scene.cpp
++    src/VizEngine/Core/TinyGLTF.cpp
+     # GUI
+...
+         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui/backends
++        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/tinygltf
+ )
 ```
+
+---
+
+### Step 4: Get a Sample Model
+
+The next chapters load `Duck.glb`, a textured model from the Khronos glTF sample repository. Download only this file:
+
+```bash
+# Windows (PowerShell)
+mkdir VizEngine\assets\gltf-samples\Models\Duck\glTF-Binary
+curl.exe -L -o VizEngine\assets\gltf-samples\Models\Duck\glTF-Binary\Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+
+# Linux
+mkdir -p VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary
+curl -L -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+```
+
+> [!NOTE]
+> You can instead add the whole repository as a submodule, at the same path. It has many more models, but it is a very large download:
+>
+> `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
+
+Good starter models:
+- `Duck.glb` — Simple textured model
+- `Box.glb` — Minimal cube
+- `Lantern.glb` — Multiple materials
+
+### Step 5: Copy the Model
+
+The program looks for files next to the executable, so the build must copy the model there, as it does with the resources.
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources"
+         "${SANDBOX_OUTPUT_DIR}/resources"
++    # Copy glTF sample assets (only Duck for now to save space)
++    COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
++    COMMAND ${CMAKE_COMMAND} -E copy
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary/"
+     VERBATIM
+ )
+```
+
+### Step 6: Build
+
+```bash
+cmake --build build
+```
+
+The program looks the same as before. After the build, `Duck.glb` is in the `assets` folder next to the executable.
 
 ---
 
@@ -105,6 +158,8 @@ glTF Document
 ---
 
 ## Loading with tinygltf
+
+The next two sections show how the library works. You do not need to add this code, because Chapter 19 builds the real loader.
 
 ```cpp
 #include "tiny_gltf.h"
@@ -162,26 +217,12 @@ const float* positions = reinterpret_cast<const float*>(
 
 ---
 
-## Sample Models
-
-Add the Khronos glTF sample repository:
-
-```bash
-git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples
-```
-
-Good starter models:
-- `Duck.glb` — Simple textured model
-- `Box.glb` — Minimal cube
-- `Lantern.glb` — Multiple materials
-
----
-
 ## Common Issues
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | "Failed to load" | Wrong path | Check file path relative to exe |
+| `tiny_gltf.h` not found | Newest tinygltf version | Check out `v2.9.7` as in Step 1 |
 | Missing textures | Textures not embedded | Use .glb or fix paths |
 | Wrong scale | Model units | Scale transform (glTF uses meters) |
 

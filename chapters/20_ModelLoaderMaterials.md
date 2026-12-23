@@ -2,15 +2,15 @@
 
 # Chapter 20: Model Loader (Materials)
 
-Chapter 19 gave us geometry — the duck renders with correct shape and Blinn-Phong lighting. Every mesh still uses the scene object's default gray because we haven't taught the loader to read material data. This chapter does that.
+Chapter 19 gave us geometry — the duck renders with correct shape and Blinn-Phong lighting. Every mesh still uses the scene object's default color and texture because we haven't taught the loader to read material data. This chapter does that.
 
-glTF stores a base color, a shininess-equivalent, and a texture for each material. Our Blinn-Phong shader already has uniforms for all three. By the end of this chapter, loading a model applies its actual material — the duck renders yellow.
+glTF stores a base color, a roughness, and a texture for each material. Our Blinn-Phong shader already has uniforms for all three. By the end of this chapter, loading a model applies its actual material — the duck renders yellow.
 
 ---
 
 ## What glTF gives us at this stage
 
-Every glTF material has a `pbrMetallicRoughness` block. That name will matter in Chapter 36 when we study physically-based rendering. For now, two values from it are immediately useful:
+Every glTF material has a `pbrMetallicRoughness` block. That name will matter in Chapter 36 when we study physically-based rendering. For now, two values from it are immediately useful, together with one texture:
 
 **`baseColorFactor`** — RGBA color multiplied against the base texture. A white `(1, 1, 1, 1)` means the texture is used as-is. A colored factor tints it.
 
@@ -68,7 +68,7 @@ Simple. Every field maps directly to a uniform the current shader already accept
 
 Add material members and `GetMaterialForMesh` alongside the geometry members from Chapter 19:
 
-**Modify `VizEngine/src/VizEngine/Core/Model.h`:**
+**Replace `VizEngine/src/VizEngine/Core/Model.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Core/Model.h
@@ -134,199 +134,329 @@ namespace VizEngine
 
 Add the static default material, `GetMaterialForMesh`, and `LoadMaterials` to `Model.cpp`.
 
-First, the static default and the accessor (these go near the top of the file, after the file-path helpers):
+First, the static default and the accessor. They go near the top of the file, after the file-path helpers:
 
-```cpp
-    Material Model::s_DefaultMaterial = Material(glm::vec4(0.8f, 0.8f, 0.8f, 1.0f));
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-    const Material& Model::GetMaterialForMesh(size_t meshIndex) const
-    {
-        if (meshIndex < m_MeshMaterialIndices.size())
-        {
-            size_t matIdx = m_MeshMaterialIndices[meshIndex];
-            if (matIdx < m_Materials.size())
-                return m_Materials[matIdx];
-        }
-        return s_DefaultMaterial;
-    }
+```diff
+ #include <cstdint>
+ #include <filesystem>
++#include <unordered_map>
+...
+         return str.compare(str.size() - suffix.size(), suffix.size(), suffix) == 0;
+     }
+
++    //==========================================================================
++    // Materials
++    //==========================================================================
++    Material Model::s_DefaultMaterial = Material(glm::vec4(0.8f, 0.8f, 0.8f, 1.0f));
++
++    const Material& Model::GetMaterialForMesh(size_t meshIndex) const
++    {
++        if (meshIndex < m_MeshMaterialIndices.size())
++        {
++            size_t matIdx = m_MeshMaterialIndices[meshIndex];
++            if (matIdx < m_Materials.size())
++                return m_Materials[matIdx];
++        }
++        return s_DefaultMaterial;
++    }
++
+     //==========================================================================
+     // Accessor helpers
 ```
 
-Update the `ModelLoader` class definition to declare the new methods:
+Declare the new methods in the `ModelLoader` class, and a cache for the textures:
 
-```cpp
-    class Model::ModelLoader
-    {
-    public:
-        static std::unique_ptr<Model> Load(const std::string& filepath);
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-    private:
-        ModelLoader(Model* model, const std::string& filepath)
-            : m_Model(model), m_Directory(GetDirectory(filepath)) {}
+```diff
+         {}
 
-        void LoadMaterials(const tinygltf::Model& gltfModel);
-        void LoadMeshes(const tinygltf::Model& gltfModel);
-        void LoadIndices(const tinygltf::Model& gltfModel,
-                         const tinygltf::Accessor& accessor,
-                         std::vector<unsigned int>& indices);
++        void LoadMaterials(const tinygltf::Model& gltfModel);
+         void LoadMeshes(const tinygltf::Model& gltfModel);
+         void LoadIndices(const tinygltf::Model& gltfModel,
+                          const tinygltf::Accessor& accessor,
+                          std::vector<unsigned int>& indices);
 
-        std::shared_ptr<Texture> LoadTexture(const tinygltf::Model& gltfModel,
-                                              int textureIndex);
-
-        Model*      m_Model;
-        std::string m_Directory;
-
-        // Multiple materials can reference the same image — load each once.
-        std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
-    };
++        std::shared_ptr<Texture> LoadTexture(const tinygltf::Model& gltfModel,
++                                             int textureIndex);
++
+         Model*      m_Model;
+         std::string m_Directory;
++
++        // Multiple materials can reference the same texture — load each once.
++        std::unordered_map<int, std::shared_ptr<Texture>> m_TextureCache;
+     };
 ```
 
 Update `ModelLoader::Load` to call `LoadMaterials` before `LoadMeshes`. Material indices in `LoadMeshes` are validated against `m_Materials.size()`, so the vector must be populated first:
 
-```cpp
-        ModelLoader modelLoader(model.get(), filepath);
-        modelLoader.LoadMaterials(gltfModel);  // fills m_Materials — must run before LoadMeshes
-        modelLoader.LoadMeshes(gltfModel);
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
+
+```diff
+         ModelLoader modelLoader(model.get(), filepath);
++        modelLoader.LoadMaterials(gltfModel);  // fills m_Materials — must run before LoadMeshes
+         modelLoader.LoadMeshes(gltfModel);
 ```
 
-Now the implementation of `LoadMaterials`:
+Now the implementation of `LoadMaterials`. Put it above `LoadMeshes`:
 
-```cpp
-    void Model::ModelLoader::LoadMaterials(const tinygltf::Model& gltfModel)
-    {
-        for (const auto& gltfMat : gltfModel.materials)
-        {
-            Material material;
-            material.Name = gltfMat.name.empty() ? "Material" : gltfMat.name;
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-            const auto& pbr = gltfMat.pbrMetallicRoughness;
-
-            // Base color
-            material.BaseColor = glm::vec4(
-                static_cast<float>(pbr.baseColorFactor[0]),
-                static_cast<float>(pbr.baseColorFactor[1]),
-                static_cast<float>(pbr.baseColorFactor[2]),
-                static_cast<float>(pbr.baseColorFactor[3])
-            );
-
-            // glTF roughnessFactor maps directly to our u_Roughness uniform.
-            // The shader converts roughness → shininess internally.
-            material.Roughness = static_cast<float>(pbr.roughnessFactor);
-
-            // Base color texture
-            if (pbr.baseColorTexture.index >= 0)
-                material.BaseColorTexture = LoadTexture(gltfModel, pbr.baseColorTexture.index);
-
-            m_Model->m_Materials.push_back(std::move(material));
-        }
-
-        // Always have at least one material so LoadMeshes can safely index into m_Materials.
-        if (m_Model->m_Materials.empty())
-            m_Model->m_Materials.push_back(Model::s_DefaultMaterial);
-    }
-```
-
----
-
-## Step 4: LoadTexture
-
-glTF images are either embedded in the binary (`.glb`) or referenced by a relative path (`.gltf`). tinygltf handles both cases: for embedded images it decodes the pixel data into `image.image`; for external files it sets `image.uri` and leaves decoding to us.
-
-```cpp
-    std::shared_ptr<Texture> Model::ModelLoader::LoadTexture(
-        const tinygltf::Model& gltfModel, int textureIndex)
-    {
-        if (textureIndex < 0 ||
-            textureIndex >= static_cast<int>(gltfModel.textures.size()))
-            return nullptr;
-
-        // Return cached texture if already loaded
-        auto it = m_TextureCache.find(textureIndex);
-        if (it != m_TextureCache.end())
-            return it->second;
-
-        const auto& texture = gltfModel.textures[textureIndex];
-
-        if (texture.source < 0 ||
-            texture.source >= static_cast<int>(gltfModel.images.size()))
-            return nullptr;
-
-        const auto& image = gltfModel.images[texture.source];
-        std::shared_ptr<Texture> tex;
-
-        if (!image.image.empty())
-        {
-            // Embedded image (GLB) — pixel data already decoded by tinygltf
-            tex = std::make_shared<Texture>(
-                image.image.data(),
-                image.width,
-                image.height,
-                image.component
-            );
-            VP_CORE_TRACE("Loaded embedded texture: {}x{}", image.width, image.height);
-        }
-        else if (!image.uri.empty())
-        {
-            // External image (GLTF) — path is relative to the model directory
-            std::string fullPath = m_Directory.empty()
-                ? image.uri
-                : m_Directory + "/" + image.uri;
-
-            tex = std::make_shared<Texture>(fullPath);
-            VP_CORE_TRACE("Loaded external texture: {}", image.uri);
-        }
-
-        if (tex)
-            m_TextureCache[textureIndex] = tex;
-
-        return tex;
-    }
+```diff
++    void Model::ModelLoader::LoadMaterials(const tinygltf::Model& gltfModel)
++    {
++        for (const auto& gltfMat : gltfModel.materials)
++        {
++            Material material;
++            material.Name = gltfMat.name.empty() ? "Material" : gltfMat.name;
++
++            const auto& pbr = gltfMat.pbrMetallicRoughness;
++
++            // Base color
++            material.BaseColor = glm::vec4(
++                static_cast<float>(pbr.baseColorFactor[0]),
++                static_cast<float>(pbr.baseColorFactor[1]),
++                static_cast<float>(pbr.baseColorFactor[2]),
++                static_cast<float>(pbr.baseColorFactor[3])
++            );
++
++            // glTF roughnessFactor maps directly to our u_Roughness uniform.
++            // The shader converts roughness → shininess internally.
++            material.Roughness = static_cast<float>(pbr.roughnessFactor);
++
++            // Base color texture
++            if (pbr.baseColorTexture.index >= 0)
++                material.BaseColorTexture = LoadTexture(gltfModel, pbr.baseColorTexture.index);
++
++            m_Model->m_Materials.push_back(std::move(material));
++        }
++
++        // Always have at least one material so LoadMeshes can safely index into m_Materials.
++        if (m_Model->m_Materials.empty())
++            m_Model->m_Materials.push_back(Model::s_DefaultMaterial);
++    }
++
+     void Model::ModelLoader::LoadMeshes(const tinygltf::Model& gltfModel)
 ```
 
 ---
 
-## Step 5: Track material indices in LoadMeshes
+## Step 4: A Texture from Memory
+
+Until now, `Texture` can only load a file. The image of a `.glb` model is already in memory, so `Texture` needs a second constructor that takes raw pixels.
+
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
+
+```diff
+         // Load from file
+         Texture(const std::string& path);
++
++        // Create from raw pixel data (for embedded textures in glTF)
++        Texture(const unsigned char* data, int width, int height, int channels = 4);
++
+         ~Texture();
+```
+
+The body is like the first constructor without the file loading. The format depends on the number of channels.
+
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
+
+```diff
++    Texture::Texture(const unsigned char* data, int width, int height, int channels)
++        : m_texture(0), m_FilePath("embedded"), m_LocalBuffer(nullptr),
++          m_Width(width), m_Height(height), m_BPP(channels)
++    {
++        if (!data || width <= 0 || height <= 0 || channels <= 0)
++        {
++            VP_CORE_ERROR("Failed to create texture from raw data: invalid parameters");
++            return;
++        }
++
++        glGenTextures(1, &m_texture);
++        glBindTexture(GL_TEXTURE_2D, m_texture);
++
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
++
++        // Determine format based on channels
++        GLenum internalFormat = GL_RGBA8;
++        GLenum dataFormat = GL_RGBA;
++
++        if (channels == 3)
++        {
++            internalFormat = GL_RGB8;
++            dataFormat = GL_RGB;
++        }
++        else if (channels == 2)
++        {
++            internalFormat = GL_RG8;
++            dataFormat = GL_RG;
++        }
++        else if (channels == 1)
++        {
++            internalFormat = GL_R8;
++            dataFormat = GL_RED;
++        }
++        else if (channels != 4)
++        {
++            VP_CORE_WARN("Unsupported channel count: {}, defaulting to RGBA", channels);
++        }
++
++        glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, m_Width, m_Height, 0, dataFormat, GL_UNSIGNED_BYTE, data);
++        glGenerateMipmap(GL_TEXTURE_2D);
++        glBindTexture(GL_TEXTURE_2D, 0);
++    }
++
+     Texture::~Texture()
+     {
+```
+
+> [!NOTE]
+> This constructor does not flip the image. glTF puts UV (0, 0) at the first pixel of the image, and OpenGL puts it at the first pixel of the uploaded data, so they already agree.
+
+---
+
+## Step 5: LoadTexture
+
+glTF images are either embedded in the binary (`.glb`) or referenced by a relative path (`.gltf`). tinygltf handles both cases and puts the decoded pixels in `image.image`. For an external file it also stores the path in `image.uri`. If there are no pixels but there is a path, we try to load the file ourselves.
+
+Put this function between `LoadMaterials` and `LoadMeshes`:
+
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
+
+```diff
++    std::shared_ptr<Texture> Model::ModelLoader::LoadTexture(
++        const tinygltf::Model& gltfModel, int textureIndex)
++    {
++        if (textureIndex < 0 ||
++            textureIndex >= static_cast<int>(gltfModel.textures.size()))
++            return nullptr;
++
++        // Return cached texture if already loaded
++        auto it = m_TextureCache.find(textureIndex);
++        if (it != m_TextureCache.end())
++            return it->second;
++
++        const auto& texture = gltfModel.textures[textureIndex];
++
++        if (texture.source < 0 ||
++            texture.source >= static_cast<int>(gltfModel.images.size()))
++            return nullptr;
++
++        const auto& image = gltfModel.images[texture.source];
++        std::shared_ptr<Texture> tex;
++
++        if (!image.image.empty())
++        {
++            // Pixel data already decoded by tinygltf
++            tex = std::make_shared<Texture>(
++                image.image.data(),
++                image.width,
++                image.height,
++                image.component
++            );
++            VP_CORE_TRACE("Loaded glTF texture: {}x{}", image.width, image.height);
++        }
++        else if (!image.uri.empty())
++        {
++            // Not decoded: try the file. The path is relative to the model directory
++            std::string fullPath = m_Directory.empty()
++                ? image.uri
++                : m_Directory + "/" + image.uri;
++
++            tex = std::make_shared<Texture>(fullPath);
++            VP_CORE_TRACE("Loaded external texture: {}", image.uri);
++        }
++
++        if (tex)
++            m_TextureCache[textureIndex] = tex;
++
++        return tex;
++    }
++
+     void Model::ModelLoader::LoadMeshes(const tinygltf::Model& gltfModel)
+```
+
+---
+
+## Step 6: Track material indices in LoadMeshes
 
 Each glTF primitive carries a `material` index (-1 means none). After pushing the mesh, record which material it uses:
 
-**In `LoadMeshes`, after `m_Model->m_Meshes.push_back(...)`:**
+**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
-```cpp
-                m_Model->m_Meshes.push_back(std::make_shared<Mesh>(vertices, indices));
-
-                size_t materialIndex = 0;
-                if (primitive.material >= 0)
-                {
-                    size_t matIdx = static_cast<size_t>(primitive.material);
-                    if (matIdx < m_Model->m_Materials.size())
-                        materialIndex = matIdx;
-                    else
-                        VP_CORE_WARN("Material index {} out of bounds, using default", matIdx);
-                }
-                m_Model->m_MeshMaterialIndices.push_back(materialIndex);
+```diff
+                 m_Model->m_Meshes.push_back(std::make_shared<Mesh>(vertices, indices));
++
++                size_t materialIndex = 0;
++                if (primitive.material >= 0)
++                {
++                    size_t matIdx = static_cast<size_t>(primitive.material);
++                    if (matIdx < m_Model->m_Materials.size())
++                        materialIndex = matIdx;
++                    else
++                        VP_CORE_WARN("Material index {} out of bounds, using default", matIdx);
++                }
++                m_Model->m_MeshMaterialIndices.push_back(materialIndex);
+             }
 ```
 
 ---
 
-## Usage Example
+## Step 7: Update CMakeLists.txt
 
-```cpp
-auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
+**Update `VizEngine/CMakeLists.txt`:**
 
-if (!duck) return;
-
-for (size_t i = 0; i < duck->GetMeshCount(); i++)
-{
-    auto& obj = scene.Add(duck->GetMeshes()[i], "Duck");
-    obj.ObjectTransform.Scale = glm::vec3(0.01f);
-
-    const auto& mat = duck->GetMaterialForMesh(i);
-    obj.Color      = mat.BaseColor;
-    obj.Roughness  = mat.Roughness;
-    obj.TexturePtr = mat.BaseColorTexture;  // nullptr if no texture
-}
+```diff
+     src/VizEngine/Core/Model.h
++    src/VizEngine/Core/Material.h
+     # GUI headers
 ```
 
-The duck renders yellow with its embedded texture and a shininess derived from its glTF roughness value.
+---
+
+## Step 8: Use the Material
+
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
+
+```diff
+                 duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
+                 duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
++
++                // Copy the glTF material to the scene object
++                const auto& material = duck->GetMaterialForMesh(i);
++                duckObj.Color = material.BaseColor;
++                duckObj.Roughness = material.Roughness;
++                duckObj.TexturePtr = material.BaseColorTexture;  // nullptr if no texture
+             }
+         }
+```
+
+A mesh without a texture gets the default texture, as before.
+
+---
+
+## Step 9: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value.
 
 ---
 
