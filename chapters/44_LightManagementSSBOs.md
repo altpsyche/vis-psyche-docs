@@ -8,7 +8,7 @@ Replace raw light pointer arrays with a `LightManager` that owns its data and st
 
 ## Introduction
 
-In **Chapter 43**, we extracted the rendering pipeline into a composable `SceneRenderer`. The result was clean at the orchestration level—but light data was left in its original form from the early Blinn-Phong days:
+In **Chapter 42b**, we gave every glTF object its material maps. In **Chapter 43**, we extracted the rendering pipeline into a composable `SceneRenderer`. The result was clean at the orchestration level—but light data was left in its original form from the early Blinn-Phong days:
 
 ```cpp
 // SceneRenderer.h — Chapter 43
@@ -82,8 +82,8 @@ Before writing code, it helps to know exactly what an SSBO is and why it fits th
 
 | Mechanism | Size Limit | Writable from Shader | Variable-length array | Use case |
 |---|---|---|---|---|
-| Uniform variables | ~64 KB | No | No (fixed at compile time) | Per-frame scalars, matrices |
-| Uniform Buffer Object (UBO) | ~64 KB | No | No | Shared constant data across shaders |
+| Uniform variables | At least 1024 `float` values per shader stage | No | No (fixed at compile time) | Per-frame scalars, matrices |
+| Uniform Buffer Object (UBO) | ≥16 KB guaranteed, often 64 KB | No | No | Shared constant data across shaders |
 | **Shader Storage Buffer (SSBO)** | ≥128 MB guaranteed | Yes | **Yes** (`T array[]`) | Large, variable-length data |
 
 Point lights are the canonical SSBO use case: the count varies, the data is large enough to stress UBO limits in complex scenes, and the shader only needs to read it.
@@ -115,7 +115,7 @@ As long as both sides use the same integer, the GPU knows which buffer to read.
 
 Create the RAII wrapper. It mirrors `VertexBuffer` (Chapter 9): generate on construction, delete on destruction, no copying.
 
-**Create** `VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.h`:
+**Create `VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.h
@@ -169,7 +169,7 @@ namespace VizEngine
          */
         void Bind(unsigned int bindingPoint) const;
 
-        void Unbind() const;
+        void Unbind(unsigned int bindingPoint) const;
 
         unsigned int GetID() const { return m_ssbo; }
 
@@ -180,7 +180,7 @@ namespace VizEngine
 }
 ```
 
-**Create** `VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.cpp`:
+**Create `VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/OpenGL/ShaderStorageBuffer.cpp
@@ -225,9 +225,11 @@ namespace VizEngine
 
     void ShaderStorageBuffer::SetData(const void* data, size_t size)
     {
+        if (size == 0) return;
+
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, m_ssbo);
 
-        if (size <= m_allocatedSize)
+        if (m_allocatedSize > 0 && size <= m_allocatedSize)
         {
             // Reuse existing allocation — no realloc overhead.
             glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, (GLsizeiptr)size, data);
@@ -247,9 +249,9 @@ namespace VizEngine
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, m_ssbo);
     }
 
-    void ShaderStorageBuffer::Unbind() const
+    void ShaderStorageBuffer::Unbind(unsigned int bindingPoint) const
     {
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, bindingPoint, 0);
     }
 }
 ```
@@ -289,9 +291,11 @@ GLSL's `std430` packing defines precise alignment rules for every type:
 | `vec2` | 8 |
 | `vec3` | **16** (rounded up) |
 | `vec4` | 16 |
-| `struct` | max member alignment, rounded to 16 |
+| `struct` | the largest alignment of its members |
 
-The key trap: **`vec3` has 16-byte alignment**. If you declare a GLSL struct with a `vec3` field, the GPU expects it at a 16-byte boundary, with 4 bytes of implicit padding after it. A C++ `glm::vec3` is only 12 bytes—so if you just `memcpy` a `glm::vec3` array, the GPU reads garbage.
+The size of a struct is rounded up to a multiple of its alignment, so that every array element starts correctly. The other buffer layout, `std140`, rounds the alignment of structs and arrays up to 16 bytes in addition. `std430` does not.
+
+The key trap: **`vec3` has 16-byte alignment**. If you declare a GLSL struct with a `vec3` field, the GPU expects it at a 16-byte boundary, and a second `vec3` after it starts 16 bytes later, not 12. A C++ `glm::vec3` is only 12 bytes—so if you just `memcpy` a `glm::vec3` array, the GPU reads garbage.
 
 ### The solution: vec4 instead of vec3
 
@@ -338,7 +342,7 @@ The `static_assert` turns a silent runtime misread into a compile error. If you 
 
 `LightManager` owns the lights, manages a dirty flag, and drives the `ShaderStorageBuffer`.
 
-**Create** `VizEngine/src/VizEngine/Renderer/LightManager.h`:
+**Create `VizEngine/src/VizEngine/Renderer/LightManager.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/LightManager.h
@@ -369,14 +373,13 @@ namespace VizEngine
     struct GPUPointLight
     {
         glm::vec4 Position;   // xyz = world position, w unused
-        glm::vec4 Color;      // xyz = diffuse radiance, w unused
+        glm::vec4 Color;      // xyz = diffuse radiance,  w unused
         float Constant;
         float Linear;
         float Quadratic;
         float _pad = 0.0f;
     };
-    static_assert(sizeof(GPUPointLight) == 48,
-        "GPUPointLight must be 48 bytes for std430 compatibility");
+    static_assert(sizeof(GPUPointLight) == 48, "GPUPointLight must be 48 bytes for std430 compatibility");
 
     /**
      * LightManager owns the scene's lights and handles GPU upload.
@@ -402,6 +405,7 @@ namespace VizEngine
         void AddPointLight(const PointLight& light);
         void ClearPointLights();
         void SetDirectionalLight(const DirectionalLight& light);
+        void ClearDirectionalLight();
 
         // =====================================================================
         // Accessors
@@ -440,14 +444,13 @@ namespace VizEngine
 }
 ```
 
-**Create** `VizEngine/src/VizEngine/Renderer/LightManager.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/LightManager.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/LightManager.cpp
 // Chapter 44: Light Management & SSBOs
 
 #include "LightManager.h"
-#include "VizEngine/Log.h"
 
 namespace VizEngine
 {
@@ -475,6 +478,13 @@ namespace VizEngine
         m_Dirty = true;
     }
 
+    void LightManager::ClearDirectionalLight()
+    {
+        m_HasDirLight = false;
+        m_DirLight = DirectionalLight{};
+        m_Dirty = true;
+    }
+
     void LightManager::Upload()
     {
         if (!m_Dirty)
@@ -496,8 +506,8 @@ namespace VizEngine
             for (const auto& pl : m_PointLights)
             {
                 GPUPointLight g;
-                g.Position  = glm::vec4(pl.Position, 0.0f);
-                g.Color     = glm::vec4(pl.Diffuse,  0.0f);  // PBR uses diffuse as radiance
+                g.Position  = glm::vec4(pl.Position,  0.0f);
+                g.Color     = glm::vec4(pl.Diffuse,   0.0f);  // PBR uses diffuse as radiance
                 g.Constant  = pl.Constant;
                 g.Linear    = pl.Linear;
                 g.Quadratic = pl.Quadratic;
@@ -545,104 +555,162 @@ Uploading a single zeroed element is a belt-and-suspenders measure — the buffe
 
 ### RenderPassData
 
-Replace the four raw pointer light fields with a single `LightManager*` forward declaration.
+Replace the four raw pointer light fields with a single `LightManager*`. A forward declaration is enough. The one of `DirectionalLight` goes away, since only the raw pointer field needed it:
 
-**Modify** `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:
+**Update `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:**
 
-```cpp
-// Forward declaration — no include needed
-class LightManager;
+```diff
+ // VizEngine/src/VizEngine/Renderer/RenderPassData.h
+ // Chapter 43: Shared data structures for the multi-pass rendering pipeline.
++// Chapter 44: Light data replaced with LightManager pointer (SSBO-backed).
 
-// In RenderPassData struct:
+ #pragma once
+...
+ 	class Skybox;
+ 	class FullscreenQuad;
+-	struct DirectionalLight;
++	class LightManager;
 
-// Before:
-DirectionalLight* DirLight = nullptr;
-glm::vec3* PointLightPositions = nullptr;
-glm::vec3* PointLightColors = nullptr;
-int PointLightCount = 0;
+ 	/**
+...
+ 		float IBLIntensity = 0.3f;
 
-// After:
-LightManager* Lights = nullptr;
+-		// Light data (forward path uses these directly)
+-		DirectionalLight* DirLight = nullptr;
+-		glm::vec3* PointLightPositions = nullptr;
+-		glm::vec3* PointLightColors = nullptr;
+-		int PointLightCount = 0;
++		// Light data — LightManager owns lights + SSBO (Chapter 44).
++		// Upload() and Bind() called by SceneRenderer before Execute().
++		LightManager* Lights = nullptr;
+
+ 		// Lower hemisphere fallback
 ```
-
-The `DirectionalLight` forward declaration can also be removed now since it was only needed for the raw pointer field.
 
 ### SceneRenderer.h
 
-**Modify** `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:
+**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:**
 
-```cpp
-// Add forward declarations:
-class LightManager;
-struct PointLight;
+```diff
+ // Chapter 43: Central orchestrator for the rendering pipeline.
+ // Composes shadow pass, render path, and post-processing into a single Render() call.
++// Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
 
-// Replace setters:
+ #pragma once
+...
+ 	class ShadowPass;
+ 	class PostProcessPipeline;
++	class LightManager;
+ 	class Scene;
+ 	class Camera;
+...
+ 	class Skybox;
+ 	struct DirectionalLight;
++	struct PointLight;
 
-// Before:
-void SetDirectionalLight(DirectionalLight* light) { m_DirLight = light; }
-void SetPointLights(glm::vec3* positions, glm::vec3* colors, int count);
+ 	/**
+...
+ 		float GetIBLIntensity() const { return m_IBLIntensity; }
 
-// After:
-void SetDirectionalLight(const DirectionalLight& light);
-void AddPointLight(const PointLight& light);
-void ClearPointLights();
-LightManager* GetLightManager() { return m_LightManager.get(); }
+-		// Lights
+-		void SetDirectionalLight(DirectionalLight* light) { m_DirLight = light; }
+-		void SetPointLights(glm::vec3* positions, glm::vec3* colors, int count);
++		// Lights (Chapter 44: owned by LightManager, no raw pointers)
++		void SetDirectionalLight(const DirectionalLight& light);
++		void AddPointLight(const PointLight& light);
++		void ClearPointLights();
++		LightManager* GetLightManager() { return m_LightManager.get(); }
 
-// Replace private members:
+ 		// Lower hemisphere
+...
+ 		float m_IBLIntensity = 0.3f;
 
-// Before:
-DirectionalLight* m_DirLight = nullptr;
-glm::vec3* m_PointLightPositions = nullptr;
-glm::vec3* m_PointLightColors = nullptr;
-int m_PointLightCount = 0;
+-		// Lights (pointers to SandboxApp-owned data)
+-		DirectionalLight* m_DirLight = nullptr;
+-		glm::vec3* m_PointLightPositions = nullptr;
+-		glm::vec3* m_PointLightColors = nullptr;
+-		int m_PointLightCount = 0;
++		// Lights (Chapter 44: owned by LightManager)
++		std::unique_ptr<LightManager> m_LightManager;
 
-// After:
-std::unique_ptr<LightManager> m_LightManager;
+ 		// Lower hemisphere
 ```
 
 ### SceneRenderer.cpp
 
 The constructor creates the `LightManager`. `Render()` calls `Upload()` and `Bind()` before the shadow pass, so the SSBO is ready for every pass that follows.
 
-**Modify** `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:
+**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
 
-```cpp
-// Include:
-#include "LightManager.h"
+```diff
+ #include "PostProcessPipeline.h"
+ #include "PBRMaterial.h"
++#include "LightManager.h"
+ #include "VizEngine/OpenGL/Renderer.h"
+ #include "VizEngine/OpenGL/Shader.h"
+...
+ 		m_PostProcess = std::make_unique<PostProcessPipeline>(width, height);
 
-// Constructor — after creating the post-process pipeline:
-m_LightManager = std::make_unique<LightManager>();
++		// Create light manager (Chapter 44)
++		m_LightManager = std::make_unique<LightManager>();
++
+ 		// Default to forward rendering
+ 		m_ActivePath = std::make_unique<ForwardRenderPath>();
+...
+ 		// =====================================================================
++		// 0. Light upload (Chapter 44) — convert + stream to SSBO before any pass
++		// =====================================================================
++		m_LightManager->Upload();
++		m_LightManager->Bind(0);
++
++		// =====================================================================
+ 		// 1. Shadow Pass (shared across all render paths)
+ 		// =====================================================================
+ 		ShadowData shadowData;
+-		if (m_ShadowPass && m_ShadowPass->IsValid() && m_DirLight)
++		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
+ 		{
+-			shadowData = m_ShadowPass->Process(scene, *m_DirLight, renderer);
++			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer);
+ 		}
+...
+ 			passData.UseIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
+ 			passData.IBLIntensity = m_IBLIntensity;
+-			passData.DirLight = m_DirLight;
+-			passData.PointLightPositions = m_PointLightPositions;
+-			passData.PointLightColors = m_PointLightColors;
+-			passData.PointLightCount = m_PointLightCount;
++			passData.Lights = m_LightManager.get();
+ 			passData.LowerHemisphereColor = m_LowerHemisphereColor;
+ 			passData.LowerHemisphereIntensity = m_LowerHemisphereIntensity;
+...
+ 	}
 
-// Render() — before the shadow pass:
-// 0. Light upload — convert + stream to SSBO before any pass
-m_LightManager->Upload();
-m_LightManager->Bind(0);
+-	void SceneRenderer::SetPointLights(glm::vec3* positions, glm::vec3* colors, int count)
++	void SceneRenderer::SetDirectionalLight(const DirectionalLight& light)
+ 	{
+-		if (count > 0 && (!positions || !colors))
+-		{
+-			m_PointLightPositions = nullptr;
+-			m_PointLightColors = nullptr;
+-			m_PointLightCount = 0;
+-			return;
+-		}
++		m_LightManager->SetDirectionalLight(light);
++	}
 
-// Shadow pass — use LightManager instead of raw pointer:
-if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
-{
-    shadowData = m_ShadowPass->Process(
-        scene, m_LightManager->GetDirectionalLight(), renderer);
-}
-
-// RenderPassData assembly — replace four raw fields with one:
-passData.Lights = m_LightManager.get();
-
-// Replace SetPointLights implementation with the three new methods:
-void SceneRenderer::SetDirectionalLight(const DirectionalLight& light)
-{
-    m_LightManager->SetDirectionalLight(light);
-}
-
-void SceneRenderer::AddPointLight(const PointLight& light)
-{
-    m_LightManager->AddPointLight(light);
-}
-
-void SceneRenderer::ClearPointLights()
-{
-    m_LightManager->ClearPointLights();
-}
+-		m_PointLightPositions = positions;
+-		m_PointLightColors = colors;
+-		m_PointLightCount = count;
++	void SceneRenderer::AddPointLight(const PointLight& light)
++	{
++		m_LightManager->AddPointLight(light);
++	}
++
++	void SceneRenderer::ClearPointLights()
++	{
++		m_LightManager->ClearPointLights();
+ 	}
 ```
 
 ### Why Upload before the shadow pass?
@@ -657,71 +725,65 @@ If a later pass ever rebinds point 0, the render path that reads the lights must
 
 `SetupLighting` previously ran a loop building uniform strings like `"u_LightPositions[2]"`. That loop is gone. `SceneRenderer` has already bound the SSBO, so one integer uniform replaces it.
 
-**Modify** `VizEngine/src/VizEngine/Renderer/ForwardRenderPath.cpp`:
+`RenderInstancedObject` has its own check of the directional light, so it changes too:
 
-```cpp
-// Include:
-#include "LightManager.h"
+**Update `VizEngine/src/VizEngine/Renderer/ForwardRenderPath.cpp`:**
 
-// SetupLighting — replace the point-light loop:
+```diff
+ #include "ForwardRenderPath.h"
++#include "LightManager.h"
+ #include "VizEngine/OpenGL/Renderer.h"
+ #include "VizEngine/OpenGL/Shader.h"
+...
+ 		shader->SetVec3("u_ViewPos", data.CameraPtr->GetPosition());
 
-// Before:
-int lightCount = data.PointLightCount;
-if (lightCount > 0 && (!data.PointLightPositions || !data.PointLightColors))
-    lightCount = 0;
+-		// Point lights (guard against null arrays)
+-		int lightCount = data.PointLightCount;
+-		if (lightCount > 0 && (!data.PointLightPositions || !data.PointLightColors))
+-			lightCount = 0;
+-
+-		shader->SetInt("u_LightCount", lightCount);
+-		for (int i = 0; i < lightCount; ++i)
++		// Point lights — SSBO already uploaded + bound by SceneRenderer before Execute().
++		// Just tell the shader how many entries are valid.
++		if (data.Lights)
+ 		{
+-			shader->SetVec3("u_LightPositions[" + std::to_string(i) + "]",
+-			                data.PointLightPositions[i]);
+-			shader->SetVec3("u_LightColors[" + std::to_string(i) + "]",
+-			                data.PointLightColors[i]);
++			shader->SetInt("u_PointLightCount", data.Lights->GetPointLightCount());
++		}
++		else
++		{
++			shader->SetInt("u_PointLightCount", 0);
+ 		}
 
-shader->SetInt("u_LightCount", lightCount);
-for (int i = 0; i < lightCount; ++i)
-{
-    shader->SetVec3("u_LightPositions[" + std::to_string(i) + "]",
-                    data.PointLightPositions[i]);
-    shader->SetVec3("u_LightColors[" + std::to_string(i) + "]",
-                    data.PointLightColors[i]);
-}
+-		// Directional light
+-		if (data.DirLight)
++		// Directional light — single light, cheap to upload as uniforms.
++		if (data.Lights && data.Lights->HasDirectionalLight())
+ 		{
++			const auto& dl = data.Lights->GetDirectionalLight();
+ 			shader->SetBool("u_UseDirLight", true);
+-			shader->SetVec3("u_DirLightDirection", data.DirLight->GetDirection());
+-			shader->SetVec3("u_DirLightColor", data.DirLight->Diffuse);
++			shader->SetVec3("u_DirLightDirection", dl.GetDirection());
++			shader->SetVec3("u_DirLightColor", dl.Diffuse);
+ 		}
+ 		else
+...
+ 		shader.SetVec3("u_ViewPos", data.CameraPtr->GetPosition());
 
-// After:
-// Point lights — SSBO already uploaded + bound by SceneRenderer.
-// Just tell the shader how many entries are valid.
-if (data.Lights)
-{
-    shader->SetInt("u_PointLightCount", data.Lights->GetPointLightCount());
-}
-else
-{
-    shader->SetInt("u_PointLightCount", 0);
-}
-
-// Directional light — replace data.DirLight pointer:
-if (data.Lights && data.Lights->HasDirectionalLight())
-{
-    const auto& dl = data.Lights->GetDirectionalLight();
-    shader->SetBool("u_UseDirLight", true);
-    shader->SetVec3("u_DirLightDirection", dl.GetDirection());
-    shader->SetVec3("u_DirLightColor", dl.Diffuse);
-}
-else
-{
-    shader->SetBool("u_UseDirLight", false);
-}
-```
-
-Also update `RenderInstancedObject` which had its own `data.DirLight` check:
-
-```cpp
-// Before:
-if (data.DirLight)
-{
-    shader.SetVec3("u_DirLightDirection", data.DirLight->GetDirection());
-    shader.SetVec3("u_DirLightColor", data.DirLight->Diffuse);
-}
-
-// After:
-if (data.Lights && data.Lights->HasDirectionalLight())
-{
-    const auto& dl = data.Lights->GetDirectionalLight();
-    shader.SetVec3("u_DirLightDirection", dl.GetDirection());
-    shader.SetVec3("u_DirLightColor", dl.Diffuse);
-}
+-		if (data.DirLight)
++		if (data.Lights && data.Lights->HasDirectionalLight())
+ 		{
+-			shader.SetVec3("u_DirLightDirection", data.DirLight->GetDirection());
+-			shader.SetVec3("u_DirLightColor", data.DirLight->Diffuse);
++			const auto& dl = data.Lights->GetDirectionalLight();
++			shader.SetVec3("u_DirLightDirection", dl.GetDirection());
++			shader.SetVec3("u_DirLightColor", dl.Diffuse);
+ 		}
 ```
 
 ---
@@ -730,76 +792,74 @@ if (data.Lights && data.Lights->HasDirectionalLight())
 
 The shader change is the most visible part of this chapter. The fixed uniform arrays become a single SSBO block, and the attenuation model gains the full three-factor formula from Chapter 17.
 
-**Modify** `VizEngine/src/resources/shaders/defaultlit.shader`:
+### Replace the uniform arrays with the SSBO block
 
-### Remove the old uniform arrays
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-```glsl
-// Remove:
-uniform vec3 u_LightPositions[4];
-uniform vec3 u_LightColors[4];
-uniform int u_LightCount;
-```
+```diff
+ // ============================================================================
+-// Lights (up to 4 point lights)
++// Lights — Chapter 44: SSBO replaces fixed uniform arrays (no 4-light cap).
++//
++// GPUPointLight must match the C++ GPUPointLight struct in LightManager.h.
++// std430 packs vec4 at 16-byte alignment, float at 4-byte — 48 bytes total.
+ // ============================================================================
+-uniform vec3 u_LightPositions[4];
+-uniform vec3 u_LightColors[4];
+-uniform int u_LightCount;
++struct PointLight
++{
++    vec4 Position;   // xyz = world position, w unused
++    vec4 Color;      // xyz = diffuse radiance, w unused
++    float Constant;
++    float Linear;
++    float Quadratic;
++    float _pad;
++};
++
++layout(std430, binding = 0) readonly buffer LightBuffer
++{
++    PointLight lights[];
++};
++uniform int u_PointLightCount;
 
-### Add the SSBO block
-
-Place this after the camera uniforms, before `main()`:
-
-```glsl
-// ============================================================================
-// Lights — Chapter 44: SSBO replaces fixed uniform arrays (no 4-light cap).
-//
-// GPUPointLight must match the C++ GPUPointLight struct in LightManager.h.
-// std430 packs vec4 at 16-byte alignment, float at 4-byte — 48 bytes total.
-// ============================================================================
-struct PointLight
-{
-    vec4 Position;   // xyz = world position, w unused
-    vec4 Color;      // xyz = diffuse radiance, w unused
-    float Constant;
-    float Linear;
-    float Quadratic;
-    float _pad;
-};
-
-layout(std430, binding = 0) readonly buffer LightBuffer
-{
-    PointLight lights[];
-};
-uniform int u_PointLightCount;
+ // ============================================================================
 ```
 
 ### Update the lighting loop
 
-```glsl
-// Before:
-for (int i = 0; i < u_LightCount; ++i)
-{
-    vec3 L = normalize(u_LightPositions[i] - v_WorldPos);
-    vec3 H = normalize(V + L);
-    float distance = length(u_LightPositions[i] - v_WorldPos);
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-    float attenuation = 1.0 / (distance * distance);
-    vec3 radiance = u_LightColors[i] * attenuation;
-    ...
-}
+```diff
+     vec3 Lo = vec3(0.0);
 
-// After:
-for (int i = 0; i < u_PointLightCount; ++i)
-{
-    vec3 lightPos = lights[i].Position.xyz;
-    vec3 L = normalize(lightPos - v_WorldPos);
-    vec3 H = normalize(V + L);
-    float dist = length(lightPos - v_WorldPos);
+-    for (int i = 0; i < u_LightCount; ++i)
++    for (int i = 0; i < u_PointLightCount; ++i)
+     {
+         // ====================================================================
+-        // Per-Light Calculations
++        // Per-Light Calculations (Chapter 44: reads from SSBO, not uniform array)
+         // ====================================================================
 
-    // Tri-factor attenuation (Chapter 17): 1 / (Kc + Kl*d + Kq*d²)
-    // Artist-controllable falloff vs the physically correct inverse-square.
-    float attenuation = 1.0 / (lights[i].Constant
-                              + lights[i].Linear    * dist
-                              + lights[i].Quadratic * dist * dist);
-    vec3 radiance = lights[i].Color.xyz * attenuation;
-    ...
-}
+         // Light direction and distance
+-        vec3 L = normalize(u_LightPositions[i] - v_WorldPos);
++        vec3 lightPos = lights[i].Position.xyz;
++        vec3 L = normalize(lightPos - v_WorldPos);
+         vec3 H = normalize(V + L);  // Halfway vector
+-        float dist = length(u_LightPositions[i] - v_WorldPos);
++        float dist = length(lightPos - v_WorldPos);
+
+-        // Attenuation (inverse square law)
+-        float attenuation = 1.0 / (dist * dist);
+-        vec3 radiance = u_LightColors[i] * attenuation;
++        // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
++        // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
++        float attenuation = 1.0 / (lights[i].Constant
++                                  + lights[i].Linear    * dist
++                                  + lights[i].Quadratic * dist * dist);
++        vec3 radiance = lights[i].Color.xyz * attenuation;
+
+         // ====================================================================
 ```
 
 ### Attenuation: inverse-square vs tri-factor
@@ -814,11 +874,25 @@ This gives artists three knobs:
 
 | Coefficient | Effect |
 |---|---|
-| **Kc** (Constant) | Minimum attenuation floor. Keep at 1.0. |
+| **Kc** (Constant) | Keeps the result at 1.0 or less, even at distance 0. Keep at 1.0. |
 | **Kl** (Linear) | Linear falloff. Larger → faster dropoff. |
 | **Kq** (Quadratic) | Quadratic falloff. Dominates at distance. |
 
-The `PointLight` struct's defaults (`Constant=1.0`, `Linear=0.09`, `Quadratic=0.032`) give a range of roughly 30 units—appropriate for a room-sized scene. Inverse-square gives infinite physical range but no artist control over where the light effectively cuts off.
+The `PointLight` struct's defaults are `Constant=1.0`, `Linear=0.09`, `Quadratic=0.032`.
+
+**This changes the brightness of the scene.** We keep the light colors from **Chapter 37**, but the light now falls off more slowly:
+
+| Distance | Inverse-square | Tri-factor (defaults) |
+|---|---|---|
+| 1 | 1.0 | 0.89 |
+| 5 | 0.04 | 0.44 |
+| 10 | 0.01 | 0.20 |
+| 20 | 0.0025 | 0.064 |
+| 30 | 0.0011 | 0.031 |
+
+At 10 units, a point light is about 20 times brighter than before. The four lights are now a visible part of the picture, and surfaces that face them become much brighter. If you prefer the old look, lower **Intensity** in the Lighting panel. A value of about 1.5 comes close.
+
+Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a distance at which a light stops, and it will add one.
 
 ---
 
@@ -828,67 +902,91 @@ The `PointLight` struct's defaults (`Constant=1.0`, `Linear=0.09`, `Quadratic=0.
 
 **Initialization** (inside `OnCreate`):
 
-```cpp
-// Before:
-m_SceneRenderer->SetDirectionalLight(&m_Light);
-m_SceneRenderer->SetPointLights(m_PBRLightPositions, m_PBRLightColors, 4);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// After:
-m_SceneRenderer->SetDirectionalLight(m_Light);
-for (int i = 0; i < 4; ++i)
-{
-    VizEngine::PointLight pl;
-    pl.Position = m_PBRLightPositions[i];
-    pl.Diffuse  = m_PBRLightColors[i];
-    m_SceneRenderer->AddPointLight(pl);
-}
+```diff
+ 		m_SceneRenderer->SetUseIBL(m_UseIBL);
+ 		m_SceneRenderer->SetIBLIntensity(m_IBLIntensity);
+-		m_SceneRenderer->SetDirectionalLight(&m_Light);
+-		m_SceneRenderer->SetPointLights(m_PBRLightPositions, m_PBRLightColors, 4);
++		m_SceneRenderer->SetDirectionalLight(m_Light);
++		for (int i = 0; i < 4; ++i)
++		{
++			VizEngine::PointLight pl;
++			pl.Position = m_PBRLightPositions[i];
++			pl.Diffuse  = m_PBRLightColors[i];
++			m_SceneRenderer->AddPointLight(pl);
++		}
+ 		m_SceneRenderer->SetSkybox(m_Skybox.get());
+ 		m_SceneRenderer->SetShowSkybox(m_ShowSkybox);
 ```
 
-**UI callbacks** — sync LightManager when the user edits values:
+**UI callbacks** — sync the `LightManager` when the user edits values. For point lights, a local lambda avoids repetition:
 
-```cpp
-// Before: fire-and-forget widget calls
-uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f);
-uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// After: sync on change
-if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
-    m_SceneRenderer->SetDirectionalLight(m_Light);
-if (uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x))
-    m_SceneRenderer->SetDirectionalLight(m_Light);
-```
+```diff
+ 		uiManager.Text("Directional Light");
+-		uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f);
+-		uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x);
++		if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
++			m_SceneRenderer->SetDirectionalLight(m_Light);
++		if (uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x))
++			m_SceneRenderer->SetDirectionalLight(m_Light);
+ 		uiManager.Separator();
+ 		uiManager.Text("Point Lights (4x)");
 
-For point light intensity and color changes, a local lambda avoids repetition:
-
-```cpp
-auto rebuildPointLights = [&]()
-{
-    m_SceneRenderer->ClearPointLights();
-    for (int i = 0; i < 4; ++i)
-    {
-        VizEngine::PointLight pl;
-        pl.Position = m_PBRLightPositions[i];
-        pl.Diffuse  = m_PBRLightColors[i];
-        m_SceneRenderer->AddPointLight(pl);
-    }
-};
-
-if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f))
-{
-    for (int i = 0; i < 4; ++i)
-        m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
-    rebuildPointLights();
-}
-if (uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x))
-{
-    for (int i = 0; i < 4; ++i)
-        m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
-    rebuildPointLights();
-}
+-		bool lightsChanged = uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f);
+-		lightsChanged |= uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x);
+-		if (lightsChanged)
++		auto rebuildPointLights = [&]()
++		{
++			m_SceneRenderer->ClearPointLights();
++			for (int i = 0; i < 4; ++i)
++			{
++				VizEngine::PointLight pl;
++				pl.Position = m_PBRLightPositions[i];
++				pl.Diffuse  = m_PBRLightColors[i];
++				m_SceneRenderer->AddPointLight(pl);
++			}
++		};
++
++		if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f))
+ 		{
+ 			for (int i = 0; i < 4; ++i)
+ 				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
++			rebuildPointLights();
+ 		}
+-
++		if (uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x))
++		{
++			for (int i = 0; i < 4; ++i)
++				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
++			rebuildPointLights();
++		}
+ 		uiManager.EndWindow();
 ```
 
 > [!NOTE]
 > With the old pointer API, any mutation to `m_Light` was automatically visible to the renderer—the pointer always pointed at the live struct. With `LightManager`, it owns a copy, so you must call `SetDirectionalLight(m_Light)` to sync changes. This is the cost of clear ownership: the engine controls its own data lifetime, but the caller must explicitly push updates. The dirty flag means multiple `SetDirectionalLight` calls in a frame are coalesced into one GPU upload.
+
+`DirectionalLight` has a constructor that takes a direction and a color. Now that point lights are added one by one, give `PointLight` the same:
+
+**Update `VizEngine/src/VizEngine/Core/Light.h`:**
+
+```diff
+         PointLight() = default;
+         PointLight(const glm::vec3& position) : Position(position) {}
++
++        PointLight(const glm::vec3& position, const glm::vec3& color)
++            : Position(position)
++            , Ambient(color * 0.1f)
++            , Diffuse(color * 0.8f)
++            , Specular(color) {}
+     };
+```
+
+With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color))` adds one light in one line. Note that it stores 80% of the color as `Diffuse`. The Sandbox sets `Diffuse` directly, because it wants the exact value.
 
 ---
 
@@ -900,7 +998,7 @@ The reason is where the model matrix lives. `shadow_depth.shader` reads it from 
 
 ### The shader
 
-**Create** `VizEngine/src/resources/shaders/shadow_depth_instanced.shader`:
+**Create `VizEngine/src/resources/shaders/shadow_depth_instanced.shader`:**
 
 ```glsl
 #shader vertex
@@ -943,77 +1041,111 @@ It uses the same attribute locations as `instanced.shader`, so `LinkInstanceBuff
 
 ### ShadowPass.h
 
-Add a second shader next to `m_ShadowDepthShader`:
+Add a second shader next to `m_ShadowDepthShader`, and give `Process` one more parameter:
 
-```cpp
-std::shared_ptr<Shader> m_ShadowDepthShader;
-std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
-```
+**Update `VizEngine/src/VizEngine/Renderer/ShadowPass.h`:**
 
-Then give `Process` one more parameter:
+```diff
+ // VizEngine/src/VizEngine/Renderer/ShadowPass.h
+ // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
++// Chapter 44: Instanced objects cast shadows (separate instanced depth shader).
 
-```cpp
-ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
-                   bool drawInstanced = true);
+ #pragma once
+...
+ 		 * @param light The directional light to cast shadows from
+ 		 * @param renderer The renderer for draw calls
++		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow (Chapter 44)
+ 		 * @return ShadowData with the depth texture and light-space matrix
+ 		 */
+-		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer);
++		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
++		                   bool drawInstanced = true);
+
+ 		bool IsValid() const { return m_IsValid; }
+...
+ 		std::shared_ptr<Texture> m_ShadowMapDepth;
+ 		std::shared_ptr<Shader> m_ShadowDepthShader;
++		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
+
+ 		int m_Resolution;
 ```
 
 ### ShadowPass.cpp
 
-Add `#include <exception>` at the top. In the constructor, load the new shader after the regular depth shader:
+The constructor loads the new shader after the regular depth shader. If that fails, only the instanced objects lose their shadows.
 
-```cpp
-// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
-// The Shader constructor throws on failure, so catch it here.
-try
-{
-    m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
-}
-catch (const std::exception& e)
-{
-    VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
-}
-```
+`Process` gets three changes. It turns on depth clamping before it draws. After the existing loop, a second loop draws the instanced objects. Then it turns clamping off again:
 
-Add the `bool drawInstanced` parameter to the definition of `Process` as well. Then turn on depth clamping, right after `EnablePolygonOffset()`:
+**Update `VizEngine/src/VizEngine/Renderer/ShadowPass.cpp`:**
 
-```cpp
-// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
-glEnable(GL_DEPTH_CLAMP);
+```diff
+ 		}
+
++		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
++		try
++		{
++			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
++		}
++		catch (const std::exception& e)
++		{
++			VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
++		}
++
+ 		m_IsValid = true;
+ 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
+ 	}
+
+-	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer)
++	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
++	                               bool drawInstanced)
+ 	{
+ 		ShadowData result;
+...
+ 		renderer.EnablePolygonOffset(2.0f, 4.0f);
+
++		// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
++		glEnable(GL_DEPTH_CLAMP);
++
+ 		m_ShadowDepthShader->Bind();
+ 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
+
+-		// Render scene geometry (depth only)
+-		// Note: instanced objects are skipped — they use per-instance model matrices
+-		// from vertex attributes, not the u_Model uniform. Instanced shadows need
+-		// their own depth shader, which we write in the next chapter.
++		// Regular objects: one u_Model per draw
+ 		for (auto& obj : scene)
+ 		{
+...
+ 		}
+
++		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
++		if (drawInstanced && m_InstancedShadowDepthShader)
++		{
++			m_InstancedShadowDepthShader->Bind();
++			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
++
++			for (auto& obj : scene)
++			{
++				if (!obj.Active || !obj.MeshPtr) continue;
++				if (obj.InstanceCount <= 0) continue;
++
++				obj.MeshPtr->Bind();
++				renderer.DrawInstanced(
++					obj.MeshPtr->GetVertexArray(),
++					obj.MeshPtr->GetIndexBuffer(),
++					*m_InstancedShadowDepthShader,
++					obj.InstanceCount
++				);
++			}
++		}
++
++		glDisable(GL_DEPTH_CLAMP);
+ 		renderer.DisablePolygonOffset();
+ 		m_ShadowMapFramebuffer->Unbind();
 ```
 
 The light sits only 15 units from the origin, and the cube grid is wide. When the light is low, cubes on its side of the grid end up behind its near plane. Normally they would be clipped and lose their shadows. With `GL_DEPTH_CLAMP` they are drawn at the nearest depth instead, which still shadows everything below them.
-
-Next, replace the comment about skipped objects above the existing loop with `// Regular objects: one u_Model per draw`. The loop itself stays the same and still skips instanced objects. After it, and before `DisablePolygonOffset()`, add a second loop:
-
-```cpp
-// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
-if (drawInstanced && m_InstancedShadowDepthShader)
-{
-    m_InstancedShadowDepthShader->Bind();
-    m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
-
-    for (auto& obj : scene)
-    {
-        if (!obj.Active || !obj.MeshPtr) continue;
-        if (obj.InstanceCount <= 0) continue;
-
-        obj.MeshPtr->Bind();
-        renderer.DrawInstanced(
-            obj.MeshPtr->GetVertexArray(),
-            obj.MeshPtr->GetIndexBuffer(),
-            *m_InstancedShadowDepthShader,
-            obj.InstanceCount
-        );
-    }
-}
-```
-
-Turn clamping off again after the second loop:
-
-```cpp
-glDisable(GL_DEPTH_CLAMP);
-renderer.DisablePolygonOffset();
-```
 
 Two loops mean one shader switch per frame, however the scene is ordered. The second loop runs before `DisablePolygonOffset()`, so instanced casters get the same depth bias as everything else.
 
@@ -1024,38 +1156,75 @@ Two loops mean one shader switch per frame, however the scene is ordered. The se
 
 `SetInstancedShader()` is optional, and without it `ForwardRenderPath` does not draw instanced objects. They must not cast shadows then either, so update the call from Step 4:
 
-```cpp
-// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
-const bool drawInstanced = m_InstancedShader != nullptr;
-shadowData = m_ShadowPass->Process(
-    scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
+**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
+
+```diff
+ 		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
+ 		{
+-			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer);
++			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
++			const bool drawInstanced = m_InstancedShader != nullptr;
++			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
+ 		}
+```
+
+---
+
+## Step 9: Update Build Files
+
+In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
+
+```cmake
+    src/VizEngine/OpenGL/ShaderStorageBuffer.cpp
+```
+
+In the `VIZENGINE_SOURCES` section (Renderer subsection), add:
+
+```cmake
+    src/VizEngine/Renderer/LightManager.cpp
+```
+
+In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
+
+```cmake
+    src/VizEngine/OpenGL/ShaderStorageBuffer.h
+```
+
+In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
+
+```cmake
+    src/VizEngine/Renderer/LightManager.h
+```
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
 ```
 
 ### Check it
 
-Turn on **Show Instancing Demo** in the OpenGL Essentials panel. A grid of cube shadows should appear on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
+Turn on **Show Instancing Demo** in the OpenGL Essentials panel and press F3. The shadow map now shows the grid of cubes.
+
+On the ground, the shadows are hard to see. Only the directional light casts shadows, and the point lights and the IBL fill them with light. To see them clearly:
+
+1. Set **Intensity** to 0 in the Lighting panel
+2. Turn off **Use IBL** in the IBL panel
+3. Set **Exposure** to about 4 in the HDR & Tone Mapping panel
+
+A grid of cube shadows appears on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
 
 The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
-
----
-
-## CMakeLists.txt
-
-Add the four new files to the explicit source list in `VizEngine/CMakeLists.txt`:
-
-```cmake
-# OpenGL sources:
-src/VizEngine/OpenGL/ShaderStorageBuffer.cpp
-
-# Renderer sources:
-src/VizEngine/Renderer/LightManager.cpp
-
-# OpenGL headers:
-src/VizEngine/OpenGL/ShaderStorageBuffer.h
-
-# Renderer headers:
-src/VizEngine/Renderer/LightManager.h
-```
 
 ---
 
@@ -1072,7 +1241,7 @@ src/VizEngine/Renderer/LightManager.h
 | `SetPointLights(vec3*, vec3*, int)` | `AddPointLight / ClearPointLights` |
 | Instanced objects cast no shadows | `shadow_depth_instanced.shader` draws them into the shadow map |
 
-The `SceneRenderer` now owns everything it needs for a frame. No raw pointers into application memory.
+The `SceneRenderer` now owns its lights. The scene and the camera still come in as arguments of `Render()`, and the skybox is still a raw pointer to an object that the application owns.
 
 ---
 
@@ -1080,7 +1249,7 @@ The `SceneRenderer` now owns everything it needs for a frame. No raw pointers in
 
 Chapter 44 removes the light cap from the forward path. The same SSBO binding point 0 is available to Forward+ (Chapter 46) and Deferred (Chapter 47)—those paths read the same `LightBuffer` block and add tile-based or screen-space culling on top of it.
 
-Before those advanced paths, **Chapter 45: Depth Prepass** adds an optional geometry pass that writes depth before the main render. Forward+ requires it; it also enables screen-space effects (SSAO, SSR) that need a camera-space depth buffer before shading begins.
+Before those advanced paths, **Chapter 45: Depth & Normal Prepass** adds an optional geometry pass that writes depth before the main render. Forward+ requires it; it also enables screen-space effects (SSAO, SSR) that need a camera-space depth buffer before shading begins.
 
 > **Next:** Chapter 45: Depth & Normal Prepass (planned)
 
