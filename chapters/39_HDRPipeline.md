@@ -1264,6 +1264,32 @@ In `OnImGuiRender()`, add a panel after the IBL panel:
  		// =========================================================================
 ```
 
+### Brighten the Sun
+
+In the real world, the sun is far brighter than the sky around it. Our directional light has a color of 0.8, which made sense while the screen cut off everything above 1.0. Next to the environment light from **Chapter 38** it is too weak, and its shadows are hardly visible. In an HDR buffer a light can be brighter than 1.0, so we give the sun an intensity, like the point lights have.
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+-		m_Light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
++		m_Light.Diffuse = m_SunColor * m_SunIntensity;
+...
+-		uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x);
++		bool sunChanged = uiManager.SliderFloat("Sun Intensity", &m_SunIntensity, 0.0f, 20.0f);
++		sunChanged |= uiManager.ColorEdit3("Dir Color", &m_SunColor.x);
++		if (sunChanged)
++		{
++			m_Light.Diffuse = m_SunColor * m_SunIntensity;
++		}
+...
+ 	glm::vec3 m_PBRLightColor = glm::vec3(1.0f);
+ 
++	// Directional light: m_Light.Diffuse = color * intensity
++	glm::vec3 m_SunColor = glm::vec3(1.0f, 1.0f, 0.94f);
++	float m_SunIntensity = 4.0f;
++
+```
+
 ### Handle Window Resize
 
 In the `WindowResizeEvent` handler, recreate the framebuffer. This happens inside the `if`, so a minimized window does not create a framebuffer without an area:
@@ -1298,7 +1324,7 @@ cd build/bin
 cd ../..
 ```
 
-The bright part of the sky is no longer a flat white area, it shows soft gradients. The outline looks more yellow than before, because it passes through the tone mapping as well. Open the **HDR & Tone Mapping** panel and try the operators.
+The bright part of the sky is no longer a flat white area, it shows soft gradients. The objects cast clear shadows on the ground. The outline looks more yellow than before, because it passes through the tone mapping as well. Open the **HDR & Tone Mapping** panel and try the operators.
 
 ---
 

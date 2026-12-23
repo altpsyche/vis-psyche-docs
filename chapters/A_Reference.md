@@ -262,7 +262,7 @@ VizEngine (namespace)
 │   ├── NormalTexturePtr               [Ch34]
 │   ├── MetallicRoughness/OcclusionTexturePtr [Ch42b]
 │   ├── Metallic                       [Ch37] — PBR direct property
-│   ├── MaterialRef (shared_ptr)       [Ch42] — production material (Option 2)
+│   ├── MaterialRef (shared_ptr)       [Ch42] — material of its own (Option 2, not read by the SceneRenderer yet)
 │   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
 │   ├── Active, Name
 │   └── HasMaterialRef()

@@ -880,7 +880,7 @@ This gives artists three knobs:
 
 The `PointLight` struct's defaults are `Constant=1.0`, `Linear=0.09`, `Quadratic=0.032`.
 
-**This changes the brightness of the scene.** We keep the light colors from **Chapter 37**, but the light now falls off more slowly:
+**This changes the brightness of the scene.** The light now falls off more slowly:
 
 | Distance | Inverse-square | Tri-factor (defaults) |
 |---|---|---|
@@ -890,7 +890,7 @@ The `PointLight` struct's defaults are `Constant=1.0`, `Linear=0.09`, `Quadratic
 | 20 | 0.0025 | 0.064 |
 | 30 | 0.0011 | 0.031 |
 
-At 10 units, a point light is about 20 times brighter than before. The four lights are now a visible part of the picture, and surfaces that face them become much brighter. If you prefer the old look, lower **Intensity** in the Lighting panel. A value of about 1.5 comes close.
+At 10 units, a point light is about 20 times brighter than before. With the old intensity of 30, the four lights would drown the sun and its shadows. We lower the intensity to 3 in the next step. That is still about twice as bright as before at this distance, so the lights stay visible.
 
 Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a distance at which a light stops, and it will add one.
 
@@ -928,11 +928,15 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
 ```diff
  		uiManager.Text("Directional Light");
 -		uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f);
--		uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x);
 +		if (uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f))
 +			m_SceneRenderer->SetDirectionalLight(m_Light);
-+		if (uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x))
+ 		bool sunChanged = uiManager.SliderFloat("Sun Intensity", &m_SunIntensity, 0.0f, 20.0f);
+ 		sunChanged |= uiManager.ColorEdit3("Dir Color", &m_SunColor.x);
+ 		if (sunChanged)
+ 		{
+ 			m_Light.Diffuse = m_SunColor * m_SunIntensity;
 +			m_SceneRenderer->SetDirectionalLight(m_Light);
+ 		}
  		uiManager.Separator();
  		uiManager.Text("Point Lights (4x)");
 
@@ -951,7 +955,7 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
 +			}
 +		};
 +
-+		if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f))
++		if (uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 100.0f))
  		{
  			for (int i = 0; i < 4; ++i)
  				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
@@ -965,6 +969,18 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
 +			rebuildPointLights();
 +		}
  		uiManager.EndWindow();
+```
+
+**Light intensity** — lower the point lights to match the new falloff:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+-		glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f)
++		glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f)
+ 	};
+-	float m_PBRLightIntensity = 30.0f;
++	float m_PBRLightIntensity = 3.0f;
 ```
 
 > [!NOTE]
@@ -1216,13 +1232,7 @@ cd ../..
 
 Turn on **Show Instancing Demo** in the OpenGL Essentials panel and press F3. The shadow map now shows the grid of cubes.
 
-On the ground, the shadows are hard to see. Only the directional light casts shadows, and the point lights and the IBL fill them with light. To see them clearly:
-
-1. Set **Intensity** to 0 in the Lighting panel
-2. Turn off **Use IBL** in the IBL panel
-3. Set **Exposure** to about 4 in the HDR & Tone Mapping panel
-
-A grid of cube shadows appears on the ground. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
+A grid of cube shadows appears on the ground. Only the directional light casts shadows; the point lights and the IBL fill them with some light. For darker shadows, raise **Sun Intensity** in the Lighting panel. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
 
 The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
 

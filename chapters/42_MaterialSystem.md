@@ -1429,7 +1429,22 @@ namespace VizEngine
 ```
 
 > [!WARNING]
-> The default shaders are cached in static variables. If you create materials without passing a shader, call `MaterialFactory::ClearCache()` in `OnDestroy()`. Otherwise the shaders are destroyed after the OpenGL context is gone. Such a shader is also a separate copy: set the camera and light uniforms on `material->GetShader()` before you draw.
+> If you create a material without passing a shader, it uses the factory's own copy of the default shader. Set the camera and light uniforms on `material->GetShader()` before you draw.
+
+The factory caches its shaders in static variables, which live until the program ends. By then the OpenGL context is gone. The engine must free them earlier, when it shuts down.
+
+**Update `VizEngine/src/VizEngine/Engine.cpp`:**
+
+```diff
+ #include "Core/Input.h"
++#include "Renderer/MaterialFactory.h"
+...
+ 		VP_CORE_INFO("Shutting down Engine...");
+ 
++		// The factory caches its shaders in static variables. Free them while the OpenGL context exists
++		MaterialFactory::ClearCache();
++
+```
 
 ---
 
