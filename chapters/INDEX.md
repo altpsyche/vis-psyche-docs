@@ -103,8 +103,8 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 
 ```bash
 # Clone with submodules
-git clone --recursive https://github.com/yourusername/VizPsyche.git
-cd VizPsyche
+git clone --recursive https://github.com/altpsyche/vis-psyche.git
+cd vis-psyche
 
 # Windows
 cmake -B build -G "Visual Studio 17 2022"

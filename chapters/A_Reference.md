@@ -57,11 +57,11 @@ As of Chapter 48, VizPsyche has:
 - HDR pipeline — HDR framebuffer, tone mapping (ACES), gamma correction (Ch39)
 - Bloom — threshold + Gaussian blur + additive composite (Ch40)
 - Color grading — 3D LUT with contribution blend (Ch41)
-- glTF material maps — normal, metallic-roughness and occlusion maps from a loaded model, sRGB decoding (Ch42b)
+- glTF material maps — normal, metallic-roughness, occlusion and emissive maps from a loaded model, sRGB decoding (Ch42b)
 
 ### Material System (Ch42)
 - RenderMaterial — base material: shader + typed parameter store + texture slots, single `Bind()` call
-- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, IBL maps, shadow map
+- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, emissive (Ch42b), IBL maps, shadow map
 - UnlitMaterial — flat color/texture material, no lighting
 - MaterialFactory — creates named PBR presets (Gold, Chrome, Copper, Plastic) and handles shader caching
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
@@ -121,7 +121,7 @@ As of Chapter 48, VizPsyche has:
 | `Core/Transform.h` | Position, rotation, scale struct |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
 | `Core/Scene.h` | Scene object collection manager |
-| `Core/SceneObject.h` | Mesh + transform + material bundle; MaterialRef (Ch42), InstanceCount (Ch35) |
+| `Core/SceneObject.h` | Mesh + transform + material bundle; InstanceCount (Ch35), MaterialRef (Ch42), emissive map and factor (Ch42b) |
 | `Core/Light.h` | DirectionalLight, PointLight; PointLight::Range (Ch46) |
 | `Core/Model.h` | glTF/GLB model loader |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b) |
@@ -161,12 +161,12 @@ As of Chapter 48, VizPsyche has:
 | File | Purpose |
 |------|---------|
 | `Renderer/RenderMaterial.h` | Base material: shader + parameter store + texture slots (Ch42) |
-| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42) |
+| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42); emissive factor (Ch42b) |
 | `Renderer/UnlitMaterial.h` | Flat color/texture material, no lighting (Ch42) |
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
-| `Renderer/Bloom.h` | Threshold + Gaussian blur + composite (Ch40) |
+| `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
 | `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
@@ -192,7 +192,7 @@ As of Chapter 48, VizPsyche has:
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
 | `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48) |
-| `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path (Ch47) |
+| `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path: albedo, normal, material and emissive targets (Ch47) |
 | `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
 | `resources/shaders/deferred_lighting.shader` | Fullscreen lighting pass of the deferred path (Ch47) |
 | `resources/shaders/view_position.glsl` | View-space position from depth, included by the SSAO shaders (Ch48) |
@@ -204,7 +204,7 @@ As of Chapter 48, VizPsyche has:
 | `resources/shaders/depth_normal_instanced.shader` | Depth and normal prepass for instanced objects (Ch45) |
 | `resources/shaders/light_culling.shader` | Compute shader: point lights per screen tile (Ch46) |
 | `resources/shaders/outline.shader` | Stencil-based object outline |
-| `resources/shaders/instanced.shader` | Hardware-instanced PBR variant |
+| `resources/shaders/instanced.shader` | Instanced objects, with simple directional diffuse and specular light (Ch35); SSAO in the ambient term (Ch48) |
 | `resources/shaders/equirect_to_cube.shader` | Equirectangular HDR → cubemap |
 | `resources/shaders/irradiance_convolution.shader` | Diffuse IBL irradiance map generation |
 | `resources/shaders/prefilter_environment.shader` | Specular IBL pre-filtered environment map |
@@ -265,7 +265,7 @@ VizEngine (namespace)
 │   └── CreateCube(), CreatePlane(), CreatePyramid(), CreateSphere() [static factories]
 │
 │   Vertex (struct)
-│   ├── Position, Normal, TexCoords   [Ch9]
+│   ├── Position, Normal, Color, TexCoords [Ch13]
 │   ├── Tangent, Bitangent            [Ch34 — TBN normal mapping]
 │
 ├── Scene
@@ -279,7 +279,8 @@ VizEngine (namespace)
 │   ├── ObjectTransform                [Ch15]
 │   ├── Color, Roughness, TexturePtr   [Ch15] — direct material (Option 1)
 │   ├── NormalTexturePtr               [Ch34]
-│   ├── MetallicRoughness/OcclusionTexturePtr [Ch42b]
+│   ├── MetallicRoughness/Occlusion/EmissiveTexturePtr [Ch42b]
+│   ├── EmissiveFactor                 [Ch42b] — black = no emission
 │   ├── Metallic                       [Ch37] — PBR direct property
 │   ├── MaterialRef (shared_ptr)       [Ch42] — material of its own (Option 2, not read by the SceneRenderer yet)
 │   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
@@ -294,8 +295,8 @@ VizEngine (namespace)
 │   └── (ModelLoader inner class drives tinygltf)
 │
 ├── Material (struct) — glTF material data
-│   ├── BaseColor, Metallic, Roughness
-│   ├── EmissiveFactor, AlphaMode, AlphaCutoff, DoubleSided
+│   ├── BaseColor, Metallic, Roughness, AO
+│   ├── EmissiveFactor, Alpha (AlphaMode), AlphaCutoff, DoubleSided
 │   ├── BaseColorTexture, MetallicRoughnessTexture, NormalTexture
 │   ├── OcclusionTexture, EmissiveTexture
 │   └── Has*Texture() helpers
@@ -305,8 +306,9 @@ VizEngine (namespace)
 │   └── GetDirection() → normalized
 │
 ├── PointLight (struct)
-│   ├── Position, Color
-│   └── Constant, Linear, Quadratic attenuation
+│   ├── Position, Ambient, Diffuse, Specular
+│   ├── Constant, Linear, Quadratic attenuation
+│   └── Range, GetRange()              [Ch46] — 0 = computed from the attenuation
 │
 ├── OpenGL Wrappers
 │   ├── VertexBuffer: Bind(), Unbind(), GetID()
@@ -332,8 +334,8 @@ VizEngine (namespace)
 │   │     Reserve(size) [Ch46]
 │   ├── GLFWManager: PollEvents(), SwapBuffers(), WindowShouldClose(),
 │   │     SetEventCallback(), GetWidth(), GetHeight(), GetWindow()
-│   ├── ErrorHandling: HandleErrors() → debug callback
-│   ├── CubemapUtils: EquirectangularToCubemap(), GenerateIrradianceMap(),
+│   ├── ErrorHandling (namespace): HandleErrors() → enables debug output, logs messages
+│   ├── CubemapUtils: EquirectangularToCubemap() [Ch30], GenerateIrradianceMap(),
 │   │     GeneratePrefilteredMap(), GenerateBRDFLUT() [Ch38]
 │   └── FullscreenQuad: Render() [Ch39 — NDC quad for post-process]
 │
@@ -349,6 +351,7 @@ VizEngine (namespace)
 │   ├── PBRMaterial : RenderMaterial
 │   │   ├── SetAlbedo/Metallic/Roughness/AO/Alpha()
 │   │   ├── SetAlbedoTexture/NormalTexture/MetallicRoughnessTexture/AOTexture/EmissiveTexture()
+│   │   ├── SetEmissiveFactor() [Ch42b]
 │   │   ├── SetIrradianceMap/PrefilteredMap/BRDFLUT()
 │   │   ├── SetUseIBL(), SetLowerHemisphereColor/Intensity()
 │   │   └── SetShadowMap()
@@ -380,7 +383,7 @@ VizEngine (namespace)
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
-│   │   ├── Execute(data), ExecuteTransparent(data) [Ch44], OnResize(width, height)
+│   │   ├── Execute(data), ExecuteTransparent(data), OnResize(width, height)
 │   │   ├── NeedsDepthPrepass(), ProvidesGBufferDepth/Normals()
 │   │   ├── GetDepthTexture(), GetNormalTexture()
 │   │   ├── GetName(), GetType()
@@ -394,6 +397,7 @@ VizEngine (namespace)
 │   │   └── SetShowHeatmap(), GetShowHeatmap()
 │   │
 │   ├── DeferredRenderPath : ForwardPlusRenderPath [Ch47]
+│   │   ├── G-buffer: albedo, normal, material (roughness, AO, metallic), emissive, depth
 │   │   └── GetDepthTexture(), GetNormalTexture() from the G-buffer
 │   │
 │   ├── ShadowPass
@@ -434,7 +438,7 @@ VizEngine (namespace)
 │   └── Bloom
 │       ├── Bloom(width, height)
 │       ├── Process(hdrTexture) → blurred bright texture
-│       └── SetThreshold/Knee/Intensity/BlurPasses()
+│       └── SetThreshold/Knee/BlurPasses()
 │
 ├── Events
 │   ├── Event (base): GetEventType(), GetName(), IsInCategory(), Handled
@@ -451,8 +455,8 @@ VizEngine (namespace)
 │   ├── Image() [Ch27], CollapsingHeader() [Ch32]
 │   └── OnEvent() [Ch26]
 │
-└── ErrorHandling (static)
-    └── HandleErrors() → sets up OpenGL debug callback
+└── ErrorHandling (namespace)
+    └── HandleErrors() → enables debug output and sets the OpenGL debug callback
 ```
 
 ---
@@ -561,7 +565,6 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - Optional depth prepass, so hidden fragments are rejected before shading (Ch45)
 - Tile-based light culling, so a fragment loops only over the point lights near it (Ch46)
 - Deferred path, so hidden fragments never run the lighting shader (Ch47)
-- PBR material system eliminates redundant shader state changes via `Bind()` (Ch42)
 
 ### Current Limitations (appropriate for learning)
 - Single directional light shadow map (no point light shadows, no cascades)
@@ -615,8 +618,8 @@ VERTEX Shader Error:
 
 ```bash
 # Clone with submodules
-git clone --recursive https://github.com/yourusername/VizPsyche.git
-cd VizPsyche
+git clone --recursive https://github.com/altpsyche/vis-psyche.git
+cd vis-psyche
 
 # Windows
 cmake -B build -G "Visual Studio 17 2022"
@@ -680,7 +683,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Bloom, threshold, Gaussian blur | [40 Bloom](40_Bloom.md) |
 | Color grading, 3D LUT, Texture3D | [41 Color Grading](41_ColorGrading.md) |
 | RenderMaterial, PBRMaterial, MaterialFactory | [42 Material System](42_MaterialSystem.md) |
-| Normal, metallic-roughness and occlusion maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
+| Normal, metallic-roughness, occlusion and emissive maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
 | SceneRenderer, RenderPath, ShadowPass, PostProcessPipeline | [43 Scene Renderer Architecture](43_SceneRendererArchitecture.md) |
 | ShaderStorageBuffer, LightManager, instanced shadows | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
 | DepthNormalPrepass, early-Z, `invariant gl_Position` | [45 Depth & Normal Prepass](45_DepthNormalPrepass.md) |
@@ -712,5 +715,5 @@ Run the program from its own folder, because it looks for `resources` and `asset
 
 ### Material System (Ch42-43)
 13. Create a `MaterialFactory::CreateRustedIron()` preset with an albedo, normal, and metallic-roughness texture
-14. Add a second `SceneObject` that shares the same `PBRMaterial` — change the material and watch both update
+14. The render paths do not read `SceneObject::MaterialRef` yet. Change `ForwardRenderPath` so that an object with a `MaterialRef` is drawn with that material. The material has its own shader, so it also needs the view, projection and lighting uniforms. Then give two objects the same `PBRMaterial`, change it, and watch both update
 15. Move the small lights of the Sandbox every frame and compare Forward with Forward+ while you raise their number

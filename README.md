@@ -56,7 +56,7 @@ dist/
 
 ## Checking the Code in the Chapters
 
-`build/replay.py` does what a reader does. It applies the code blocks of the chapters in order to an empty source tree, and can configure and build the result at any chapter boundary. It needs Python 3, CMake, a compiler, and this repository as a submodule of the engine repository, with the engine's submodules checked out. It does not use the network.
+`build/replay.py` does what a reader does. It applies the code blocks of the chapters in order to an empty source tree, and can configure and build the result at any chapter boundary. It needs Python 3, CMake 3.21 or later, a compiler, and this repository as a submodule of the engine repository, with the engine's submodules checked out. It does not use the network.
 
 ```bash
 # Apply all chapters, and report every block that does not fit
@@ -82,7 +82,7 @@ vis-psyche-docs/
 │   ├── 00_Introduction.md
 │   ├── 01_EnvironmentSetup.md
 │   └── ...
-├── images/                # Diagrams and figures (PNG)
+├── images/                # Screenshots (PNG)
 ├── build/                 # Build system
 │   ├── build.py           # Main build script
 │   ├── replay.py          # Rebuilds the reader's code from the chapters
@@ -117,4 +117,6 @@ Edit `build/chapters.yaml` to add/remove/reorder chapters.
 
 ## License
 
-© 2025 Siva Vadlamani. All rights reserved.
+The book is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+Third-party libraries, models, textures and templates that the book uses keep their own licenses.

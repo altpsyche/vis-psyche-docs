@@ -84,7 +84,7 @@ At the end of Chapter 48, the engine contains:
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 23 | Engine and Game Loop | Engine class, main() ownership, game loop, virtual lifecycle | Complete |
-| 24 | SandboxMigration | Refactoring Sandbox, Engine subsystems, CreateApplication | Complete |
+| 24 | Sandbox Migration | Refactoring Sandbox, Engine subsystems, CreateApplication | Complete |
 | 25 | Event System | Dispatcher, window/input events, event callbacks | Complete |
 | 26 | Advanced Lifecycle | Event propagation, Handled flag, ImGui event consumption | Complete |
 
@@ -126,7 +126,7 @@ At the end of Chapter 48, the engine contains:
 | 40 | Bloom | Bright pass, Gaussian blur, composite | Complete
 | 41 | Color Grading | 3D LUT, parametric controls, saturation/contrast | Complete
 | 42 | Material System | Material abstraction, parameter binding, shader variants | Complete
-| 42b | glTF Material Maps | Normal, metallic-roughness and occlusion maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Complete
+| 42b | glTF Material Maps | Normal, metallic-roughness, occlusion and emissive maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Complete
 
 **Part XII: Multi-Path Rendering & Screen-Space Effects** In Progress
 
@@ -147,7 +147,9 @@ At the end of Chapter 48, the engine contains:
 
 The engine at the end of Chapter 48 does not have these yet. Each chapter introduces what it needs.
 
-- **Ch 49**: `view_position.glsl` (Ch 48) gives the view-space position of a pixel. Reflections need roughness and metallic per pixel. The G-buffer has them in its material texture, except for instanced objects (alpha 0), but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
+- **Ch 49**: `view_position.glsl` (Ch 48) gives the view-space position of a pixel. Reflections need roughness and metallic per pixel. The G-buffer has them in its material texture, except for instanced objects (alpha 0), but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections. The chapter must introduce two things:
+  - An accessor for the material texture of the G-buffer. `DeferredRenderPath` keeps it private (`m_MaterialTexture`), and `RenderPath` only offers `GetDepthTexture()` and `GetNormalTexture()`.
+  - A way to replace the image-based specular term. `pbr_lighting.glsl` already adds it to the ambient light of each pixel, so a reflection added on top would count twice. Where the ray hits something, the reflection must take the place of that term. Where it misses, the term stays.
 - **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new. The chapter also removes the "Offscreen Render" preview (F2) from the Sandbox: the split screen replaces it, and it draws the whole scene a second time with the plain forward shader, which would distort any frame rate comparison. It also tidies the Sandbox UI, which has one window per feature and no default positions, so the windows open on top of each other: one settings window with collapsible sections, one window for the debug views (shadow map, normals, G-buffer, heatmap), and an overlay with frame rate, active path and GPU timings. `UIManager` needs a way to set default window positions.
 
 > **Why Three Render Paths?** Each path has distinct strengths: Forward is simple and handles transparency well, Forward+ scales to hundreds of lights via compute shader culling, Deferred provides free depth+normals for screen-space effects. Comparing all three teaches when to use each in production.
@@ -304,7 +306,7 @@ The engine at the end of Chapter 48 does not have these yet. Each chapter introd
 | XX | Game Systems | 84–88 | Planned |
 | XXI | Polish and Ship | 89–91 | Planned |
 
-**Total**: 91 chapters across 21 parts
+**Total**: chapters 0–91 and 42b, across 21 parts
 
 ---
 
@@ -371,7 +373,7 @@ void OnRender() {
 
 // Rendering Architecture (Chapter 43+)
 void OnRender() {
-    m_SceneRenderer->Render(m_Scene, m_Camera); // ONE LINE!
+    m_SceneRenderer->Render(m_Scene, m_Camera, renderer); // ONE LINE!
     // SceneRenderer internally does what you built
 }
 ```
@@ -398,11 +400,10 @@ void OnRender() {
 
 ---
 
-## Also need to work on Cross-platform support
+## Cross-platform support
  - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. The chapters give the build steps for Windows and Linux.
- - Start with the Build System
- - Add cross-platform support for debug break.
- - Etc
+ - `VP_DEBUG_BREAK()` works on Windows, GCC and Clang.
+ - `build.bat` is for Windows only. On Linux, run CMake directly.
 
 ## Future Considerations
 
