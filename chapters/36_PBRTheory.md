@@ -132,13 +132,14 @@ The industry-standard PBR model uses the **Cook-Torrance** specular BRDF combine
 
 ### Complete PBR Equation
 
-$$f_r = k_d f_{\text{lambert}} + k_s f_{\text{cook-torrance}}$$
+$$f_r = k_d f_{\text{lambert}} + f_{\text{cook-torrance}}$$
 
 Where:
-- $k_d$ = diffuse contribution (1 for dielectrics, 0 for metals)
-- $k_s$ = specular contribution (energy-conserving with diffuse)
+- $k_d = (1 - F)(1 - \text{metallic})$ = diffuse contribution: the light that is not reflected, and 0 for metals
 - $f_{\text{lambert}} = \frac{\text{albedo}}{\pi}$ (Lambertian diffuse)
 - $f_{\text{cook-torrance}}$ = specular term (see below)
+
+The specular term has no factor of its own. Its share is the Fresnel value $F$, which is already part of $f_{\text{cook-torrance}}$.
 
 ### The Cook-Torrance Specular Term
 

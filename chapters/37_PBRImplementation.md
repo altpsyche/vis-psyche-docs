@@ -19,7 +19,9 @@ In **Chapter 36**, we explored the mathematical foundation of Physically Based R
 | TBN / `u_UseNormalMap` | Inherited from Ch34 | Unchanged |
 | SceneObject fields | `Roughness` (from Ch15) | `Roughness` + `Metallic` (Metallic is new) |
 | Specular model | `pow(dot(N,H), shininess)` | Cook-Torrance BRDF (D × F × G) |
-| New uniforms | — | `u_Metallic`, `u_AO`, `u_UseIBL`, `u_UseAlbedoTexture` |
+| Base color | `u_ObjectColor` × `u_MainTex` × vertex color | `u_Albedo` × `u_AlbedoTexture`, with `u_Alpha` for opacity |
+| New uniforms | — | `u_Metallic`, `u_AO`, `u_UseAlbedoTexture`, and one set per light |
+| Shadows | Inherited from Ch29 | Unchanged |
 | Energy conservation | None | Fresnel-based (kS + kD = 1) |
 | Lights | Single directional | Directional + 4 point lights |
 
@@ -32,35 +34,42 @@ In **Chapter 36**, we explored the mathematical foundation of Physically Based R
 
 Add `Metallic` to `SceneObject`. `Roughness` was already introduced in Chapter 15 — no change needed there:
 
-```cpp
-// In SceneObject.h — ADD (Roughness = 0.5f was already present from Ch15):
-float Metallic = 0.0f;    // 0 = dielectric (plastic/wood), 1 = metal
+**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
+
+```diff
+         // Material
+         glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color
+-        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
++        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough
++        float Metallic = 0.0f;                       // 0 = dielectric (plastic/wood), 1 = metal
+         std::shared_ptr<Texture> TexturePtr;        // Optional texture
+         std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
 ```
 
 ---
 
 ## Step 0.5: Update Material Struct
 
-Upgrade the Material struct for full PBR support:
+Give the `Material` struct from Chapter 20 a metallic value too. The constructor gets one more parameter:
 
-```cpp
-// In Material.h - REPLACE entire struct with:
-struct VizEngine_API Material
-{
-    glm::vec4 BaseColor = glm::vec4(1.0f);
-    float Roughness = 0.5f;     // From Ch20 — unchanged
-    float Metallic = 0.0f;      // NEW
-    
-    std::shared_ptr<Texture> BaseColorTexture;
-    std::shared_ptr<Texture> MetallicRoughnessTexture;
-    std::shared_ptr<Texture> NormalTexture;
-    
-    // ... additional PBR textures
-};
+**Update `VizEngine/src/VizEngine/Core/Material.h`:**
+
+```diff
+         glm::vec4 BaseColor = glm::vec4(1.0f);  // RGBA albedo tint
++        float     Metallic = 0.0f;               // 0 = dielectric, 1 = metal
+         float     Roughness = 0.5f;              // 0 = smooth/mirror, 1 = rough/matte
+...
+             : BaseColor(baseColor) {}
+
+-        Material(const glm::vec4& baseColor, float roughness)
+-            : BaseColor(baseColor), Roughness(roughness) {}
++        Material(const glm::vec4& baseColor, float metallic, float roughness)
++            : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
+     };
 ```
 
 > [!NOTE]
-> glTF models already store PBR properties. Previously we converted `roughness → shininess`, now we use roughness directly.
+> glTF models already store PBR properties. Until now the shader converted `roughness → shininess`. From now on it uses roughness directly. The loader reads the metallic value and the other PBR maps in **Chapter 42b**.
 
 ---
 
@@ -86,11 +95,16 @@ We'll upgrade our existing `defaultlit.shader` to implement Cook-Torrance PBR. T
 
 **Key uniform changes:**
 - Keep: `u_Roughness` (from Ch17 — same name, different math)
-- Add: `u_Metallic`, `u_Albedo`, `u_AO`
-- Add: Point light arrays, directional light, albedo texture
+- Keep: everything for shadows (Ch29) and normal mapping (Ch34)
+- Replace: `u_ObjectColor` and `u_MainTex` with `u_Albedo`, `u_Alpha`, `u_AlbedoTexture` and `u_UseAlbedoTexture`
+- Replace: `u_MVP` with `u_View` and `u_Projection`
+- Replace: the `u_Light...` uniforms with `u_DirLight...`, and add arrays for four point lights
+- Add: `u_Metallic`, `u_AO`
 - Add: `u_NormalMatrix` (replaces per-vertex `transpose(inverse(u_Model))` from Ch17)
 
-**Upgrade `VizEngine/src/resources/shaders/defaultlit.shader`:**
+So much changes that we replace the whole file:
+
+**Replace `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
 ```glsl
 #shader vertex
@@ -101,27 +115,42 @@ layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
 layout(location = 2) in vec4 aColor;     // Color (vec4) - unused in PBR but must be declared
 layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
+layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
+layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
 
 out vec3 v_WorldPos;
 out vec3 v_Normal;
 out vec2 v_TexCoords;
+out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
+out mat3 v_TBN;                // Tangent-Bitangent-Normal matrix (Chapter 34)
 
 uniform mat4 u_Model;
 uniform mat3 u_NormalMatrix;      // Pre-computed: transpose(inverse(mat3(model)))
 uniform mat4 u_View;
 uniform mat4 u_Projection;
+uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
 
 void main()
 {
     // Transform position to world space
-    v_WorldPos = vec3(u_Model * aPos);
+    vec4 worldPos = u_Model * aPos;
+    v_WorldPos = worldPos.xyz;
 
-    // Transform normal to world space using pre-computed normal matrix
-    // This is more efficient than computing inverse() per-vertex
+    // Transform normal to world space (use normal matrix for non-uniform scaling)
     v_Normal = u_NormalMatrix * aNormal;
 
     // Pass through texture coordinates
     v_TexCoords = aTexCoords;
+
+    // Transform position to light space for shadow mapping
+    v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
+
+    // Build TBN matrix for normal mapping (Chapter 34)
+    // Tangents lie in the surface, so they follow the model matrix; only the normal needs the normal matrix
+    vec3 T = normalize(mat3(u_Model) * aTangent);
+    vec3 B = normalize(mat3(u_Model) * aBitangent);
+    vec3 N = normalize(u_NormalMatrix * aNormal);
+    v_TBN = mat3(T, B, N);
 
     gl_Position = u_Projection * u_View * vec4(v_WorldPos, 1.0);
 }
@@ -135,6 +164,8 @@ out vec4 FragColor;
 in vec3 v_WorldPos;
 in vec3 v_Normal;
 in vec2 v_TexCoords;
+in vec4 v_FragPosLightSpace;
+in mat3 v_TBN;  // Tangent-Bitangent-Normal matrix (Chapter 34)
 
 // ============================================================================
 // Material Parameters
@@ -143,10 +174,15 @@ uniform vec3 u_Albedo;           // Base color (or tint if using texture)
 uniform float u_Metallic;        // 0 = dielectric, 1 = metal
 uniform float u_Roughness;       // 0 = smooth, 1 = rough
 uniform float u_AO;              // Ambient occlusion
+uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
 
 // Albedo/Base color texture
 uniform sampler2D u_AlbedoTexture;
 uniform bool u_UseAlbedoTexture;
+
+// Normal map (Chapter 34: Normal Mapping)
+uniform sampler2D u_NormalTexture;
+uniform bool u_UseNormalMap;
 
 // ============================================================================
 // Camera
@@ -168,9 +204,57 @@ uniform vec3 u_DirLightColor;       // Radiance (intensity baked in)
 uniform bool u_UseDirLight;         // Enable directional light
 
 // ============================================================================
+// Shadow Mapping
+// ============================================================================
+uniform sampler2D u_ShadowMap;
+
+// ============================================================================
 // Constants
 // ============================================================================
 const float PI = 3.14159265359;
+
+// ============================================================================
+// Shadow Calculation (PCF)
+// ============================================================================
+
+// Calculate shadow with PCF (Percentage Closer Filtering)
+// Returns 0.0 = fully lit, 1.0 = fully in shadow
+float CalculateShadow(vec4 fragPosLightSpace, vec3 normal, vec3 lightDir)
+{
+    // Perspective divide to get NDC coordinates
+    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+
+    // Transform from [-1, 1] to [0, 1] range for texture sampling
+    projCoords = projCoords * 0.5 + 0.5;
+
+    // Outside shadow map bounds = no shadow
+    if (projCoords.z > 1.0)
+        return 0.0;
+    if (projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
+        return 0.0;
+
+    float currentDepth = projCoords.z;
+
+    // Slope-scaled bias to prevent shadow acne
+    float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);
+
+    // PCF: Sample 3x3 kernel and average for soft shadows
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);
+
+    for (int x = -1; x <= 1; ++x)
+    {
+        for (int y = -1; y <= 1; ++y)
+        {
+            vec2 offset = vec2(x, y) * texelSize;
+            float closestDepth = texture(u_ShadowMap, projCoords.xy + offset).r;
+            shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
+        }
+    }
+
+    shadow /= 9.0;
+    return shadow;
+}
 
 // ============================================================================
 // PBR Helper Functions
@@ -179,7 +263,7 @@ const float PI = 3.14159265359;
 // ----------------------------------------------------------------------------
 // Normal Distribution Function: GGX/Trowbridge-Reitz
 // Approximates the proportion of microfacets aligned with halfway vector H.
-// 
+//
 // Formula: D = α² / (π * ((n·h)²(α² - 1) + 1)²)
 // Where α = roughness²
 // ----------------------------------------------------------------------------
@@ -189,18 +273,18 @@ float DistributionGGX(vec3 N, vec3 H, float roughness)
     float a2 = a * a;                       // α²
     float NdotH = max(dot(N, H), 0.0);
     float NdotH2 = NdotH * NdotH;
-    
+
     float nom = a2;
     float denom = (NdotH2 * (a2 - 1.0) + 1.0);
     denom = PI * denom * denom;
-    
+
     return nom / denom;
 }
 
 // ----------------------------------------------------------------------------
 // Geometry Function: Schlick-GGX (single direction)
 // Models self-shadowing of microfacets.
-// 
+//
 // Formula: G1 = (n·v) / ((n·v)(1 - k) + k)
 // Where k = (roughness + 1)² / 8 for direct lighting
 // ----------------------------------------------------------------------------
@@ -208,17 +292,17 @@ float GeometrySchlickGGX(float NdotV, float roughness)
 {
     float r = (roughness + 1.0);
     float k = (r * r) / 8.0;    // k for direct lighting
-    
+
     float nom = NdotV;
     float denom = NdotV * (1.0 - k) + k;
-    
+
     return nom / denom;
 }
 
 // ----------------------------------------------------------------------------
 // Geometry Function: Smith (combined shadowing and masking)
 // Combines view and light direction geometry terms.
-// 
+//
 // Formula: G = G1(n, v) * G1(n, l)
 // ----------------------------------------------------------------------------
 float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
@@ -227,14 +311,14 @@ float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
     float NdotL = max(dot(N, L), 0.0);
     float ggx2 = GeometrySchlickGGX(NdotV, roughness);  // View direction (masking)
     float ggx1 = GeometrySchlickGGX(NdotL, roughness);  // Light direction (shadowing)
-    
+
     return ggx1 * ggx2;
 }
 
 // ----------------------------------------------------------------------------
 // Fresnel Equation: Schlick Approximation
 // Models how reflectivity increases at grazing angles.
-// 
+//
 // Formula: F = F0 + (1 - F0)(1 - cosθ)^5
 // Where F0 = reflectance at normal incidence
 // ----------------------------------------------------------------------------
@@ -250,8 +334,17 @@ void main()
 {
     // Normalize interpolated vectors
     vec3 N = normalize(v_Normal);
+
+    // Chapter 34: Normal Mapping — perturb normal using tangent-space map
+    if (u_UseNormalMap)
+    {
+        vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb;
+        normalMap = normalMap * 2.0 - 1.0;  // [0,1] -> [-1,1] (tangent space)
+        N = normalize(v_TBN * normalMap);    // Transform to world space via TBN
+    }
+
     vec3 V = normalize(u_ViewPos - v_WorldPos);
-    
+
     // Get albedo from texture or uniform
     vec3 albedo = u_Albedo;
     if (u_UseAlbedoTexture)
@@ -259,73 +352,73 @@ void main()
         vec4 texColor = texture(u_AlbedoTexture, v_TexCoords);
         albedo = texColor.rgb * u_Albedo;  // Multiply texture with tint color
     }
-    
+
     // Calculate F0 (base reflectivity)
     // Dielectrics: 0.04 (approximately 4% reflectivity)
     // Metals: use albedo as F0 (tinted reflections)
     vec3 F0 = vec3(0.04);
     F0 = mix(F0, albedo, u_Metallic);
-    
+
     // Accumulate radiance from all lights
     vec3 Lo = vec3(0.0);
-    
+
     for (int i = 0; i < u_LightCount; ++i)
     {
         // ====================================================================
         // Per-Light Calculations
         // ====================================================================
-        
+
         // Light direction and distance
         vec3 L = normalize(u_LightPositions[i] - v_WorldPos);
         vec3 H = normalize(V + L);  // Halfway vector
-        float distance = length(u_LightPositions[i] - v_WorldPos);
-        
+        float dist = length(u_LightPositions[i] - v_WorldPos);
+
         // Attenuation (inverse square law)
-        float attenuation = 1.0 / (distance * distance);
+        float attenuation = 1.0 / (dist * dist);
         vec3 radiance = u_LightColors[i] * attenuation;
-        
+
         // ====================================================================
         // Cook-Torrance BRDF
         // ====================================================================
-        
+
         // D: Normal Distribution Function (microfacet alignment)
         float D = DistributionGGX(N, H, u_Roughness);
-        
+
         // F: Fresnel (angle-dependent reflectivity)
         float cosTheta = max(dot(H, V), 0.0);
         vec3 F = FresnelSchlick(cosTheta, F0);
-        
+
         // G: Geometry (self-shadowing/masking)
         float G = GeometrySmith(N, V, L, u_Roughness);
-        
+
         // Specular BRDF: (D * F * G) / (4 * NdotV * NdotL)
         vec3 numerator = D * F * G;
         float NdotV = max(dot(N, V), 0.0);
         float NdotL = max(dot(N, L), 0.0);
         float denominator = 4.0 * NdotV * NdotL + 0.0001;  // Avoid divide by zero
         vec3 specular = numerator / denominator;
-        
+
         // ====================================================================
         // Diffuse Component (Lambertian)
         // ====================================================================
-        
+
         // kS = Fresnel (specular contribution)
         // kD = 1 - kS (diffuse contribution, energy conservation)
         vec3 kS = F;
         vec3 kD = vec3(1.0) - kS;
-        
+
         // Metals have no diffuse (all energy goes to specular)
         kD *= (1.0 - u_Metallic);
-        
+
         // Lambertian diffuse: albedo / π
         vec3 diffuse = kD * albedo / PI;
-        
+
         // ====================================================================
         // Combine and Accumulate
         // ====================================================================
         Lo += (diffuse + specular) * radiance * NdotL;
     }
-    
+
     // ========================================================================
     // Directional Light Contribution (if enabled)
     // ========================================================================
@@ -334,53 +427,61 @@ void main()
         // Direction TO light (negate the uniform which is FROM light)
         vec3 L = normalize(-u_DirLightDirection);
         vec3 H = normalize(V + L);
-        
+
         // No attenuation for directional lights (infinitely far)
         vec3 radiance = u_DirLightColor;
-        
+
         // Cook-Torrance BRDF (same as point lights)
         float D = DistributionGGX(N, H, u_Roughness);
         float cosTheta = max(dot(H, V), 0.0);
         vec3 F = FresnelSchlick(cosTheta, F0);
         float G = GeometrySmith(N, V, L, u_Roughness);
-        
+
         vec3 numerator = D * F * G;
         float NdotV = max(dot(N, V), 0.0);
         float NdotL = max(dot(N, L), 0.0);
         float denominator = 4.0 * NdotV * NdotL + 0.0001;
         vec3 specular = numerator / denominator;
-        
+
         vec3 kS = F;
         vec3 kD = (vec3(1.0) - kS) * (1.0 - u_Metallic);
         vec3 diffuse = kD * albedo / PI;
-        
-        Lo += (diffuse + specular) * radiance * NdotL;
+
+        // Calculate shadow for directional light
+        float shadow = CalculateShadow(v_FragPosLightSpace, N, L);
+
+        // Apply shadow to directional light contribution
+        Lo += (1.0 - shadow) * (diffuse + specular) * radiance * NdotL;
     }
-    
+
     // ========================================================================
     // Ambient Lighting (simple constant term for now)
     // Chapter 38 will replace this with Image-Based Lighting
     // ========================================================================
     vec3 ambient = vec3(0.03) * albedo * u_AO;
-    
+
     vec3 color = ambient + Lo;
-    
+
     // ========================================================================
     // Tone Mapping and Gamma Correction
     // ========================================================================
-    
+
     // Reinhard tone mapping (simple, will be improved in Chapter 39)
     color = color / (color + vec3(1.0));
-    
+
     // Gamma correction (linear -> sRGB)
     color = pow(color, vec3(1.0 / 2.2));
-    
-    FragColor = vec4(color, 1.0);
+
+    // Alpha from u_Alpha uniform (Chapter 33: Blending & Transparency)
+    FragColor = vec4(color, u_Alpha);
 }
 ```
 
 > [!NOTE]
-> **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. Chapter 39 (HDR Pipeline) will move these to a post-processing pass for more control.
+> **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. Chapter 39 (HDR Pipeline) will move these to a post-processing pass for more control. Until then, the skybox and the instanced cubes write their colors directly, so they do not match the other objects exactly.
+
+> [!NOTE]
+> **What is gone**: The vertex color `aColor` is no longer part of the base color, and the alpha of the texture is no longer read. An object is transparent only if its own color has an alpha below 1.
 
 ---
 
@@ -393,7 +494,8 @@ Let's break down the key sections of our PBR shader.
 The vertex shader prepares data for fragment processing:
 
 ```glsl
-v_WorldPos = vec3(u_Model * aPos);
+vec4 worldPos = u_Model * aPos;
+v_WorldPos = worldPos.xyz;
 ```
 Transforms vertex position to world space for lighting calculations.
 
@@ -403,7 +505,7 @@ v_Normal = u_NormalMatrix * aNormal;
 Uses the **pre-computed normal matrix** (`u_NormalMatrix`) to correctly transform normals. This handles non-uniform scaling (e.g., stretching a sphere into an ellipsoid).
 
 > [!TIP]
-> The normal matrix is computed on the CPU as `transpose(inverse(mat3(model)))` once per object, then passed to the shader. This is **40-60% faster** than computing `inverse()` per-vertex in the shader (which Chapter 17's simpler approach did). Pass it with `m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", normalMatrix)` as shown in the render loop above.
+> The normal matrix is computed on the CPU as `transpose(inverse(mat3(model)))` once per object, then passed to the shader. This is much less work than computing `inverse()` for every vertex in the shader (which Chapter 17's simpler approach did). Pass it with `m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", normalMatrix)` as shown in Step 3.
 
 ### Material Uniforms
 
@@ -413,12 +515,13 @@ Uses the **pre-computed normal matrix** (`u_NormalMatrix`) to correctly transfor
 | `u_Metallic` | `float` | [0,1] | Dielectric (0) to metal (1) |
 | `u_Roughness` | `float` | [0,1] | Smooth (0) to rough (1) |
 | `u_AO` | `float` | [0,1] | Ambient occlusion factor |
+| `u_Alpha` | `float` | [0,1] | Opacity, for the transparent objects from Chapter 33 |
 
 ### F0 Calculation
 
 ```glsl
 vec3 F0 = vec3(0.04);
-F0 = mix(F0, u_Albedo, u_Metallic);
+F0 = mix(F0, albedo, u_Metallic);
 ```
 
 This is the **metallic workflow** core:
@@ -449,98 +552,214 @@ The Fresnel term `F` tells us how much light is reflected (specular). The rest i
 
 ## Step 3: Using the PBR Shader
 
-### Loading the Shader
-
-In your application (e.g., `SandboxApp.cpp`), load the PBR shader:
-
-```cpp
-// In OnCreate()
-m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-```
+The Sandbox already loads `defaultlit.shader`. It must now set the new uniforms.
 
 ### Setting Up Lights
 
-Configure both directional and point lights:
+The directional light stays. Add four point lights to the members:
 
-```cpp
-// Directional light (unified with existing scene)
-m_Light.Direction = glm::vec3(-0.5f, -1.0f, -0.3f);
-m_Light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Four corner point lights for PBR
-glm::vec3 m_PBRLightPositions[4] = {
-    glm::vec3(-10.0f,  10.0f, 10.0f),
-    glm::vec3( 10.0f,  10.0f, 10.0f),
-    glm::vec3(-10.0f, -10.0f, 10.0f),
-    glm::vec3( 10.0f, -10.0f, 10.0f)
-};
+```diff
+ 	VizEngine::DirectionalLight m_Light;
 
-float m_PBRLightIntensity = 30.0f;
-glm::vec3 m_PBRLightColor = glm::vec3(1.0f, 1.0f, 1.0f);
-glm::vec3 m_PBRLightColors[4];  // = color * intensity
++	// Point lights (Chapter 37)
++	glm::vec3 m_PBRLightPositions[4] = {
++		glm::vec3(-10.0f,  10.0f, 10.0f),
++		glm::vec3( 10.0f,  10.0f, 10.0f),
++		glm::vec3(-10.0f, -10.0f, 10.0f),
++		glm::vec3( 10.0f, -10.0f, 10.0f)
++	};
++	glm::vec3 m_PBRLightColors[4] = {  // = color * intensity
++		glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f), glm::vec3(30.0f)
++	};
++	float m_PBRLightIntensity = 30.0f;
++	glm::vec3 m_PBRLightColor = glm::vec3(1.0f);
++
+ 	// Assets
+ 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 ```
 
 > [!NOTE]
-> **High Intensity Values**: PBR uses physical light units. Values like 30.0 represent moderately bright lights; the tone mapping operator compresses the range to displayable values.
+> **High Intensity Values**: The point lights are far away, and their light falls off with the square of the distance. At a distance of 15, an intensity of 30 becomes 30 / 225 = 0.13. The tone mapping operator compresses larger values to the displayable range.
 
 ### Rendering with PBR
 
-```cpp
-// In OnRender()
-m_DefaultLitShader->Bind();
+Some uniforms are the same for all objects: camera, lights, shadow map. The new helper `SetupDefaultLitShader()` sets these. `RenderSingleObject()` sets the rest for each object:
 
-// Set camera matrices
-m_DefaultLitShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-m_DefaultLitShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-// Set point lights
-m_DefaultLitShader->SetInt("u_LightCount", 4);
-for (int i = 0; i < 4; ++i)
-{
-    m_DefaultLitShader->SetVec3("u_LightPositions[" + std::to_string(i) + "]", m_PBRLightPositions[i]);
-    m_DefaultLitShader->SetVec3("u_LightColors[" + std::to_string(i) + "]", m_PBRLightColors[i]);
-}
+```diff
+ 	// Helpers
+ 	// =========================================================================
++	// Set all uniforms of the lit shader that are the same for every object
++	void SetupDefaultLitShader()
++	{
++		m_DefaultLitShader->Bind();
++
++		// Camera
++		m_DefaultLitShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
++		m_DefaultLitShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
++		m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
++
++		// Point lights
++		m_DefaultLitShader->SetInt("u_LightCount", 4);
++		for (int i = 0; i < 4; ++i)
++		{
++			m_DefaultLitShader->SetVec3("u_LightPositions[" + std::to_string(i) + "]", m_PBRLightPositions[i]);
++			m_DefaultLitShader->SetVec3("u_LightColors[" + std::to_string(i) + "]", m_PBRLightColors[i]);
++		}
++
++		// Directional light
++		m_DefaultLitShader->SetBool("u_UseDirLight", true);
++		m_DefaultLitShader->SetVec3("u_DirLightDirection", m_Light.GetDirection());
++		m_DefaultLitShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
++
++		// Shadow mapping (shadow map in texture slot 1)
++		m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
++		m_ShadowMapDepth->Bind(1);
++		m_DefaultLitShader->SetInt("u_ShadowMap", 1);
++	}
++
+ 	// Draw one object with the lit shader
+ 	void RenderSingleObject(VizEngine::SceneObject& obj, VizEngine::Renderer& renderer)
+...
+ 		// Matrices
+ 		glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
+-		glm::mat4 mvp = m_Camera.GetViewProjectionMatrix() * model;
+-		m_DefaultLitShader->SetMatrix4fv("u_MVP", mvp);
++		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
+ 		m_DefaultLitShader->SetMatrix4fv("u_Model", model);
++		m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
 
-// Set directional light
-m_DefaultLitShader->SetBool("u_UseDirLight", true);
-m_DefaultLitShader->SetVec3("u_DirLightDirection", m_Light.GetDirection());
-m_DefaultLitShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
+ 		// Material
+-		m_DefaultLitShader->SetVec4("u_ObjectColor", obj.Color);
++		m_DefaultLitShader->SetVec3("u_Albedo", glm::vec3(obj.Color));
++		m_DefaultLitShader->SetFloat("u_Alpha", obj.Color.a);
++		m_DefaultLitShader->SetFloat("u_Metallic", obj.Metallic);
+ 		m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
++		m_DefaultLitShader->SetFloat("u_AO", 1.0f);
 
-// Render scene objects
-for (auto& obj : m_Scene)
-{
-    if (!obj.Active || !obj.MeshPtr) continue;
+-		auto& texture = obj.TexturePtr ? obj.TexturePtr : m_DefaultTexture;
+-		texture->Bind(0);
+-		m_DefaultLitShader->SetInt("u_MainTex", 0);
++		// Albedo texture (texture unit 0)
++		if (obj.TexturePtr)
++		{
++			obj.TexturePtr->Bind(0);
++			m_DefaultLitShader->SetInt("u_AlbedoTexture", 0);
++		}
++		m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
 
-    glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-    m_DefaultLitShader->SetMatrix4fv("u_Model", model);
-
-    // Pre-compute normal matrix on CPU (40-60% faster than per-vertex inverse)
-    glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
-    m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
-
-    // Set material properties from SceneObject
-    m_DefaultLitShader->SetVec3("u_Albedo", glm::vec3(obj.Color));
-    m_DefaultLitShader->SetFloat("u_Metallic", obj.Metallic);
-    m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
-    m_DefaultLitShader->SetFloat("u_AO", 1.0f);
-
-    // Bind texture if available
-    if (obj.TexturePtr)
-    {
-        obj.TexturePtr->Bind(0);
-        m_DefaultLitShader->SetInt("u_AlbedoTexture", 0);
-        m_DefaultLitShader->SetBool("u_UseAlbedoTexture", true);
-    }
-    else
-    {
-        m_DefaultLitShader->SetBool("u_UseAlbedoTexture", false);
-    }
-
-    obj.MeshPtr->Bind();
-    renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
-}
+ 		// Normal map (texture unit 2)
 ```
+
+In `OnRender()`, remove the old light uniforms. Call the new helper in both color passes, after `Clear()`. The two passes use a different aspect ratio, so the projection matrix must be set for each of them:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
+-		// Pass 2: Render scene normally with shadows
+-		// =========================================================================
+-		// Set light uniforms
+-		m_DefaultLitShader->Bind();
+-		m_DefaultLitShader->SetVec3("u_LightDirection", m_Light.GetDirection());
+-		m_DefaultLitShader->SetVec3("u_LightAmbient", m_Light.Ambient);
+-		m_DefaultLitShader->SetVec3("u_LightDiffuse", m_Light.Diffuse);
+-		m_DefaultLitShader->SetVec3("u_LightSpecular", m_Light.Specular);
+-		m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
+-
+-		// Set shadow mapping uniforms (shadow map in texture slot 1)
+-		m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
+-		m_ShadowMapDepth->Bind(1);
+-		m_DefaultLitShader->SetInt("u_ShadowMap", 1);
+-
+-		// =========================================================================
+ 		// Render to Framebuffer (offscreen)
+ 		// =========================================================================
+...
+ 			m_Framebuffer->Bind();
+ 			renderer.Clear(m_ClearColor);
++			SetupDefaultLitShader();
+ 			RenderSceneObjects();
+...
+ 		// Render scene to screen (same as framebuffer for demonstration)
+ 		renderer.Clear(m_ClearColor);
++		SetupDefaultLitShader();
+ 		RenderSceneObjects();
+```
+
+The other helpers call `RenderSingleObject()`, so transparent objects and the outline work without a change.
+
+### Controls
+
+Add a slider for `Metallic`, an **Add Sphere** button, and controls for the point lights. A new sphere has no texture, which makes its material easier to judge. The shader no longer uses the ambient and specular color of the directional light, so their controls go away:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			uiManager.Separator();
+-			uiManager.Text("Appearance");
++			uiManager.Text("Material");
+ 			uiManager.ColorEdit4("Color", &obj.Color.x);
+-			uiManager.SliderFloat("Roughness", &obj.Roughness, 0.0f, 1.0f);
++			uiManager.SliderFloat("Roughness", &obj.Roughness, 0.05f, 1.0f);
++			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
+
+ 			uiManager.Separator();
+...
+ 				newObj.TexturePtr = m_DuckTexture;
+ 			}
+ 		}
++		uiManager.SameLine();
++		if (uiManager.Button("Add Sphere"))
++		{
++			auto& newObj = m_Scene.Add(m_SphereMesh, "Sphere " + std::to_string(m_NextObjectID++));
++			newObj.Color = glm::vec4(0.8f, 0.2f, 0.2f, 1.0f);
++			newObj.Metallic = 0.5f;
++			newObj.Roughness = 0.3f;
++		}
+
+ 		uiManager.EndWindow();
+...
+ 		uiManager.Text("Directional Light");
+ 		uiManager.DragFloat3("Direction", &m_Light.Direction.x, 0.01f, -1.0f, 1.0f);
+-		uiManager.ColorEdit3("Ambient", &m_Light.Ambient.x);
+-		uiManager.ColorEdit3("Diffuse", &m_Light.Diffuse.x);
+-		uiManager.ColorEdit3("Specular", &m_Light.Specular.x);
++		uiManager.ColorEdit3("Dir Color", &m_Light.Diffuse.x);
++		uiManager.Separator();
++		uiManager.Text("Point Lights (4x)");
++
++		bool lightsChanged = uiManager.SliderFloat("Intensity", &m_PBRLightIntensity, 0.0f, 1000.0f);
++		lightsChanged |= uiManager.ColorEdit3("Point Color", &m_PBRLightColor.x);
++		if (lightsChanged)
++		{
++			for (int i = 0; i < 4; ++i)
++				m_PBRLightColors[i] = m_PBRLightColor * m_PBRLightIntensity;
++		}
+
+ 		uiManager.EndWindow();
+```
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The scene shows the same objects as before. It is darker, because the ambient term is only 3% of the base color. **Chapter 38** replaces it with light from the environment. Shadows, bumps, the glass pane, the outline and the offscreen preview work as before.
 
 ---
 
@@ -550,16 +769,7 @@ Use the Scene Objects panel to interactively test different material properties.
 
 ### Adding Spheres for Testing
 
-First, create a sphere mesh in `OnCreate()`:
-
-```cpp
-// In OnCreate()
-m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(
-    VizEngine::Mesh::CreateSphere(1.0f, 32).release()
-);
-```
-
-Then use the **"Add Sphere"** button in the Scene Objects panel to dynamically create test objects.
+Use the **"Add Sphere"** button in the Scene Objects panel to create test objects. New spheres appear at the origin, so move each one to a free place.
 
 ### Roughness Test (Dielectric)
 
@@ -568,12 +778,12 @@ Test how roughness affects specular highlights:
 1. Click **"Add Sphere"** multiple times to create several spheres
 2. For each sphere, select it and adjust:
    - **Metallic**: 0.0 (dielectric)
-   - **Roughness**: Vary from 0.0 to 1.0
+   - **Roughness**: Vary from 0.05 to 1.0
    - **Color**: Set to red (0.5, 0.0, 0.0) or any base color
 3. Position spheres in a row using the Position controls
 
 **Expected result**:
-- **roughness=0.0**: Sharp, bright specular highlight
+- **roughness=0.05**: Small, sharp, bright specular highlight
 - **roughness=0.5**: Soft, spread-out highlight
 - **roughness=1.0**: Almost no visible highlight, matte appearance
 
@@ -584,14 +794,14 @@ Test how roughness affects metallic surfaces:
 1. Click **"Add Sphere"** to create spheres
 2. For each sphere, adjust:
    - **Metallic**: 1.0 (metal)
-   - **Roughness**: Vary from 0.0 to 1.0
+   - **Roughness**: Vary from 0.05 to 1.0
    - **Color**: Set to gold (1.0, 0.76, 0.33)
 3. Arrange in a row
 
 **Expected result**:
-- **roughness=0.0**: Perfect gold mirror
-- **roughness=0.5**: Brushed gold appearance
-- **roughness=1.0**: Matte gold (still somewhat reflective due to Fresnel)
+- **roughness=0.05**: Almost black, with small bright highlights. A polished metal shows only reflections, and there is no environment to reflect yet. **Chapter 38** adds it.
+- **roughness=0.5**: Broad golden highlights
+- **roughness=1.0**: Matte gold
 
 ### Metallic Transition Test
 
@@ -619,7 +829,7 @@ The **Scene Objects** panel provides:
 
 The **Lighting** panel allows you to:
 - Adjust directional light direction and color
-- Control point light intensity (50-1000) and color
+- Control point light intensity (0-1000) and color
 - See real-time PBR response to lighting changes
 
 ---
@@ -630,8 +840,8 @@ The **Lighting** panel allows you to:
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| Nearly black output | Light intensity too low | Increase light colors (try 30.0+) |
-| | Missing π in diffuse | Verify `albedo / PI` |
+| Nearly black output | Light intensity too low | Increase the point light intensity in the **Lighting** panel |
+| | `SetupDefaultLitShader()` not called in this pass | Call it after `Clear()` |
 | | Wrong attenuation | Check `1.0 / (distance * distance)` |
 
 ### Issue: Scene is Too Bright / Washed Out
@@ -687,14 +897,14 @@ FragColor = vec4(F, 1.0);
 
 | Operation | Cost | Notes |
 |-----------|------|-------|
-| `u_NormalMatrix` | **Low** | Pre-computed on CPU (40-60% faster than in-shader inverse) |
+| `u_NormalMatrix` | **Low** | Pre-computed on CPU, once per object |
 | `pow(x, 5.0)` | Medium | Could use `x*x*x*x*x` (marginal gain) |
 | Per-light loop | Medium | 4 lights = 4× the work |
 | GGX distribution | Low | Simple arithmetic |
 
 ### Optimizations Already Applied
 
-1. **Normal Matrix on CPU**: We pass `u_NormalMatrix` computed as `transpose(inverse(mat3(model)))` once per object instead of per-vertex in the shader. This is the most impactful optimization for PBR shaders.
+1. **Normal Matrix on CPU**: We pass `u_NormalMatrix` computed as `transpose(inverse(mat3(model)))` once per object instead of per-vertex in the shader. 
 
 ### Future Optimization Opportunities
 
@@ -731,10 +941,9 @@ Validate your results against known-good PBR renderers:
 
 | Limitation | Solution (Future Chapter) |
 |------------|---------------------------|
-| Only albedo textures | Chapter 42: Material System (metallic/roughness/normal maps) |
+| No metallic, roughness or occlusion maps | Chapter 42b: glTF Material Maps |
 | Simple ambient | Chapter 38: Image-Based Lighting |
 | Basic tone mapping | Chapter 39: HDR Pipeline |
-| No normal mapping | Chapter 42: Material System |
 
 ### Preparing for IBL (Chapter 38)
 
@@ -754,6 +963,7 @@ You have:
 - Implemented the complete Cook-Torrance BRDF in GLSL
 - Created helper functions for GGX, Fresnel-Schlick, and Smith geometry
 - Set up multi-light support with point lights
+- Kept shadows, normal mapping and transparency from the earlier chapters
 - Understood the metallic-roughness workflow in practice
 - Tested material variations (roughness and metallic sweeps)
 - Learned debugging techniques for PBR shaders
