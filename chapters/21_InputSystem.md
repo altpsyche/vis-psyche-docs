@@ -5,7 +5,7 @@
 Create an `Input` class with keyboard and mouse polling using typed enums for key codes.
 
 > [!NOTE]
-> **Replacing raw GLFW**: Chapter 14's camera controller used `glfwGetKey` and `glfwGetCursorPos` directly. This works, but it ties application logic to a windowing API. This chapter builds an `Input` abstraction. The final section shows how to update the Sandbox's camera controller to use `Input::IsKeyHeld` and `Input::GetMouseDelta` instead.
+> **Replacing raw GLFW**: Chapter 14's camera controller used `glfwGetKey` and `glfwGetCursorPos` directly. This works, but it ties application logic to a windowing API. This chapter builds an `Input` abstraction. The last step updates the camera controller in `Application.cpp` to use `Input::IsKeyHeld` and `Input::GetMouseDelta` instead.
 
 ---
 
@@ -125,8 +125,8 @@ namespace VizEngine
     {
     public:
         static void Init(GLFWwindow* window);
-        static void Update();    // Call once per frame
-        static void EndFrame();  // Call after polling events
+        static void Update();    // Call once per frame, after polling events
+        static void EndFrame();  // Call at the end of the frame, resets scroll delta
 
         // Keyboard
         static bool IsKeyPressed(KeyCode key);   // Just pressed this frame
@@ -145,6 +145,9 @@ namespace VizEngine
         // Scroll
         static float GetScrollDelta();
 
+        // GLFW callback (called by GLFWManager)
+        static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+
     private:
         static GLFWwindow* s_Window;
         static bool s_CurrentKeys[512];
@@ -155,8 +158,6 @@ namespace VizEngine
         static glm::vec2 s_LastMousePosition;
         static float s_ScrollDelta;
         static bool s_FirstMouse;
-
-        static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
     };
 
 }  // namespace VizEngine
@@ -244,7 +245,7 @@ namespace VizEngine
     void Input::EndFrame()
     {
         // Reset scroll delta after frame processing
-        // Called at end of frame; scroll data was valid during OnUpdate()
+        // Called at the end of the frame, when the scroll data has been used
         s_ScrollDelta = 0.0f;
     }
 
@@ -321,62 +322,153 @@ namespace VizEngine
 
 Add the new `Input.cpp` to the build system.
 
-**Modify `VizEngine/CMakeLists.txt`:**
+**Update `VizEngine/CMakeLists.txt`:**
 
-In the `VIZENGINE_SOURCES` section (Core subsection), add:
-
-```cmake
-    src/VizEngine/Core/Input.cpp
-```
-
-In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
-
-```cmake
-    src/VizEngine/Core/Input.h
+```diff
+     src/VizEngine/Core/Model.cpp
++    src/VizEngine/Core/Input.cpp
+...
+     src/VizEngine/Core/Material.h
++    src/VizEngine/Core/Input.h
 ```
 
 ---
 
-## Usage Example
+## Step 4: Connect Input to GLFWManager
 
-```cpp
-// Initialize once
-Input::Init(window.GetWindow());
+GLFW has functions to ask for keys, buttons, and the cursor, but it reports the scroll wheel only through a callback. `GLFWManager` owns the window callbacks, so it receives the scroll event and passes it to `Input`.
 
-// In render loop (Engine::Run handles this automatically)
-Input::Update();  // MUST be called at start of frame!
-// ... process input during frame ...
-// After glfwPollEvents():
-Input::EndFrame();  // Reset scroll delta for next frame
+`ProcessInput()` already runs once per frame, right after `PollEvents()`. That is the correct place for `Input::Update()`.
 
-// Keyboard
-if (Input::IsKeyHeld(KeyCode::W)) camera.MoveForward(speed);
-if (Input::IsKeyHeld(KeyCode::S)) camera.MoveForward(-speed);
-if (Input::IsKeyHeld(KeyCode::A)) camera.MoveRight(-speed);
-if (Input::IsKeyHeld(KeyCode::D)) camera.MoveRight(speed);
-if (Input::IsKeyHeld(KeyCode::E)) camera.MoveUp(speed);
-if (Input::IsKeyHeld(KeyCode::Q)) camera.MoveUp(-speed);
+**Update `VizEngine/src/VizEngine/OpenGL/GLFWManager.h`:**
 
-// Sprint with shift
-if (Input::IsKeyHeld(KeyCode::LeftShift))
-    speed *= 2.5f;
-
-// Mouse look on right-click hold
-if (Input::IsMouseButtonHeld(MouseCode::Right))
-{
-    glm::vec2 delta = Input::GetMouseDelta();
-    float newYaw = camera.GetYaw() - delta.x * 0.003f;
-    float newPitch = camera.GetPitch() - delta.y * 0.003f;
-    camera.SetRotation(newPitch, newYaw);
-}
-
-// Scroll zoom
-float scroll = Input::GetScrollDelta();
-if (scroll != 0.0f)
-{
-    camera.SetFOV(camera.GetFOV() - scroll * 2.0f);
-}
+```diff
+         static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
++        static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
 ```
+
+**Update `VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp`:**
+
+```diff
+ #include "GLFWManager.h"
+ #include "VizEngine/Log.h"
++#include "VizEngine/Core/Input.h"
+...
+         glfwSetKeyCallback(m_Window, KeyCallback);
++        glfwSetScrollCallback(m_Window, ScrollCallback);
+...
+     void GLFWManager::ProcessInput()
+     {
+-        // Basic input: Escape to close
+-        if (glfwGetKey(m_Window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
++        // Update input state first
++        Input::Update();
++
++        // Handle escape key to close window
++        if (Input::IsKeyPressed(KeyCode::Escape))
+         {
+...
+             VP_CORE_TRACE("Key pressed: {}", key);
+         }
+     }
++
++    void GLFWManager::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
++    {
++        Input::ScrollCallback(window, xoffset, yoffset);
++    }
+```
+
+> [!IMPORTANT]
+> Call `Input::Update()` only here. A second call in the same frame copies the new state over the previous state, so `IsKeyPressed` is never true and `GetMouseDelta` is always zero.
+
+---
+
+## Step 5: Use Input in Application.cpp
+
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
+
+```diff
+ #include "OpenGL/Texture.h"
+ #include "Core/Camera.h"
++#include "Core/Input.h"
+ #include "Core/Light.h"
+ #include "Core/Mesh.h"
+...
+         const int windowHeight = 720;
+         GLFWManager window(windowWidth, windowHeight, "VizPsyche Engine");
++
++        // Start the input system (needs the window)
++        Input::Init(window.GetWindow());
+
+         // Load OpenGL functions (after context is current)
+...
+         UIManager uiManager(window.GetWindow());
+
+-        // Time and cursor position of the previous frame
++        // Time of the previous frame
+         double prevTime = glfwGetTime();
+-        double lastX, lastY;
+-        glfwGetCursorPos(window.GetWindow(), &lastX, &lastY);
+
+         // Main loop
+...
+             // WASD movement
+-            GLFWwindow* handle = window.GetWindow();
+             float speed = 5.0f * deltaTime;
+-            if (glfwGetKey(handle, GLFW_KEY_W) == GLFW_PRESS) camera.MoveForward(speed);
+-            if (glfwGetKey(handle, GLFW_KEY_S) == GLFW_PRESS) camera.MoveForward(-speed);
+-            if (glfwGetKey(handle, GLFW_KEY_A) == GLFW_PRESS) camera.MoveRight(-speed);
+-            if (glfwGetKey(handle, GLFW_KEY_D) == GLFW_PRESS) camera.MoveRight(speed);
++            if (Input::IsKeyHeld(KeyCode::W)) camera.MoveForward(speed);
++            if (Input::IsKeyHeld(KeyCode::S)) camera.MoveForward(-speed);
++            if (Input::IsKeyHeld(KeyCode::A)) camera.MoveRight(-speed);
++            if (Input::IsKeyHeld(KeyCode::D)) camera.MoveRight(speed);
+
+             // Mouse look (hold right mouse button)
+-            double mouseX, mouseY;
+-            glfwGetCursorPos(handle, &mouseX, &mouseY);
+-            float dx = static_cast<float>(mouseX - lastX);
+-            float dy = static_cast<float>(mouseY - lastY);
+-            lastX = mouseX;
+-            lastY = mouseY;
+-            if (glfwGetMouseButton(handle, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
++            if (Input::IsMouseButtonHeld(MouseCode::Right))
+             {
+-                float sensitivity = 0.003f;
+-                float yaw = camera.GetYaw() - dx * sensitivity;
+-                float pitch = camera.GetPitch() - dy * sensitivity;
++                glm::vec2 delta = Input::GetMouseDelta();
++                float yaw = camera.GetYaw() - delta.x * 0.003f;
++                float pitch = camera.GetPitch() - delta.y * 0.003f;
+                 pitch = glm::clamp(pitch, -1.5f, 1.5f);  // Clamp in radians
+                 camera.SetRotation(pitch, yaw);
+...
+             window.SwapBuffers();
++            Input::EndFrame();  // Reset scroll delta for the next frame
+         }
+```
+
+The order in each frame is: `PollEvents()`, `ProcessInput()` (which calls `Input::Update()`), your code, `SwapBuffers()`, `Input::EndFrame()`.
+
+---
+
+## Step 6: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The camera moves as before, and Escape still closes the window. Chapter 22 adds the scroll wheel and more keys.
 
 ---
 
@@ -402,7 +494,9 @@ Frame 5: Key up      → Pressed:NO  Held:NO  Released:NO
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Keys don't work | `Update()` not called | Call `Input::Update()` each frame |
+| Keys don't work | `Update()` not called | Call `window.ProcessInput()` each frame |
+| `IsKeyPressed` is never true | `Update()` called twice per frame | Call it only in `GLFWManager::ProcessInput()` |
+| Scroll delta is always 0 | Callback not set, or `EndFrame()` too early | Set it in `GLFWManager::Init()`, call `EndFrame()` after `SwapBuffers()` |
 | Double input | `IsKeyPressed` vs `IsKeyHeld` | Use `IsKeyHeld` for movement |
 | Mouse jumps | First frame delta | `s_FirstMouse` flag handles this |
 

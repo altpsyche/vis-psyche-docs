@@ -20,84 +20,267 @@ Use the Input system to create a fly camera with WASD movement and mouse look.
 
 ## Implementation in Application.cpp
 
-Add camera controller logic to `Application::Run`:
+Chapter 21 already moves the camera with `Input`. Now we add up and down movement, sprint, zoom, and a panel that shows and changes the camera values. This is the whole file, so you can check your version against it.
+
+**Replace `VizEngine/src/VizEngine/Application.cpp`:**
 
 ```cpp
-#include "Core/Input.h"
+// VizEngine/src/VizEngine/Application.cpp
+
+#include "Application.h"
+#include "Log.h"
+#include "OpenGL/GLFWManager.h"
+#include "OpenGL/ErrorHandling.h"
+#include "OpenGL/Renderer.h"
+#include "OpenGL/Shader.h"
+#include "OpenGL/Texture.h"
 #include "Core/Camera.h"
+#include "Core/Input.h"
+#include "Core/Light.h"
+#include "Core/Mesh.h"
+#include "Core/Model.h"
+#include "Core/Scene.h"
+#include "GUI/UIManager.h"
 
-int Application::Run()
+namespace VizEngine
 {
-    // ... initialization ...
-
-    Camera camera(45.0f, float(SCR_WIDTH) / float(SCR_HEIGHT), 0.1f, 100.0f);
-    camera.SetPosition(glm::vec3(0.0f, 5.0f, 10.0f));
-
-    float moveSpeed = 5.0f;
-    float sprintMultiplier = 2.5f;
-    float lookSensitivity = 0.003f;
-
-    Input::Init(window.GetWindow());
-
-    double prevTime = glfwGetTime();
-
-    while (!window.WindowShouldClose())
+    static void RenderObjectInspector(SceneObject& obj)
     {
-        // Delta time
-        double currentTime = glfwGetTime();
-        float deltaTime = float(currentTime - prevTime);
-        prevTime = currentTime;
+        ImGui::Begin("Inspector");
 
-        // Update input (MUST be at start of frame)
-        Input::Update();
+        ImGui::Text("Name: %s", obj.Name.c_str());
+        ImGui::Separator();
 
-        window.ProcessInput();
-
-        // Movement speed
-        float speed = moveSpeed * deltaTime;
-        if (Input::IsKeyHeld(KeyCode::LeftShift))
-            speed *= sprintMultiplier;
-
-        // WASD movement
-        if (Input::IsKeyHeld(KeyCode::W)) camera.MoveForward(speed);
-        if (Input::IsKeyHeld(KeyCode::S)) camera.MoveForward(-speed);
-        if (Input::IsKeyHeld(KeyCode::A)) camera.MoveRight(-speed);
-        if (Input::IsKeyHeld(KeyCode::D)) camera.MoveRight(speed);
-        if (Input::IsKeyHeld(KeyCode::E)) camera.MoveUp(speed);
-        if (Input::IsKeyHeld(KeyCode::Q)) camera.MoveUp(-speed);
-
-        // Mouse look (hold right mouse button)
-        if (Input::IsMouseButtonHeld(MouseCode::Right))
+        if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            glm::vec2 delta = Input::GetMouseDelta();
-            float yaw = camera.GetYaw() - delta.x * lookSensitivity;
-            float pitch = camera.GetPitch() - delta.y * lookSensitivity;
-            pitch = glm::clamp(pitch, -1.5f, 1.5f);  // Clamp in radians
-            camera.SetRotation(pitch, yaw);
+            ImGui::DragFloat3("Position", &obj.ObjectTransform.Position.x, 0.1f);
+
+            glm::vec3 rotDeg = obj.ObjectTransform.GetRotationDegrees();
+            if (ImGui::DragFloat3("Rotation", &rotDeg.x, 1.0f))
+                obj.ObjectTransform.SetRotationDegrees(rotDeg);
+
+            ImGui::DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.1f);
         }
 
-        // Scroll zoom
-        float scroll = Input::GetScrollDelta();
-        if (scroll != 0.0f)
+        if (ImGui::CollapsingHeader("Appearance", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            float fov = camera.GetFOV() - scroll * 2.0f;
-            camera.SetFOV(glm::clamp(fov, 10.0f, 90.0f));
+            ImGui::ColorEdit4("Color", &obj.Color.r);
+            ImGui::SliderFloat("Roughness", &obj.Roughness, 0.0f, 1.0f);
+            ImGui::Checkbox("Active", &obj.Active);
         }
 
-        // Render
-        renderer.Clear(clearColor);
-        scene.Render(renderer, shader, camera);
-
-        // UI
-        uiManager.BeginFrame();
-        // ... ImGui panels ...
-        uiManager.Render();
-
-        window.SwapBuffers();
+        ImGui::End();
     }
 
-    return 0;
-}
+    Application::Application()
+    {
+        VP_CORE_TRACE("Application constructor");
+    }
+
+    Application::~Application()
+    {
+        VP_CORE_TRACE("Application destructor");
+    }
+
+    int Application::Run()
+    {
+        // Create window (constructor initializes everything)
+        const int windowWidth = 1280;
+        const int windowHeight = 720;
+        GLFWManager window(windowWidth, windowHeight, "VizPsyche Engine");
+
+        // Start the input system (needs the window)
+        Input::Init(window.GetWindow());
+
+        // Load OpenGL functions (after context is current)
+        if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+        {
+            VP_CORE_CRITICAL("Failed to initialize GLAD!");
+            return -1;
+        }
+
+        VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
+
+        // Enable features
+        // Blending stays off by default: only transparent draws enable it, and they disable it again
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_DEPTH_TEST);
+
+        // Enable debug output
+        ErrorHandling::HandleErrors();
+
+        // Create shared meshes
+        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f);
+        std::shared_ptr<Mesh> pyramidMesh = Mesh::CreatePyramid();
+        std::shared_ptr<Mesh> cubeMesh = Mesh::CreateCube();
+
+        // Build the scene
+        Scene scene;
+
+        auto& ground = scene.Add(planeMesh, "Ground");
+        ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
+        ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
+
+        auto& pyramid = scene.Add(pyramidMesh, "Pyramid");
+        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
+        pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
+        pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
+
+        auto& cube = scene.Add(cubeMesh, "Cube");
+        cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
+        cube.ObjectTransform.Scale = glm::vec3(2.0f);
+        cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
+
+        // Load a glTF model and add each of its meshes to the scene
+        auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
+        if (duck)
+        {
+            for (size_t i = 0; i < duck->GetMeshCount(); i++)
+            {
+                auto& duckObj = scene.Add(duck->GetMeshes()[i], "Duck");
+                duckObj.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, -3.0f);
+                duckObj.ObjectTransform.Scale = glm::vec3(0.01f);
+
+                // Copy the glTF material to the scene object
+                const auto& material = duck->GetMaterialForMesh(i);
+                duckObj.Color = material.BaseColor;
+                duckObj.Roughness = material.Roughness;
+                duckObj.TexturePtr = material.BaseColorTexture;  // nullptr if no texture
+            }
+        }
+        else
+        {
+            VP_CORE_ERROR("Failed to load the duck model");
+        }
+
+        // Create the camera: above the scene, 10 units in front of it, looking slightly down
+        Camera camera(45.0f, float(windowWidth) / float(windowHeight), 0.1f, 100.0f);
+        camera.SetPosition(glm::vec3(0.0f, 5.0f, -10.0f));
+        camera.SetRotation(-0.45f, 0.0f);  // In RADIANS
+
+        // Load the shader
+        Shader defaultLitShader("resources/shaders/defaultlit.shader");
+
+        // Create the light
+        DirectionalLight light;
+        light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
+        light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
+        light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
+        light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
+
+        // Load the default texture and give it to every object without one
+        auto defaultTexture = std::make_shared<Texture>("resources/textures/uvchecker.png");
+        for (auto& obj : scene)
+        {
+            if (!obj.TexturePtr)
+                obj.TexturePtr = defaultTexture;
+        }
+
+        Renderer renderer;
+        float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
+        UIManager uiManager(window.GetWindow());
+
+        // Camera controller settings
+        float moveSpeed = 5.0f;
+        float sprintMultiplier = 2.5f;
+        float lookSensitivity = 0.003f;
+
+        // Time of the previous frame
+        double prevTime = glfwGetTime();
+
+        // Main loop
+        while (!window.WindowShouldClose())
+        {
+            window.PollEvents();
+            window.ProcessInput();
+
+            // Delta time: seconds since the last frame
+            double currentTime = glfwGetTime();
+            float deltaTime = static_cast<float>(currentTime - prevTime);
+            prevTime = currentTime;
+
+            // Movement speed
+            float speed = moveSpeed * deltaTime;
+            if (Input::IsKeyHeld(KeyCode::LeftShift))
+                speed *= sprintMultiplier;
+
+            // WASD movement, Q/E for down/up
+            if (Input::IsKeyHeld(KeyCode::W)) camera.MoveForward(speed);
+            if (Input::IsKeyHeld(KeyCode::S)) camera.MoveForward(-speed);
+            if (Input::IsKeyHeld(KeyCode::A)) camera.MoveRight(-speed);
+            if (Input::IsKeyHeld(KeyCode::D)) camera.MoveRight(speed);
+            if (Input::IsKeyHeld(KeyCode::E)) camera.MoveUp(speed);
+            if (Input::IsKeyHeld(KeyCode::Q)) camera.MoveUp(-speed);
+
+            // Mouse look (hold right mouse button)
+            if (Input::IsMouseButtonHeld(MouseCode::Right))
+            {
+                glm::vec2 delta = Input::GetMouseDelta();
+                float yaw = camera.GetYaw() - delta.x * lookSensitivity;
+                float pitch = camera.GetPitch() - delta.y * lookSensitivity;
+                pitch = glm::clamp(pitch, -1.5f, 1.5f);  // Clamp in radians
+                camera.SetRotation(pitch, yaw);
+            }
+
+            // Scroll zoom
+            float scroll = Input::GetScrollDelta();
+            if (scroll != 0.0f)
+            {
+                float fov = camera.GetFOV() - scroll * 2.0f;
+                camera.SetFOV(glm::clamp(fov, 10.0f, 90.0f));
+            }
+
+            // Clear the screen
+            renderer.Clear(clearColor);
+
+            // Rotate every object except the ground plane at index 0
+            for (size_t i = 1; i < scene.Size(); i++)
+                scene[i].ObjectTransform.Rotation.y += 0.5f * deltaTime;
+
+            // Set light uniforms
+            defaultLitShader.Bind();
+            defaultLitShader.SetVec3("u_LightDirection", light.GetDirection());
+            defaultLitShader.SetVec3("u_LightAmbient", light.Ambient);
+            defaultLitShader.SetVec3("u_LightDiffuse", light.Diffuse);
+            defaultLitShader.SetVec3("u_LightSpecular", light.Specular);
+            defaultLitShader.SetVec3("u_ViewPos", camera.GetPosition());
+
+            // Render the scene
+            scene.Render(renderer, defaultLitShader, camera);
+
+            // UI panels, drawn on top of the scene
+            uiManager.BeginFrame();
+
+            uiManager.StartWindow("Debug");
+            ImGui::Text("Hello, ImGui!");
+            ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+            uiManager.EndWindow();
+
+            RenderObjectInspector(scene[2]);  // The cube
+
+            uiManager.StartWindow("Camera");
+            ImGui::Text("Position: %.2f, %.2f, %.2f",
+                camera.GetPosition().x,
+                camera.GetPosition().y,
+                camera.GetPosition().z);
+            ImGui::Text("Pitch: %.2f rad, Yaw: %.2f rad",
+                camera.GetPitch(),
+                camera.GetYaw());
+            ImGui::Text("FOV: %.1f degrees", camera.GetFOV());
+            ImGui::SliderFloat("Speed", &moveSpeed, 0.5f, 20.0f);
+            ImGui::SliderFloat("Sensitivity", &lookSensitivity, 0.001f, 0.01f);
+            uiManager.EndWindow();
+
+            uiManager.Render();
+
+            window.SwapBuffers();
+            Input::EndFrame();  // Reset scroll delta for the next frame
+        }
+
+        return 0;
+    }
+
+}  // namespace VizEngine
 ```
 
 > [!NOTE]
@@ -105,9 +288,30 @@ int Application::Run()
 
 > [!IMPORTANT]
 > Remember:
-> - `Input::Update()` must be called at the start of each frame
+> - `window.ProcessInput()` calls `Input::Update()`, so do not call it again in your loop
+> - `Input::EndFrame()` comes after `SwapBuffers()`, or the scroll value is lost
 > - Camera rotation is in **radians**
 > - Multiply movement by `deltaTime` for frame-rate independence
+
+---
+
+## Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+Fly around the scene with the controls in the table above. The "Camera" panel starts on top of the other two, so drag it aside. It shows how the position changes.
 
 ---
 
@@ -118,12 +322,12 @@ int Application::Run()
 ```cpp
 camera.MoveForward(speed);  // Uses GetForward() internally
 camera.MoveRight(speed);    // Uses GetRight() internally
-camera.MoveUp(speed);       // World up (Y axis)
+camera.MoveUp(speed);       // Uses GetUp() internally: the camera's up, not the world's
 ```
 
 ### Mouse Look
 
-Note the subtraction for inverted-style look:
+`delta.x` is positive when the mouse moves right, and a positive yaw turns the camera left. `delta.y` is positive when the mouse moves down, and a positive pitch looks up. So we subtract both:
 
 ```cpp
 float yaw = camera.GetYaw() - delta.x * sensitivity;
@@ -139,26 +343,6 @@ float speed = moveSpeed * deltaTime;
 // At 60 FPS: deltaTime ≈ 0.0167
 // At 30 FPS: deltaTime ≈ 0.0333
 // Result: Same distance per second
-```
-
----
-
-## Optional: Camera Info Panel
-
-Add an ImGui panel to show camera values:
-
-```cpp
-ImGui::Begin("Camera");
-ImGui::Text("Position: %.2f, %.2f, %.2f",
-    camera.GetPosition().x,
-    camera.GetPosition().y,
-    camera.GetPosition().z);
-ImGui::Text("Pitch: %.2f rad, Yaw: %.2f rad",
-    camera.GetPitch(),
-    camera.GetYaw());
-ImGui::SliderFloat("Speed", &moveSpeed, 0.5f, 20.0f);
-ImGui::SliderFloat("Sensitivity", &lookSensitivity, 0.001f, 0.01f);
-ImGui::End();
 ```
 
 ---
@@ -189,7 +373,7 @@ You have:
 
 ## Part Complete!
 
-Congratulations! You've built a complete 3D rendering engine:
+Congratulations! You've built a small but complete 3D renderer:
 
 - **Windowing**: GLFW + OpenGL context
 - **Rendering**: Buffers, Shaders, Textures
