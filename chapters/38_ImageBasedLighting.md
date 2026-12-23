@@ -34,7 +34,7 @@ Real-world lighting comes from **everywhere**—the sky, reflected surfaces, dis
 | **BRDF LUT** | 2D texture storing Fresnel scale/bias for split-sum approximation |
 | **Updated PBR Shader** | IBL sampling replacing placeholder ambient |
 | **IBL Intensity Control** | Slider to balance direct vs. ambient lighting (default 0.3) |
-| **Generation Time** | ~2-5 seconds one-time cost at startup |
+| **Generation Time** | One-time cost at startup |
 
 ---
 
@@ -103,10 +103,10 @@ For each normal direction N:
             Sample direction = spherical_to_cartesian(phi, theta)
             Align sample to N's hemisphere
             sum += environment(sample) * cos(theta) * sin(theta)
-    irradiance[N] = PI * sum / num_samples
+    irradiance[N] = PI * sum / num_samples   (already divided by the π of the Lambert BRDF)
 ```
 
-The `sin(theta)` term corrects for varying solid angle at different latitudes (fewer samples near poles).
+The `sin(theta)` term corrects for the solid angle: near the pole, the samples are closer together, so each one covers less area.
 
 ### Visual Description
 
@@ -129,7 +129,7 @@ Specular reflection concentrates in a lobe around the reflection direction. The 
 
 We importance-sample the GGX distribution and store roughness levels in mipmap chain:
 - Mip 0 = roughness 0.0 (sharp environment)
-- Mip N = roughness 1.0 (heavily blurred)
+- Mip 4 (the last one we fill) = roughness 1.0 (heavily blurred)
 
 ### Importance Sampling
 
@@ -190,9 +190,9 @@ The pre-filtered environment map mipmap chain:
 - **Mip 0**: Nearly identical to source HDRI (mirror reflection)
 - **Mip 1**: Slightly blurred (polished metal)
 - **Mip 2-3**: Progressively softer (brushed metal)
-- **Mip 4-5**: Very blurry (satin/matte finish)
+- **Mip 4**: Very blurry (matte finish)
 
-Resolution: 512×512 base with 5-6 mip levels typical.
+Resolution: 512×512 base with 5 mip levels.
 
 ---
 
@@ -209,7 +209,7 @@ For GGX Cook-Torrance, this evaluates to:
 $$F_0 \cdot \text{scale} + \text{bias}$$
 
 Where scale and bias depend only on:
-- **NdotV** (how perpendicular is the view?)
+- **NdotV** (1 = we look straight at the surface, 0 = grazing angle)
 - **Roughness** (how rough is the surface?)
 
 We store these as a 2D texture (512×512 is plenty):
@@ -220,10 +220,10 @@ We store these as a 2D texture (512×512 is plenty):
 
 ### Visual Description
 
-The BRDF LUT is a distinctive gradient:
-- **Bottom-left** (rough + perpendicular): Dark (low reflection)
-- **Top-right** (smooth + grazing): Bright (high Fresnel)
-- **Smooth diagonal gradient** from dark to bright
+The BRDF LUT is a distinctive red and green gradient:
+- **Bottom-right** (smooth, seen straight on): Bright red. The scale is near 1 and the bias near 0, so the reflection is $F_0$
+- **Bottom-left** (smooth, grazing angle): Green. The bias is high, so every material reflects strongly (Fresnel)
+- **Top** (rough): Dark red. Both values are lower, and the angle matters less
 
 This texture is **environment-independent**—generate once, use forever.
 
@@ -588,486 +588,737 @@ void main()
 
 ## Step 4: Extend CubemapUtils
 
-**Modify `VizEngine/src/VizEngine/OpenGL/CubemapUtils.h`:**
+**Update `VizEngine/src/VizEngine/OpenGL/CubemapUtils.h`:**
 
-Add after existing declaration:
-
-```cpp
-/**
- * Generate diffuse irradiance cubemap from environment map.
- * Convolves environment over hemisphere for each direction.
- * @param environmentMap Source HDR cubemap
- * @param resolution Resolution per face (32 typical)
- * @return Irradiance cubemap for diffuse IBL
- */
-static std::shared_ptr<Texture> GenerateIrradianceMap(
-    std::shared_ptr<Texture> environmentMap,
-    int resolution = 32
-);
-
-/**
- * Generate specular pre-filtered environment map.
- * Each mip level stores environment convolved for that roughness.
- * @param environmentMap Source HDR cubemap
- * @param resolution Base resolution (512 typical)
- * @return Pre-filtered cubemap with roughness in mip chain
- */
-static std::shared_ptr<Texture> GeneratePrefilteredMap(
-    std::shared_ptr<Texture> environmentMap,
-    int resolution = 512
-);
-
-/**
- * Generate BRDF integration lookup table.
- * 2D texture storing Fresnel scale/bias indexed by (NdotV, roughness).
- * Environment-independent - generate once, use forever.
- * @param resolution LUT resolution (512 typical)
- * @return 2D RG texture for BRDF lookup
- */
-static std::shared_ptr<Texture> GenerateBRDFLUT(int resolution = 512);
+```diff
+ 			int resolution
+ 		);
++
++		/**
++		 * Generate diffuse irradiance cubemap from environment map.
++		 * Convolves environment over hemisphere for each direction.
++		 * @param environmentMap Source HDR cubemap
++		 * @param resolution Resolution per face (32 typical)
++		 * @return Irradiance cubemap for diffuse IBL
++		 */
++		static std::shared_ptr<Texture> GenerateIrradianceMap(
++			std::shared_ptr<Texture> environmentMap,
++			int resolution = 32
++		);
++
++		/**
++		 * Generate specular pre-filtered environment map.
++		 * Each mip level stores environment convolved for that roughness.
++		 * @param environmentMap Source HDR cubemap
++		 * @param resolution Base resolution (512 typical)
++		 * @return Pre-filtered cubemap with roughness in mip chain
++		 */
++		static std::shared_ptr<Texture> GeneratePrefilteredMap(
++			std::shared_ptr<Texture> environmentMap,
++			int resolution = 512
++		);
++
++		/**
++		 * Generate BRDF integration lookup table.
++		 * 2D texture storing Fresnel scale/bias indexed by (NdotV, roughness).
++		 * Environment-independent - generate once, use forever.
++		 * @param resolution LUT resolution (512 typical)
++		 * @return 2D RG texture for BRDF lookup
++		 */
++		static std::shared_ptr<Texture> GenerateBRDFLUT(int resolution = 512);
+ 	};
+ }
 ```
 
-**Add implementations to `VizEngine/src/VizEngine/OpenGL/CubemapUtils.cpp`:**
+Every generator draws a cube, just like the conversion from Chapter 30. Move the vertices out of `EquirectangularToCubemap()`, so all functions can use them:
 
-```cpp
-std::shared_ptr<Texture> CubemapUtils::GenerateIrradianceMap(
-    std::shared_ptr<Texture> environmentMap,
-    int resolution)
-{
-    if (!environmentMap || !environmentMap->IsCubemap())
-    {
-        VP_CORE_ERROR("GenerateIrradianceMap: Input must be a cubemap!");
-        return nullptr;
-    }
+**Update `VizEngine/src/VizEngine/OpenGL/CubemapUtils.cpp`:**
 
-    VP_CORE_INFO("Generating irradiance map ({}x{})...", resolution, resolution);
+```diff
+ #include <gtc/matrix_transform.hpp>
 
-    // Create empty irradiance cubemap
-    auto irradianceMap = std::make_shared<Texture>(resolution, true);
-    
-    // Create framebuffer
-    auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
-    unsigned int rbo;
-    glGenRenderbuffers(1, &rbo);
-    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
-    
-    framebuffer->Bind();
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
++#include <cmath>
+ #include <exception>
 
-    // Load irradiance convolution shader
-    auto shader = std::make_shared<Shader>("resources/shaders/irradiance_convolution.shader");
-    if (!shader->IsValid())
-    {
-        VP_CORE_ERROR("Failed to load irradiance_convolution.shader");
-        glDeleteRenderbuffers(1, &rbo);
-        return nullptr;
-    }
+ namespace
+ {
+-	// The Shader constructor throws on failure. Return null instead, so the caller can continue without a cubemap
++	// Unit cube vertices for cubemap rendering (36 vertices, positions only)
++	constexpr float UNIT_CUBE_VERTICES[] = {
++		// Back face
++		-1.0f, -1.0f, -1.0f,
++		 1.0f,  1.0f, -1.0f,
++		 1.0f, -1.0f, -1.0f,
++		 1.0f,  1.0f, -1.0f,
++		-1.0f, -1.0f, -1.0f,
++		-1.0f,  1.0f, -1.0f,
++		// Front face
++		-1.0f, -1.0f,  1.0f,
++		 1.0f, -1.0f,  1.0f,
++		 1.0f,  1.0f,  1.0f,
++		 1.0f,  1.0f,  1.0f,
++		-1.0f,  1.0f,  1.0f,
++		-1.0f, -1.0f,  1.0f,
++		// Left face
++		-1.0f,  1.0f,  1.0f,
++		-1.0f,  1.0f, -1.0f,
++		-1.0f, -1.0f, -1.0f,
++		-1.0f, -1.0f, -1.0f,
++		-1.0f, -1.0f,  1.0f,
++		-1.0f,  1.0f,  1.0f,
++		// Right face
++		 1.0f,  1.0f,  1.0f,
++		 1.0f, -1.0f, -1.0f,
++		 1.0f,  1.0f, -1.0f,
++		 1.0f, -1.0f, -1.0f,
++		 1.0f,  1.0f,  1.0f,
++		 1.0f, -1.0f,  1.0f,
++		// Bottom face
++		-1.0f, -1.0f, -1.0f,
++		 1.0f, -1.0f, -1.0f,
++		 1.0f, -1.0f,  1.0f,
++		 1.0f, -1.0f,  1.0f,
++		-1.0f, -1.0f,  1.0f,
++		-1.0f, -1.0f, -1.0f,
++		// Top face
++		-1.0f,  1.0f, -1.0f,
++		 1.0f,  1.0f,  1.0f,
++		 1.0f,  1.0f, -1.0f,
++		 1.0f,  1.0f,  1.0f,
++		-1.0f,  1.0f, -1.0f,
++		-1.0f,  1.0f,  1.0f
++	};
++
++	// The Shader constructor throws on failure. Return null instead, so the caller can continue without IBL
+ 	std::shared_ptr<VizEngine::Shader> LoadShader(const char* path)
+ 	{
+...
+ 		};
 
-    // Capture matrices (same as equirect conversion)
-    glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
-    glm::mat4 captureViews[] = {
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
-    };
-
-    // Cube vertices (same as EquirectangularToCubemap in Chapter 30)
-    // See CubemapUtils.cpp for full vertex data
-    float cubeVertices[] = {
-        -1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,   1.0f, -1.0f, -1.0f,
-         1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,  -1.0f,  1.0f, -1.0f,
-        -1.0f, -1.0f,  1.0f,   1.0f, -1.0f,  1.0f,   1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,
-        -1.0f,  1.0f,  1.0f,  -1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f, -1.0f,  -1.0f, -1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,   1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,   1.0f,  1.0f,  1.0f,   1.0f, -1.0f,  1.0f,
-        -1.0f, -1.0f, -1.0f,   1.0f, -1.0f, -1.0f,   1.0f, -1.0f,  1.0f,
-         1.0f, -1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,  -1.0f, -1.0f, -1.0f,
-        -1.0f,  1.0f, -1.0f,   1.0f,  1.0f,  1.0f,   1.0f,  1.0f, -1.0f,
-         1.0f,  1.0f,  1.0f,  -1.0f,  1.0f, -1.0f,  -1.0f,  1.0f,  1.0f
-    };
-    auto cubeVBO = std::make_shared<VertexBuffer>(cubeVertices, static_cast<unsigned int>(sizeof(cubeVertices)));
-    VertexBufferLayout layout;
-    layout.Push<float>(3);
-    auto cubeVAO = std::make_shared<VertexArray>();
-    cubeVAO->LinkVertexBuffer(*cubeVBO, layout);
-
-    shader->Bind();
-    shader->SetMatrix4fv("u_Projection", captureProjection);
-    environmentMap->Bind(0);
-    shader->SetInt("u_EnvironmentMap", 0);
-
-    GLint prevViewport[4];
-    glGetIntegerv(GL_VIEWPORT, prevViewport);
-    glViewport(0, 0, resolution, resolution);
-
-    for (unsigned int i = 0; i < 6; ++i)
-    {
-        shader->SetMatrix4fv("u_View", captureViews[i]);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-            GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, irradianceMap->GetID(), 0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        
-        cubeVAO->Bind();
-        glDrawArrays(GL_TRIANGLES, 0, 36);
-    }
-
-    framebuffer->Unbind();
-    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
-    glDeleteRenderbuffers(1, &rbo);
-
-    VP_CORE_INFO("Irradiance map complete!");
-    return irradianceMap;
-}
-
-std::shared_ptr<Texture> CubemapUtils::GeneratePrefilteredMap(
-    std::shared_ptr<Texture> environmentMap,
-    int resolution)
-{
-    if (!environmentMap || !environmentMap->IsCubemap())
-    {
-        VP_CORE_ERROR("GeneratePrefilteredMap: Input must be a cubemap!");
-        return nullptr;
-    }
-
-    VP_CORE_INFO("Generating pre-filtered environment map ({}x{})...", resolution, resolution);
-
-    // Create empty cubemap with mipmaps
-    auto prefilteredMap = std::make_shared<Texture>(resolution, true);
-    
-    // Enable mipmaps and allocate mip storage
-    glBindTexture(GL_TEXTURE_CUBE_MAP, prefilteredMap->GetID());
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glGenerateMipmap(GL_TEXTURE_CUBE_MAP);  // Allocates storage
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-
-    // Load prefilter shader
-    auto shader = std::make_shared<Shader>("resources/shaders/prefilter_environment.shader");
-    if (!shader->IsValid())
-    {
-        VP_CORE_ERROR("Failed to load prefilter_environment.shader");
-        return nullptr;
-    }
-
-    // Capture matrices
-    glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
-    glm::mat4 captureViews[] = {
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
-        glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
-    };
-
-    // Cube vertices (same as GenerateIrradianceMap above)
-    float cubeVertices[] = {
-        -1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,   1.0f, -1.0f, -1.0f,
-         1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,  -1.0f,  1.0f, -1.0f,
-        -1.0f, -1.0f,  1.0f,   1.0f, -1.0f,  1.0f,   1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,
-        -1.0f,  1.0f,  1.0f,  -1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,
-        -1.0f, -1.0f, -1.0f,  -1.0f, -1.0f,  1.0f,  -1.0f,  1.0f,  1.0f,
-         1.0f,  1.0f,  1.0f,   1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,
-         1.0f, -1.0f, -1.0f,   1.0f,  1.0f,  1.0f,   1.0f, -1.0f,  1.0f,
-        -1.0f, -1.0f, -1.0f,   1.0f, -1.0f, -1.0f,   1.0f, -1.0f,  1.0f,
-         1.0f, -1.0f,  1.0f,  -1.0f, -1.0f,  1.0f,  -1.0f, -1.0f, -1.0f,
-        -1.0f,  1.0f, -1.0f,   1.0f,  1.0f,  1.0f,   1.0f,  1.0f, -1.0f,
-         1.0f,  1.0f,  1.0f,  -1.0f,  1.0f, -1.0f,  -1.0f,  1.0f,  1.0f
-    };
-    auto cubeVBO = std::make_shared<VertexBuffer>(cubeVertices, static_cast<unsigned int>(sizeof(cubeVertices)));
-    VertexBufferLayout layout;
-    layout.Push<float>(3);
-    auto cubeVAO = std::make_shared<VertexArray>();
-    cubeVAO->LinkVertexBuffer(*cubeVBO, layout);
-
-    shader->Bind();
-    shader->SetMatrix4fv("u_Projection", captureProjection);
-    environmentMap->Bind(0);
-    shader->SetInt("u_EnvironmentMap", 0);
-
-    // Create framebuffer
-    auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
-    framebuffer->Bind();
-
-    GLint prevViewport[4];
-    glGetIntegerv(GL_VIEWPORT, prevViewport);
-
-    unsigned int maxMipLevels = 5;
-
-    // Create one RBO and reuse it across mip levels (resized per mip)
-    unsigned int rbo;
-    glGenRenderbuffers(1, &rbo);
-    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
-
-    for (unsigned int mip = 0; mip < maxMipLevels; ++mip)
-    {
-        // Calculate mip dimensions
-        unsigned int mipWidth = static_cast<unsigned int>(resolution * std::pow(0.5f, mip));
-        unsigned int mipHeight = mipWidth;
-
-        // Resize the existing RBO for this mip level
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, mipWidth, mipHeight);
-
-        glViewport(0, 0, mipWidth, mipHeight);
-
-        // Roughness for this mip level
-        float roughness = (float)mip / (float)(maxMipLevels - 1);
-        shader->SetFloat("u_Roughness", roughness);
-
-        // Render to each face at this mip level
-        for (unsigned int i = 0; i < 6; ++i)
-        {
-            shader->SetMatrix4fv("u_View", captureViews[i]);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, prefilteredMap->GetID(), mip);
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-            cubeVAO->Bind();
-            glDrawArrays(GL_TRIANGLES, 0, 36);
-        }
-    }
-
-    glDeleteRenderbuffers(1, &rbo);
-
-    framebuffer->Unbind();
-    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
-
-    VP_CORE_INFO("Pre-filtered environment map complete ({} mip levels)!", maxMipLevels);
-    return prefilteredMap;
-}
-
-std::shared_ptr<Texture> CubemapUtils::GenerateBRDFLUT(int resolution)
-{
-    VP_CORE_INFO("Generating BRDF LUT ({}x{})...", resolution, resolution);
-
-    // Create 2D texture (RG16F format for scale + bias)
-    auto brdfLUT = std::make_shared<Texture>(
-        resolution, resolution, 
-        GL_RG16F, GL_RG, GL_FLOAT
-    );
-
-    // Load BRDF integration shader
-    auto shader = std::make_shared<Shader>("resources/shaders/brdf_integration.shader");
-    if (!shader->IsValid())
-    {
-        VP_CORE_ERROR("Failed to load brdf_integration.shader");
-        return nullptr;
-    }
-
-    // Create framebuffer
-    auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
-    framebuffer->AttachColorTexture(brdfLUT, 0);
-    
-    if (!framebuffer->IsComplete())
-    {
-        VP_CORE_ERROR("BRDF LUT framebuffer incomplete!");
-        return nullptr;
-    }
-
-    // Fullscreen quad (clip space, position + UV)
-    float quadVertices[] = {
-        // Positions    // TexCoords
-        -1.0f,  1.0f, 0.0f,  0.0f, 1.0f,
-        -1.0f, -1.0f, 0.0f,  0.0f, 0.0f,
-         1.0f,  1.0f, 0.0f,  1.0f, 1.0f,
-         1.0f, -1.0f, 0.0f,  1.0f, 0.0f,
-    };
-    
-    auto quadVBO = std::make_shared<VertexBuffer>(quadVertices, sizeof(quadVertices));
-    VertexBufferLayout layout;
-    layout.Push<float>(3);  // Position
-    layout.Push<float>(2);  // TexCoords
-    
-    auto quadVAO = std::make_shared<VertexArray>();
-    quadVAO->LinkVertexBuffer(*quadVBO, layout);
-
-    GLint prevViewport[4];
-    glGetIntegerv(GL_VIEWPORT, prevViewport);
-
-    framebuffer->Bind();
-    glViewport(0, 0, resolution, resolution);
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    shader->Bind();
-    quadVAO->Bind();
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-
-    framebuffer->Unbind();
-    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
-
-    VP_CORE_INFO("BRDF LUT complete!");
-    return brdfLUT;
-}
+-		// Cube vertices (positions only, seen from the inside)
+-		float cubeVertices[] = {
+-			// Positions
+-			-1.0f, -1.0f, -1.0f,
+-			 1.0f,  1.0f, -1.0f,
+-			 1.0f, -1.0f, -1.0f,
+-			 1.0f,  1.0f, -1.0f,
+-			-1.0f, -1.0f, -1.0f,
+-			-1.0f,  1.0f, -1.0f,
+-
+-			-1.0f, -1.0f,  1.0f,
+-			 1.0f, -1.0f,  1.0f,
+-			 1.0f,  1.0f,  1.0f,
+-			 1.0f,  1.0f,  1.0f,
+-			-1.0f,  1.0f,  1.0f,
+-			-1.0f, -1.0f,  1.0f,
+-
+-			-1.0f,  1.0f,  1.0f,
+-			-1.0f,  1.0f, -1.0f,
+-			-1.0f, -1.0f, -1.0f,
+-			-1.0f, -1.0f, -1.0f,
+-			-1.0f, -1.0f,  1.0f,
+-			-1.0f,  1.0f,  1.0f,
+-
+-			 1.0f,  1.0f,  1.0f,
+-			 1.0f, -1.0f, -1.0f,
+-			 1.0f,  1.0f, -1.0f,
+-			 1.0f, -1.0f, -1.0f,
+-			 1.0f,  1.0f,  1.0f,
+-			 1.0f, -1.0f,  1.0f,
+-
+-			-1.0f, -1.0f, -1.0f,
+-			 1.0f, -1.0f, -1.0f,
+-			 1.0f, -1.0f,  1.0f,
+-			 1.0f, -1.0f,  1.0f,
+-			-1.0f, -1.0f,  1.0f,
+-			-1.0f, -1.0f, -1.0f,
+-
+-			-1.0f,  1.0f, -1.0f,
+-			 1.0f,  1.0f,  1.0f,
+-			 1.0f,  1.0f, -1.0f,
+-			 1.0f,  1.0f,  1.0f,
+-			-1.0f,  1.0f, -1.0f,
+-			-1.0f,  1.0f,  1.0f
+-		};
+-
+ 		// Setup cube VAO/VBO
+-		auto cubeVBO = std::make_shared<VertexBuffer>(cubeVertices, static_cast<unsigned int>(sizeof(cubeVertices)));
++		auto cubeVBO = std::make_shared<VertexBuffer>(UNIT_CUBE_VERTICES, static_cast<unsigned int>(sizeof(UNIT_CUBE_VERTICES)));
+ 		VertexBufferLayout layout;
+ 		layout.Push<float>(3);  // Position
 ```
+
+Now add the three functions at the end of the namespace:
+
+**Update `VizEngine/src/VizEngine/OpenGL/CubemapUtils.cpp`:**
+
+```diff
+ 		return cubemap;
+ 	}
++
++	std::shared_ptr<Texture> CubemapUtils::GenerateIrradianceMap(
++		std::shared_ptr<Texture> environmentMap,
++		int resolution)
++	{
++		if (!environmentMap || !environmentMap->IsCubemap())
++		{
++			VP_CORE_ERROR("GenerateIrradianceMap: Input must be a cubemap!");
++			return nullptr;
++		}
++
++		VP_CORE_INFO("Generating irradiance map ({}x{})...", resolution, resolution);
++
++		// Create empty irradiance cubemap
++		auto irradianceMap = std::make_shared<Texture>(resolution, true);
++
++		// Create framebuffer
++		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
++		unsigned int rbo;
++		glGenRenderbuffers(1, &rbo);
++		glBindRenderbuffer(GL_RENDERBUFFER, rbo);
++		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
++
++		framebuffer->Bind();
++		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
++
++		// Verify framebuffer completeness before proceeding
++		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
++		{
++			VP_CORE_ERROR("GenerateIrradianceMap: Framebuffer incomplete after depth attachment");
++			glDeleteRenderbuffers(1, &rbo);
++			framebuffer->Unbind();
++			return nullptr;
++		}
++
++		// Load irradiance convolution shader
++		auto shader = LoadShader("resources/shaders/irradiance_convolution.shader");
++		if (!shader)
++		{
++			VP_CORE_ERROR("Failed to load irradiance_convolution.shader");
++			glDeleteRenderbuffers(1, &rbo);
++			framebuffer->Unbind();
++			return nullptr;
++		}
++
++		// Capture matrices (same as equirect conversion)
++		glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
++		glm::mat4 captureViews[] = {
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
++		};
++
++		// Setup cube VAO/VBO using shared vertex data
++		auto cubeVBO = std::make_shared<VertexBuffer>(
++			UNIT_CUBE_VERTICES,
++			static_cast<unsigned int>(sizeof(UNIT_CUBE_VERTICES))
++		);
++		VertexBufferLayout layout;
++		layout.Push<float>(3);
++		auto cubeVAO = std::make_shared<VertexArray>();
++		cubeVAO->LinkVertexBuffer(*cubeVBO, layout);
++
++		shader->Bind();
++		shader->SetMatrix4fv("u_Projection", captureProjection);
++		environmentMap->Bind(0);
++		shader->SetInt("u_EnvironmentMap", 0);
++
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++		glViewport(0, 0, resolution, resolution);
++
++		for (unsigned int i = 0; i < 6; ++i)
++		{
++			shader->SetMatrix4fv("u_View", captureViews[i]);
++			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++				GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, irradianceMap->GetID(), 0);
++			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++
++			cubeVAO->Bind();
++			glDrawArrays(GL_TRIANGLES, 0, 36);
++		}
++
++		framebuffer->Unbind();
++		glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
++		glDeleteRenderbuffers(1, &rbo);
++
++		VP_CORE_INFO("Irradiance map complete!");
++		return irradianceMap;
++	}
++
++	std::shared_ptr<Texture> CubemapUtils::GeneratePrefilteredMap(
++		std::shared_ptr<Texture> environmentMap,
++		int resolution)
++	{
++		if (!environmentMap || !environmentMap->IsCubemap())
++		{
++			VP_CORE_ERROR("GeneratePrefilteredMap: Input must be a cubemap!");
++			return nullptr;
++		}
++
++		VP_CORE_INFO("Generating pre-filtered environment map ({}x{})...", resolution, resolution);
++
++		// Create empty cubemap with mipmaps
++		auto prefilteredMap = std::make_shared<Texture>(resolution, true);
++
++		// Enable mipmaps and allocate mip storage
++		glBindTexture(GL_TEXTURE_CUBE_MAP, prefilteredMap->GetID());
++		glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
++		glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
++		glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
++
++		// Load prefilter shader
++		auto shader = LoadShader("resources/shaders/prefilter_environment.shader");
++		if (!shader)
++		{
++			VP_CORE_ERROR("Failed to load prefilter_environment.shader");
++			return nullptr;
++		}
++
++		// Capture matrices
++		glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
++		glm::mat4 captureViews[] = {
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
++			glm::lookAt(glm::vec3(0.0f), glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
++		};
++
++		// Setup cube VAO/VBO using shared vertex data
++		auto cubeVBO = std::make_shared<VertexBuffer>(
++			UNIT_CUBE_VERTICES,
++			static_cast<unsigned int>(sizeof(UNIT_CUBE_VERTICES))
++		);
++		VertexBufferLayout layout;
++		layout.Push<float>(3);
++		auto cubeVAO = std::make_shared<VertexArray>();
++		cubeVAO->LinkVertexBuffer(*cubeVBO, layout);
++
++		shader->Bind();
++		shader->SetMatrix4fv("u_Projection", captureProjection);
++		environmentMap->Bind(0);
++		shader->SetInt("u_EnvironmentMap", 0);
++
++		// Create framebuffer
++		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
++		framebuffer->Bind();
++
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++
++		// Create single RBO for all mip levels (reused by resizing)
++		// Must attach before checking framebuffer completeness
++		unsigned int rbo;
++		glGenRenderbuffers(1, &rbo);
++		glBindRenderbuffer(GL_RENDERBUFFER, rbo);
++		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, resolution, resolution);
++		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
++
++		// Verify framebuffer is usable (now has depth attachment)
++		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
++		{
++			VP_CORE_ERROR("GeneratePrefilteredMap: Framebuffer not usable");
++			glDeleteRenderbuffers(1, &rbo);
++			framebuffer->Unbind();
++			return nullptr;
++		}
++
++		unsigned int maxMipLevels = 5;
++		for (unsigned int mip = 0; mip < maxMipLevels; ++mip)
++		{
++			// Calculate mip dimensions
++			unsigned int mipWidth = static_cast<unsigned int>(resolution * std::pow(0.5f, mip));
++			unsigned int mipHeight = mipWidth;
++
++			// Resize depth buffer for this mip size
++			glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, mipWidth, mipHeight);
++			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rbo);
++
++			glViewport(0, 0, mipWidth, mipHeight);
++
++			// Roughness for this mip level
++			float roughness = (float)mip / (float)(maxMipLevels - 1);
++			shader->SetFloat("u_Roughness", roughness);
++
++			// Render to each face at this mip level
++			for (unsigned int i = 0; i < 6; ++i)
++			{
++				shader->SetMatrix4fv("u_View", captureViews[i]);
++				glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++					GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, prefilteredMap->GetID(), mip);
++				glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++
++				cubeVAO->Bind();
++				glDrawArrays(GL_TRIANGLES, 0, 36);
++			}
++		}
++
++		glDeleteRenderbuffers(1, &rbo);
++
++		framebuffer->Unbind();
++		glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
++
++		VP_CORE_INFO("Pre-filtered environment map complete ({} mip levels)!", maxMipLevels);
++		return prefilteredMap;
++	}
++
++	std::shared_ptr<Texture> CubemapUtils::GenerateBRDFLUT(int resolution)
++	{
++		VP_CORE_INFO("Generating BRDF LUT ({}x{})...", resolution, resolution);
++
++		// Create 2D texture (RG16F format for scale + bias)
++		auto brdfLUT = std::make_shared<Texture>(
++			resolution, resolution,
++			GL_RG16F, GL_RG, GL_FLOAT
++		);
++
++		// Load BRDF integration shader
++		auto shader = LoadShader("resources/shaders/brdf_integration.shader");
++		if (!shader)
++		{
++			VP_CORE_ERROR("Failed to load brdf_integration.shader");
++			return nullptr;
++		}
++
++		// Create framebuffer
++		auto framebuffer = std::make_shared<Framebuffer>(resolution, resolution);
++		framebuffer->AttachColorTexture(brdfLUT, 0);
++
++		if (!framebuffer->IsComplete())
++		{
++			VP_CORE_ERROR("BRDF LUT framebuffer incomplete!");
++			return nullptr;
++		}
++
++		// Fullscreen quad (clip space, position + UV)
++		float quadVertices[] = {
++			// Positions    // TexCoords
++			-1.0f,  1.0f, 0.0f,  0.0f, 1.0f,
++			-1.0f, -1.0f, 0.0f,  0.0f, 0.0f,
++			 1.0f,  1.0f, 0.0f,  1.0f, 1.0f,
++			 1.0f, -1.0f, 0.0f,  1.0f, 0.0f,
++		};
++
++		auto quadVBO = std::make_shared<VertexBuffer>(quadVertices, sizeof(quadVertices));
++		VertexBufferLayout layout;
++		layout.Push<float>(3);  // Position
++		layout.Push<float>(2);  // TexCoords
++
++		auto quadVAO = std::make_shared<VertexArray>();
++		quadVAO->LinkVertexBuffer(*quadVBO, layout);
++
++		GLint prevViewport[4];
++		glGetIntegerv(GL_VIEWPORT, prevViewport);
++
++		framebuffer->Bind();
++		glViewport(0, 0, resolution, resolution);
++		glClear(GL_COLOR_BUFFER_BIT);
++
++		shader->Bind();
++		quadVAO->Bind();
++		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++
++		framebuffer->Unbind();
++		glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
++
++		VP_CORE_INFO("BRDF LUT complete!");
++		return brdfLUT;
++	}
+ }
+```
+
+Points to note:
+- `GenerateIrradianceMap()` renders the convolution to the 6 faces, like the conversion in Chapter 30.
+- `GeneratePrefilteredMap()` adds a loop over the mip levels. The last argument of `glFramebufferTexture2D` selects the mip level to draw into.
+- `glGenerateMipmap()` only allocates the mip levels here. We overwrite the first 5 of them.
+- `GenerateBRDFLUT()` needs no environment. It draws one quad into a 2D texture with two channels.
 
 ---
 
 ## Step 5: Update PBR Shader for IBL
 
-**Modify `VizEngine/src/resources/shaders/defaultlit.shader`:**
+The shader gets the three IBL samplers, a second Fresnel function, and a new ambient term.
 
-Add uniforms after existing IBL-related ones:
+The samplers now also get fixed texture units with `layout(binding = N)`. Two of the new samplers are cubemaps. A sampler that is never set reads from unit 0, and OpenGL reports an error at draw time when a 2D sampler and a cube sampler use the same unit. With fixed units this cannot happen, even when IBL is off.
 
-```glsl
-// ============================================================================
-// Image-Based Lighting
-// ============================================================================
-uniform samplerCube u_IrradianceMap;
-uniform samplerCube u_PrefilteredMap;
-uniform sampler2D u_BRDF_LUT;
-uniform float u_MaxReflectionLOD;
-uniform bool u_UseIBL;
-uniform float u_IBLIntensity;  // Controls strength of environment lighting (0.0-2.0)
-```
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-Add a new Fresnel-Schlick with roughness function after the existing `FresnelSchlick`:
+```diff
+ uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
 
-```glsl
-// Fresnel-Schlick with roughness for IBL (accounts for rough surfaces)
-vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness)
-{
-    return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
-}
-```
++// Every sampler gets its own fixed texture unit.
++// Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
++
+ // Albedo/Base color texture
+-uniform sampler2D u_AlbedoTexture;
++layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+ uniform bool u_UseAlbedoTexture;
 
-Replace the ambient calculation at the end of `main()`:
+ // Normal map (Chapter 34: Normal Mapping)
+-uniform sampler2D u_NormalTexture;
++layout(binding = 1) uniform sampler2D u_NormalTexture;
+ uniform bool u_UseNormalMap;
+...
+ // Shadow Mapping
+ // ============================================================================
+-uniform sampler2D u_ShadowMap;
++layout(binding = 8) uniform sampler2D u_ShadowMap;
++
++// ============================================================================
++// Image-Based Lighting (Chapter 38)
++// ============================================================================
++layout(binding = 5) uniform samplerCube u_IrradianceMap;
++layout(binding = 6) uniform samplerCube u_PrefilteredMap;
++layout(binding = 7) uniform sampler2D u_BRDF_LUT;
++uniform float u_MaxReflectionLOD;
++uniform bool u_UseIBL;
++uniform float u_IBLIntensity;  // Controls strength of environment lighting (default 1.0)
 
-```glsl
-// ========================================================================
-// Ambient Lighting (IBL or fallback)
-// ========================================================================
-vec3 ambient;
+ // ============================================================================
+...
+ {
+     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
++}
++
++// Fresnel-Schlick with roughness for IBL (accounts for rough surfaces)
++vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness)
++{
++    return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+ }
+...
+     // ========================================================================
+-    // Ambient Lighting (simple constant term for now)
+-    // Chapter 38 will replace this with Image-Based Lighting
++    // Ambient Lighting (IBL or fallback)
+     // ========================================================================
+-    vec3 ambient = vec3(0.03) * albedo * u_AO;
++    vec3 ambient;
++
++    if (u_UseIBL)
++    {
++        // ----- Diffuse IBL -----
++        // Use Fresnel with roughness for IBL to account for surface roughness
++        vec3 kS_IBL = FresnelSchlickRoughness(max(dot(N, V), 0.0), F0, u_Roughness);
++        vec3 kD_IBL = (vec3(1.0) - kS_IBL) * (1.0 - u_Metallic);
++
++        // Light from all directions around N
++        vec3 irradiance = texture(u_IrradianceMap, N).rgb;
++        vec3 diffuseIBL = irradiance * albedo;
++
++        // ----- Specular IBL -----
++        vec3 R = reflect(-V, N);
++
++        // Sample pre-filtered environment
++        float mipLevel = u_Roughness * u_MaxReflectionLOD;
++        vec3 prefilteredColor = textureLod(u_PrefilteredMap, R, mipLevel).rgb;
++
++        // Look up BRDF integration
++        vec2 envBRDF = texture(u_BRDF_LUT, vec2(max(dot(N, V), 0.0), u_Roughness)).rg;
++
++        // Reconstruct specular: F0 * scale + bias
++        vec3 specularIBL = prefilteredColor * (F0 * envBRDF.x + envBRDF.y);
++
++        // ----- Combine -----
++        ambient = (kD_IBL * diffuseIBL + specularIBL) * u_AO * u_IBLIntensity;
++    }
++    else
++    {
++        // Fallback to simple ambient (Chapter 37 style)
++        ambient = vec3(0.03) * albedo * u_AO;
++    }
 
-if (u_UseIBL)
-{
-    // ----- Diffuse IBL -----
-    // Use Fresnel with roughness for IBL to account for surface roughness
-    vec3 kS_IBL = FresnelSchlickRoughness(max(dot(N, V), 0.0), F0, u_Roughness);
-    vec3 kD_IBL = (vec3(1.0) - kS_IBL) * (1.0 - u_Metallic);
-    
-    vec3 irradiance = texture(u_IrradianceMap, N).rgb;
-    vec3 diffuseIBL = irradiance * albedo;
-    
-    // ----- Specular IBL -----
-    vec3 R = reflect(-V, N);
-    
-    // Sample pre-filtered environment at roughness-appropriate mip level
-    vec3 prefilteredColor = textureLod(u_PrefilteredMap, R, 
-        u_Roughness * u_MaxReflectionLOD).rgb;
-    
-    // Look up BRDF integration
-    vec2 envBRDF = texture(u_BRDF_LUT, vec2(max(dot(N, V), 0.0), u_Roughness)).rg;
-    
-    // Reconstruct specular: F0 * scale + bias
-    vec3 specularIBL = prefilteredColor * (F0 * envBRDF.x + envBRDF.y);
-    
-    // ----- Combine -----
-    ambient = (kD_IBL * diffuseIBL + specularIBL) * u_AO * u_IBLIntensity;
-}
-else
-{
-    // Fallback to simple ambient (Chapter 37 style)
-    ambient = vec3(0.03) * albedo * u_AO;
-}
+     vec3 color = ambient + Lo;
 ```
 
 > [!NOTE]
-> We use `FresnelSchlickRoughness` for IBL instead of the standard `FresnelSchlick`. This variant accounts for rough surfaces by clamping the maximum Fresnel value, providing more accurate results for non-shiny materials.
+> We use `FresnelSchlickRoughness` for IBL instead of the standard `FresnelSchlick`. The standard version lets every surface reflect like a mirror at grazing angles. This variant limits that for rough surfaces.
 
 ---
 
 ## Step 6: SandboxApp Integration
 
-**Modify `Sandbox/src/SandboxApp.h`:**
+Add the new members:
 
-Add new members:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// IBL maps
-std::shared_ptr<VizEngine::Texture> m_IrradianceMap;
-std::shared_ptr<VizEngine::Texture> m_PrefilteredMap;
-std::shared_ptr<VizEngine::Texture> m_BRDFLut;
-bool m_UseIBL = true;
-float m_IBLIntensity = 0.3f;  // Balance between direct and ambient lighting
+```diff
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <cstdint>
+...
+ 	bool m_ShowSkybox = true;
+
++	// IBL maps (Chapter 38)
++	std::shared_ptr<VizEngine::Texture> m_IrradianceMap;
++	std::shared_ptr<VizEngine::Texture> m_PrefilteredMap;
++	std::shared_ptr<VizEngine::Texture> m_BRDFLut;
++	bool m_UseIBL = true;
++	float m_IBLIntensity = 0.3f;  // Balance between direct and ambient lighting
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
-**Modify `Sandbox/src/SandboxApp.cpp` `OnCreate()`:**
+In `OnCreate()`, generate the maps after the skybox:
 
-After environment cubemap generation:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-// ============================================================================
-// Generate IBL Maps (one-time cost at startup)
-// ============================================================================
-auto iblStart = std::chrono::high_resolution_clock::now();
-
-m_IrradianceMap = VizEngine::CubemapUtils::GenerateIrradianceMap(m_SkyboxCubemap, 32);
-m_PrefilteredMap = VizEngine::CubemapUtils::GeneratePrefilteredMap(m_SkyboxCubemap, 512);
-m_BRDFLut = VizEngine::CubemapUtils::GenerateBRDFLUT(512);
-
-auto iblEnd = std::chrono::high_resolution_clock::now();
-auto iblDuration = std::chrono::duration_cast<std::chrono::milliseconds>(iblEnd - iblStart);
-VP_CORE_INFO("IBL maps generated in {}ms", iblDuration.count());
+```diff
+ 		if (!m_SkyboxCubemap)
+ 		{
+-			VP_ERROR("Failed to create skybox cubemap - disabling skybox");
++			VP_ERROR("Failed to create skybox cubemap - disabling skybox/IBL");
+ 			m_ShowSkybox = false;
++			m_UseIBL = false;
+ 		}
+ 		else
+...
+ 			m_Skybox = std::make_unique<VizEngine::Skybox>(m_SkyboxCubemap);
+ 			VP_INFO("Skybox ready!");
++		}
++
++		// =========================================================================
++		// Generate IBL Maps (one-time cost at startup)
++		// =========================================================================
++		if (m_UseIBL)
++		{
++			auto iblStart = std::chrono::high_resolution_clock::now();
++
++			m_IrradianceMap = VizEngine::CubemapUtils::GenerateIrradianceMap(m_SkyboxCubemap, 32);
++			m_PrefilteredMap = VizEngine::CubemapUtils::GeneratePrefilteredMap(m_SkyboxCubemap, 512);
++			m_BRDFLut = VizEngine::CubemapUtils::GenerateBRDFLUT(512);
++
++			auto iblEnd = std::chrono::high_resolution_clock::now();
++			auto iblDuration = std::chrono::duration_cast<std::chrono::milliseconds>(iblEnd - iblStart);
++
++			if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
++			{
++				VP_INFO("IBL maps generated in {}ms", iblDuration.count());
++			}
++			else
++			{
++				VP_ERROR("Failed to generate IBL maps - IBL disabled");
++				m_UseIBL = false;
++			}
+ 		}
 ```
 
-**Modify `Sandbox/src/SandboxApp.cpp` `OnRender()`:**
+Set the IBL uniforms in `SetupDefaultLitShader()`. The texture units change here as well: the normal map moves from unit 2 to unit 1, and the shadow map from unit 1 to unit 8. These are the units of the shader, and they stay the same for the rest of the book:
 
-Before the scene rendering loop, bind IBL textures:
+| Unit | Texture |
+|------|---------|
+| 0 | Albedo |
+| 1 | Normal map |
+| 2-4 | Free, for material maps in later chapters |
+| 5 | Irradiance map |
+| 6 | Prefiltered environment |
+| 7 | BRDF LUT |
+| 8 | Shadow map |
 
-```cpp
-// Bind IBL textures if enabled
-if (m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
-{
-    m_IrradianceMap->Bind(5);
-    m_DefaultLitShader->SetInt("u_IrradianceMap", 5);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    m_PrefilteredMap->Bind(6);
-    m_DefaultLitShader->SetInt("u_PrefilteredMap", 6);
+```diff
+ 		m_DefaultLitShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
 
-    m_BRDFLut->Bind(7);
-    m_DefaultLitShader->SetInt("u_BRDF_LUT", 7);
+-		// Shadow mapping (shadow map in texture slot 1)
++		// Shadow mapping (shadow map in texture unit 8)
+ 		m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
+-		m_ShadowMapDepth->Bind(1);
+-		m_DefaultLitShader->SetInt("u_ShadowMap", 1);
++		m_ShadowMapDepth->Bind(8);
++		m_DefaultLitShader->SetInt("u_ShadowMap", 8);
++
++		// Image-based lighting (texture units 5, 6, 7)
++		if (m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
++		{
++			m_IrradianceMap->Bind(5);
++			m_DefaultLitShader->SetInt("u_IrradianceMap", 5);
++
++			m_PrefilteredMap->Bind(6);
++			m_DefaultLitShader->SetInt("u_PrefilteredMap", 6);
++
++			m_BRDFLut->Bind(7);
++			m_DefaultLitShader->SetInt("u_BRDF_LUT", 7);
++
++			m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);  // maxMipLevels - 1
++			m_DefaultLitShader->SetBool("u_UseIBL", true);
++			m_DefaultLitShader->SetFloat("u_IBLIntensity", m_IBLIntensity);
++		}
++		else
++		{
++			m_DefaultLitShader->SetBool("u_UseIBL", false);
++			m_DefaultLitShader->SetFloat("u_IBLIntensity", 0.0f);
++		}
+ 	}
+...
+ 		m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
 
-    m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);  // maxMipLevels - 1
-    m_DefaultLitShader->SetBool("u_UseIBL", true);
-    m_DefaultLitShader->SetFloat("u_IBLIntensity", m_IBLIntensity);
-}
-else
-{
-    m_DefaultLitShader->SetBool("u_UseIBL", false);
-    m_DefaultLitShader->SetFloat("u_IBLIntensity", 0.0f);
-}
+-		// Normal map (texture unit 2)
++		// Normal map (texture unit 1)
+ 		bool useNormalMap = m_EnableNormalMaps && obj.NormalTexturePtr;
+ 		if (useNormalMap)
+ 		{
+-			obj.NormalTexturePtr->Bind(2);
+-			m_DefaultLitShader->SetInt("u_NormalTexture", 2);
++			obj.NormalTexturePtr->Bind(1);
++			m_DefaultLitShader->SetInt("u_NormalTexture", 1);
+ 		}
+ 		m_DefaultLitShader->SetBool("u_UseNormalMap", useNormalMap);
 ```
 
-**Modify `Sandbox/src/SandboxApp.cpp` `OnImGuiRender()`:**
+In `OnImGuiRender()`, add a panel after the skybox panel:
 
-Add IBL controls:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-if (ImGui::CollapsingHeader("Image-Based Lighting"))
-{
-    ImGui::Checkbox("Use IBL", &m_UseIBL);
-    ImGui::SliderFloat("IBL Intensity", &m_IBLIntensity, 0.0f, 2.0f);
-
-    if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
-    {
-        ImGui::Text("Irradiance: 32x32 cubemap");
-        ImGui::Text("Prefiltered: 512x512 cubemap (5 mips)");
-        ImGui::Text("BRDF LUT: 512x512 RG texture");
-    }
-    else
-    {
-        ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "IBL maps not generated!");
-    }
-}
+```diff
+ 		// =========================================================================
++		// IBL Panel
++		// =========================================================================
++		uiManager.StartWindow("IBL");
++		uiManager.Checkbox("Use IBL", &m_UseIBL);
++		uiManager.SliderFloat("IBL Intensity", &m_IBLIntensity, 0.0f, 2.0f);
++
++		if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLut)
++		{
++			uiManager.Text("Irradiance: 32x32 cubemap");
++			uiManager.Text("Prefiltered: 512x512 cubemap (5 mips)");
++			uiManager.Text("BRDF LUT: 512x512 RG texture");
++		}
++		else
++		{
++			uiManager.Text("IBL maps not generated!");
++		}
++
++		uiManager.EndWindow();
++
++		// =========================================================================
+ 		// OpenGL Essentials Panel
+ 		// =========================================================================
 ```
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The log shows `IBL maps generated in ...ms`. The parts of the scene that were nearly black now get light from the sky. Open the **IBL** panel and switch **Use IBL** off and on to compare.
 
 ---
 
@@ -1086,31 +1337,33 @@ After implementing IBL, you should see dramatic improvements:
 
 ### Material Ball Test
 
-Create a grid of spheres varying metallic (0→1) and roughness (0→1):
+Create a few spheres with the **Add Sphere** button, and give them different metallic and roughness values:
 
-- **Metallic=0, Roughness=0**: Shiny plastic with environment Fresnel
-- **Metallic=0, Roughness=1**: Matte surface with diffuse environment color
-- **Metallic=1, Roughness=0**: Perfect mirror showing sharp environment
-- **Metallic=1, Roughness=1**: Rough metal with blurred tinted reflection
+- **Metallic=0, Roughness=0.05**: Shiny plastic with environment Fresnel
+- **Metallic=0, Roughness=1.0**: Matte surface with diffuse environment color
+- **Metallic=1, Roughness=0.05**: Mirror showing the sharp environment
+- **Metallic=1, Roughness=1.0**: Rough metal with blurred tinted reflection
 
-### Performance Benchmarks
+### Performance
 
-| Operation | Expected Time |
-|-----------|---------------|
-| **Irradiance generation** | ~500ms (32×32, many samples) |
-| **Prefiltered generation** | ~2-3s (512×512, 5 mips, 1024 samples per texel) |
-| **BRDF LUT generation** | ~200ms (512×512, 1024 samples per texel) |
-| **Total startup cost** | ~3-4 seconds (one-time) |
-| **Runtime per frame** | ~0.1ms (3 texture lookups) |
+The generation runs once, at startup. A dedicated graphics card needs well under a second, an integrated one can take a few seconds. The time in the log covers only the CPU side, because OpenGL works through the draw calls later.
+
+| Map | Texels | Samples per texel |
+|-----|--------|-------------------|
+| **Irradiance** | 32×32×6 = 6,144 | ~16,000 |
+| **Prefiltered** | 512×512×6 + 4 smaller mips = 2.1 million | 1024 |
+| **BRDF LUT** | 512×512 = 262,144 | 1024 |
+
+At runtime, IBL costs only 3 texture lookups per pixel.
 
 ### Memory Usage
 
 | Texture | Size |
 |---------|------|
-| **Irradiance** | 32×32×6 × RGB16F = ~36 KB |
-| **Prefiltered** | 512×512×6 × RGB16F + mips ≈ 9 MB |
-| **BRDF LUT** | 512×512 × RG16F = 1 MB |
-| **Total** | ~10 MB |
+| **Irradiance** | 32×32×6 × RGB16F (6 bytes) = 36 KB |
+| **Prefiltered** | 512×512×6 × RGB16F + mips = 12 MB |
+| **BRDF LUT** | 512×512 × RG16F (4 bytes) = 1 MB |
+| **Total** | ~13 MB |
 
 ---
 
@@ -1118,19 +1371,19 @@ Create a grid of spheres varying metallic (0→1) and roughness (0→1):
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| **Black/missing reflections** | IBL textures not bound | Check texture binding order (slots 5, 6, 7) |
+| **Black/missing reflections** | IBL textures not bound | Check the texture units (5, 6, 7) |
 | **Too dark with IBL** | Missing diffuse IBL | Verify `u_IrradianceMap` sampling works |
 | **Scene looks flat/washed out** | IBL ambient too strong | Lower `u_IBLIntensity` (try 0.2-0.5) |
 | **No contrast between light/shadow** | IBL overwhelming direct lights | Reduce IBL intensity or increase direct light intensity |
 | **Seams in irradiance** | Hemisphere sampling incomplete | Check theta range is `[0, π/2]` |
 | **Blocky prefilter** | Too few samples | Increase `SAMPLE_COUNT` in shader |
-| **Wrong roughness response** | Mip level miscalculation | Verify `roughness * maxMipLevels` in lookup |
+| **Wrong roughness response** | Mip level miscalculation | Verify `u_Roughness * u_MaxReflectionLOD` in the lookup, with `u_MaxReflectionLOD` = 4 |
 | **Pink/NaN artifacts** | Texture format wrong | Ensure `GL_RGB16F` for cubemaps |
 | **Metals look plastic** | F0 not tinted | Verify `F0 = mix(0.04, albedo, metallic)` |
 
 ### Debug Visualization
 
-Add debug modes to verify each IBL component:
+To check one IBL component, add one of these lines at the end of `main()`:
 
 ```glsl
 // Debug: visualize irradiance only
@@ -1168,132 +1421,153 @@ For our simple IBL implementation, we add a **lower hemisphere color** as a quic
 
 ### Implementation
 
-Add uniforms for the reflection fallback:
+The implementation uses two strategies:
+1. **Direction-based**: Blend in a fallback color when the reflection points below the horizon
+2. **Darkness-based**: Detect dark environment samples and blend in the fallback color in any direction
 
-```glsl
-// Lower hemisphere fallback (prevents black reflections on flat surfaces)
-uniform vec3 u_LowerHemisphereColor;  // Color for reflections pointing below horizon
-uniform float u_LowerHemisphereIntensity;  // Blend intensity (0 = off, 1 = full)
-```
+A **minimum metallic reflection floor** comes on top. It bypasses the BRDF for shiny metals:
 
-Add helper functions for environment sampling with fallback. The implementation uses two strategies:
-1. **Direction-based**: Blend fallback color when reflection points below horizon
-2. **Darkness-based**: Detect dark environment samples and blend fallback regardless of direction
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-```glsl
-// ----------------------------------------------------------------------------
-// Environment Reflection Fallback
-// Provides a minimum reflection floor to prevent pure black reflections on
-// flat metallic surfaces. Works in two ways:
-// 1. Blends in fallback color for downward-facing reflections (below horizon)
-// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
-// ----------------------------------------------------------------------------
-vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
-{
-    vec3 envColor = textureLod(envMap, direction, lod).rgb;
+```diff
+ uniform bool u_UseIBL;
+ uniform float u_IBLIntensity;  // Controls strength of environment lighting (default 1.0)
++
++// Lower hemisphere fallback (prevents black reflections on flat surfaces)
++uniform vec3 u_LowerHemisphereColor;  // Color for reflections pointing below horizon
++uniform float u_LowerHemisphereIntensity;  // Blend intensity (0 = off, 1 = full)
 
-    // Calculate luminance of the environment sample
-    float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
+ // ============================================================================
+...
+ {
+     return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
++}
++
++// ----------------------------------------------------------------------------
++// Environment Reflection Fallback
++// Provides a minimum reflection floor to prevent pure black reflections on
++// flat metallic surfaces. Works in two ways:
++// 1. Blends in fallback color for downward-facing reflections (below horizon)
++// 2. Adds minimum ambient to ALL dark reflections (prevents black regardless of direction)
++// ----------------------------------------------------------------------------
++vec3 SampleEnvironmentWithFallback(samplerCube envMap, vec3 direction, float lod)
++{
++    vec3 envColor = textureLod(envMap, direction, lod).rgb;
++
++    // Calculate luminance of the environment sample
++    float envLuminance = dot(envColor, vec3(0.2126, 0.7152, 0.0722));
++
++    // Fallback color (what we blend in when environment is dark)
++    vec3 fallbackColor = u_LowerHemisphereColor;
++
++    // Factor 1: How much the direction points below horizon
++    // direction.y < 0 means pointing below horizon
++    float downFactor = max(-direction.y, 0.0);  // 0 at horizon, 1 pointing straight down
++    downFactor = smoothstep(0.0, 0.5, downFactor);
++
++    // Factor 2: How dark is the environment sample (inverse luminance)
++    // This ensures even horizontal reflections into dark areas get some color
++    float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
++
++    // Combine factors: use whichever is stronger
++    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
++
++    return mix(envColor, fallbackColor, blendFactor);
++}
++
++vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
++{
++    vec3 irrColor = texture(irrMap, normal).rgb;
++
++    // Calculate luminance
++    float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
++
++    // Fallback color (dimmer for diffuse)
++    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
++
++    // Factor 1: Normals pointing down
++    float downFactor = max(-normal.y, 0.0);
++    downFactor = smoothstep(0.0, 0.5, downFactor);
++
++    // Factor 2: Dark irradiance samples
++    float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
++
++    // Combine factors
++    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
++
++    return mix(irrColor, fallbackColor, blendFactor);
+ }
+...
+         vec3 kD_IBL = (vec3(1.0) - kS_IBL) * (1.0 - u_Metallic);
 
-    // Fallback color (what we blend in when environment is dark)
-    vec3 fallbackColor = u_LowerHemisphereColor;
+-        // Light from all directions around N
+-        vec3 irradiance = texture(u_IrradianceMap, N).rgb;
++        // Sample irradiance with lower hemisphere fallback
++        vec3 irradiance = SampleIrradianceWithFallback(u_IrradianceMap, N);
+         vec3 diffuseIBL = irradiance * albedo;
+...
+         // Sample pre-filtered environment
+         float mipLevel = u_Roughness * u_MaxReflectionLOD;
+-        vec3 prefilteredColor = textureLod(u_PrefilteredMap, R, mipLevel).rgb;
++        vec3 prefilteredColor = SampleEnvironmentWithFallback(u_PrefilteredMap, R, mipLevel);
 
-    // Factor 1: How much the direction points below horizon
-    float downFactor = max(-direction.y, 0.0);  // 0 at horizon, 1 pointing straight down
-    downFactor = smoothstep(0.0, 0.5, downFactor);
+         // Look up BRDF integration
+...
+         // Reconstruct specular: F0 * scale + bias
+         vec3 specularIBL = prefilteredColor * (F0 * envBRDF.x + envBRDF.y);
++
++        // ----- Minimum Metallic Reflection Floor -----
++        // For highly metallic surfaces, ensure a minimum reflection based on the fallback color
++        // This prevents pure black even when environment and BRDF combine to near-zero
++        float metallicFactor = u_Metallic * (1.0 - u_Roughness);  // Strongest for shiny metals
++        vec3 minReflection = u_LowerHemisphereColor * F0 * metallicFactor * u_LowerHemisphereIntensity;
++        specularIBL = max(specularIBL, minReflection);
 
-    // Factor 2: How dark is the environment sample (inverse luminance)
-    // This ensures even horizontal reflections into dark areas get some color
-    float darknessFactor = 1.0 - smoothstep(0.0, 0.1, envLuminance);
-
-    // Combine factors: use whichever is stronger
-    float blendFactor = max(downFactor, darknessFactor * 0.7) * u_LowerHemisphereIntensity;
-
-    return mix(envColor, fallbackColor, blendFactor);
-}
-
-vec3 SampleIrradianceWithFallback(samplerCube irrMap, vec3 normal)
-{
-    vec3 irrColor = texture(irrMap, normal).rgb;
-
-    // Calculate luminance
-    float irrLuminance = dot(irrColor, vec3(0.2126, 0.7152, 0.0722));
-
-    // Fallback color (dimmer for diffuse)
-    vec3 fallbackColor = u_LowerHemisphereColor * 0.5;
-
-    // Factor 1: Normals pointing down
-    float downFactor = max(-normal.y, 0.0);
-    downFactor = smoothstep(0.0, 0.5, downFactor);
-
-    // Factor 2: Dark irradiance samples
-    float darknessFactor = 1.0 - smoothstep(0.0, 0.05, irrLuminance);
-
-    // Combine factors
-    float blendFactor = max(downFactor, darknessFactor * 0.5) * u_LowerHemisphereIntensity;
-
-    return mix(irrColor, fallbackColor, blendFactor);
-}
-```
-
-Update the IBL sampling in the main function, including a **minimum metallic reflection floor** that bypasses the BRDF for shiny metals:
-
-```glsl
-// Sample irradiance with fallback
-vec3 irradiance = SampleIrradianceWithFallback(u_IrradianceMap, N);
-vec3 diffuseIBL = irradiance * albedo;
-
-// Sample pre-filtered environment with fallback
-float mipLevel = u_Roughness * u_MaxReflectionLOD;
-vec3 prefilteredColor = SampleEnvironmentWithFallback(u_PrefilteredMap, R, mipLevel);
-
-// Look up BRDF integration
-vec2 envBRDF = texture(u_BRDF_LUT, vec2(max(dot(N, V), 0.0), u_Roughness)).rg;
-
-// Reconstruct specular: F0 * scale + bias
-vec3 specularIBL = prefilteredColor * (F0 * envBRDF.x + envBRDF.y);
-
-// ----- Minimum Metallic Reflection Floor -----
-// For highly metallic surfaces, ensure a minimum reflection based on the fallback color
-// This prevents pure black even when environment and BRDF combine to near-zero
-float metallicFactor = u_Metallic * (1.0 - u_Roughness);  // Strongest for shiny metals
-vec3 minReflection = u_LowerHemisphereColor * F0 * metallicFactor * u_LowerHemisphereIntensity;
-specularIBL = max(specularIBL, minReflection);
+         // ----- Combine -----
 ```
 
 > [!WARNING]
 > **This is an approximation, not physically accurate.** The minimum metallic reflection floor bypasses the BRDF integration to guarantee visible reflections on shiny metals. This is a common technique in real-time rendering where visual quality takes precedence over physical accuracy.
 
-### Sandbox State
+### Sandbox State and Controls
 
-Store the lower hemisphere parameters as `SandboxApp` member variables — the same pattern used for other IBL tweakables at this stage:
+Store the parameters as members, pass them to the shader in `SetupDefaultLitShader()`, and add controls to the IBL panel:
 
-```cpp
-// SandboxApp.h
-glm::vec3 m_LowerHemisphereColor     = glm::vec3(0.1f, 0.1f, 0.15f);  // Slightly blue-ish ground
-float     m_LowerHemisphereIntensity = 0.5f;
-```
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-Pass them to the PBR shader in `OnRender()` before drawing:
+```diff
+ 			uiManager.Text("IBL maps not generated!");
+ 		}
 
-```cpp
-m_PBRShader->SetVec3("u_LowerHemisphereColor",     m_LowerHemisphereColor);
-m_PBRShader->SetFloat("u_LowerHemisphereIntensity", m_LowerHemisphereIntensity);
++		uiManager.Separator();
++		uiManager.Text("Lower Hemisphere");
++		uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
++		uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 2.0f);
++
+ 		uiManager.EndWindow();
+...
+ 			m_DefaultLitShader->SetFloat("u_IBLIntensity", 0.0f);
+ 		}
++
++		// Lower hemisphere fallback for dark reflections
++		m_DefaultLitShader->SetVec3("u_LowerHemisphereColor", m_LowerHemisphereColor);
++		m_DefaultLitShader->SetFloat("u_LowerHemisphereIntensity", m_LowerHemisphereIntensity);
+ 	}
+...
+ 	float m_IBLIntensity = 0.3f;  // Balance between direct and ambient lighting
+
++	// Lower hemisphere fallback
++	glm::vec3 m_LowerHemisphereColor = glm::vec3(0.15f, 0.15f, 0.2f);  // Slightly blue-ish ground
++	float m_LowerHemisphereIntensity = 0.5f;
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
 > [!NOTE]
-> **Chapter 42** introduces `PBRMaterial` and encapsulates these per-material parameters into a proper abstraction. For now, direct uniform calls keep this chapter focused on the IBL math.
+> **Chapter 42** introduces `PBRMaterial`, which wraps the uniforms of this shader. For now, direct uniform calls keep this chapter focused on the IBL math.
 
-### UI Controls
-
-Add controls in the IBL panel:
-
-```cpp
-uiManager.Separator();
-uiManager.Text("Lower Hemisphere");
-uiManager.ColorEdit3("Ground Color", &m_LowerHemisphereColor.x);
-uiManager.SliderFloat("Ground Intensity", &m_LowerHemisphereIntensity, 0.0f, 2.0f);
-```
+Build and run again. Select the cube and set **Metallic** to 1.0 and **Roughness** to 0.05. Then move **Ground Intensity** between 0 and 1. The faces with a dark reflection get brighter.
 
 ### How It Works
 
@@ -1345,7 +1619,7 @@ You have implemented:
 Your engine now renders materials that respond correctly to **both** direct lighting and environment lighting—the same approach used by AAA game engines.
 
 > [!TIP]
-> The reflection fallback is an approximation technique common in real-time rendering. For production-quality reflections, see **Part XII (Chapters 43-46)** which covers Screen Space Reflections (SSR), reflection probes, and planar reflections.
+> The reflection fallback is an approximation technique common in real-time rendering. For production-quality reflections, see **Chapter 49**, which covers Screen-Space Reflections (SSR).
 
 ---
 

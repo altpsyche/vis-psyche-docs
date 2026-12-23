@@ -76,7 +76,7 @@ Example (16×16×16):
 - 16 green levels
 - 16 blue levels
 - Total: $16^3 = 4096$ color entries
-- Memory: $4096 \times 3 \times 4 bytes (RGB32F) = 48 KB$
+- Memory: $4096 \times 3 \times 2$ bytes (RGB16F) = 24 KB
 
 #### Neutral (Identity) LUT
 
@@ -91,7 +91,7 @@ float blue = b / 15.0;
 LUT[r][g][b] = vec3(red, green, blue);  // Identity mapping
 ```
 
-**Result**: `texture(LUT, color) == color`
+**Result**: Looking up a color returns the same color.
 
 ---
 
@@ -115,10 +115,14 @@ LUT[r][g][b] = vec3(red, green, blue);  // Identity mapping
 ```glsl
 uniform sampler3D u_ColorGradingLUT;
 
-vec3 gradedColor = texture(u_ColorGradingLUT, ldrColor).rgb;
+vec3 lutSize = vec3(textureSize(u_ColorGradingLUT, 0));
+vec3 lutCoord = (ldrColor * (lutSize - 1.0) + 0.5) / lutSize;
+vec3 gradedColor = texture(u_ColorGradingLUT, lutCoord).rgb;
 ```
 
-**Critical**: Apply color grading **after** tone mapping (in LDR space [0,1]), not before. Tone mapping operates on linear HDR values; color grading is a perceptual transform.
+**Why not use the color directly as the coordinate?** A texel stores its value at its center. In a LUT with 16 entries, color 0 is at the center of the first texel (coordinate 0.5/16) and color 1 at the center of the last one (15.5/16). Without the correction, dark colors get darker and bright ones brighter, even with a neutral LUT.
+
+**Critical**: Apply color grading **after** tone mapping (in LDR space [0,1]), not before. Tone mapping needs the full HDR range; a LUT only covers colors from 0 to 1.
 
 **Blending** (optional):
 ```glsl
@@ -189,7 +193,7 @@ Final Output → Screen (default framebuffer)
 - **Bloom** operates in **HDR space** (before tone mapping)
 - **Color grading** operates in **LDR space** (after tone mapping)
 
-This ensures color grading works with perceptually uniform values in the [0,1] range.
+This ensures color grading works with values in the [0,1] range. Our LUT is applied before gamma correction, so its input is linear. Many tools export LUTs for gamma-encoded colors. For those, do the lookup after the gamma correction.
 
 ---
 
@@ -197,7 +201,7 @@ This ensures color grading works with perceptually uniform values in the [0,1] r
 
 We use a dedicated `Texture3D` class with RAII (Resource Acquisition Is Initialization) to manage 3D textures. This ensures automatic cleanup when the texture goes out of scope—no manual deletion required.
 
-**Create** `VizEngine/src/VizEngine/OpenGL/Texture3D.h`:
+**Create `VizEngine/src/VizEngine/OpenGL/Texture3D.h`:**
 
 ```cpp
 #pragma once
@@ -224,7 +228,7 @@ namespace VizEngine
         /**
          * Create from raw data.
          * @param width, height, depth Dimensions
-         * @param data RGB float data (size * size * size * 3 floats)
+         * @param data RGB float data (width * height * depth * 3 floats)
          */
         Texture3D(int width, int height, int depth, const float* data);
 
@@ -264,7 +268,7 @@ namespace VizEngine
 
 ## Step 2: Implement Texture3D
 
-**Create** `VizEngine/src/VizEngine/OpenGL/Texture3D.cpp`:
+**Create `VizEngine/src/VizEngine/OpenGL/Texture3D.cpp`:**
 
 ```cpp
 #include "Texture3D.h"
@@ -356,8 +360,39 @@ namespace VizEngine
         }
     }
 
-    // Move constructor and assignment operator...
-    // (Transfer ownership, zero out source)
+    Texture3D::Texture3D(Texture3D&& other) noexcept
+        : m_Texture(other.m_Texture)
+        , m_Width(other.m_Width)
+        , m_Height(other.m_Height)
+        , m_Depth(other.m_Depth)
+    {
+        other.m_Texture = 0;
+        other.m_Width = 0;
+        other.m_Height = 0;
+        other.m_Depth = 0;
+    }
+
+    Texture3D& Texture3D::operator=(Texture3D&& other) noexcept
+    {
+        if (this != &other)
+        {
+            if (m_Texture != 0)
+            {
+                glDeleteTextures(1, &m_Texture);
+            }
+
+            m_Texture = other.m_Texture;
+            m_Width = other.m_Width;
+            m_Height = other.m_Height;
+            m_Depth = other.m_Depth;
+
+            other.m_Texture = 0;
+            other.m_Width = 0;
+            other.m_Height = 0;
+            other.m_Depth = 0;
+        }
+        return *this;
+    }
 
     void Texture3D::Bind(unsigned int slot) const
     {
@@ -372,81 +407,93 @@ namespace VizEngine
 }
 ```
 
-> [!TIP]
-> **Add to CMakeLists.txt**: Include `src/VizEngine/OpenGL/Texture3D.cpp` in `VIZENGINE_SOURCES` and `src/VizEngine/OpenGL/Texture3D.h` in `VIZENGINE_HEADERS`.
+The move operations take over the texture ID and set the source to 0. Otherwise both objects would delete the same texture.
+
+### Update Build System
+
+In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
+
+```cmake
+    src/VizEngine/OpenGL/Texture3D.cpp
+```
+
+In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
+
+```cmake
+    src/VizEngine/OpenGL/Texture3D.h
+```
 
 ---
 
 ## Step 3: Add Color Grading to Tone Mapping Shader
 
-**Update** `VizEngine/src/resources/shaders/tonemapping.shader`:
+Add the color grading uniforms, a function for the parametric controls, and apply both after tone mapping, before gamma correction. The LUT gets texture unit 11:
 
-Add uniforms (after bloom uniforms):
+**Update `VizEngine/src/resources/shaders/tonemapping.shader`:**
 
-```glsl
-// Color Grading
-uniform sampler3D u_ColorGradingLUT;
-uniform bool u_EnableColorGrading;
-uniform float u_LUTContribution;  // Blend factor (0=off, 1=full)
+```diff
+ uniform float u_BloomIntensity;
+ uniform bool u_EnableBloom;
++
++// Color Grading (Chapter 41)
++layout(binding = 11) uniform sampler3D u_ColorGradingLUT;
++uniform bool u_EnableColorGrading;
++uniform float u_LUTContribution;  // Blend factor (0=off, 1=full)
++
++// Parametric color controls
++uniform float u_Saturation;
++uniform float u_Contrast;
++uniform float u_Brightness;
 
-// Parametric color controls
-uniform float u_Saturation;
-uniform float u_Contrast;
-uniform float u_Brightness;
-```
+ // ============================================================================
+...
+ // ============================================================================
++// Parametric Color Grading
++// ============================================================================
++
++vec3 ApplyParametricGrading(vec3 color)
++{
++    // Saturation
++    vec3 grayscale = vec3(dot(color, vec3(0.2126, 0.7152, 0.0722)));
++    color = mix(grayscale, color, u_Saturation);
++
++    // Contrast
++    color = (color - 0.5) * u_Contrast + 0.5;
++
++    // Brightness
++    color = color + u_Brightness;
++
++    // Clamp to valid range
++    color = clamp(color, 0.0, 1.0);
++
++    return color;
++}
++
++// ============================================================================
+ // Main Fragment Shader
+ // ============================================================================
+...
+     }
 
-Add parametric grading function:
-
-```glsl
-// ============================================================================
-// Parametric Color Grading
-// ============================================================================
-
-vec3 ApplyParametricGrading(vec3 color)
-{
-    // Saturation
-    vec3 grayscale = vec3(dot(color, vec3(0.2126, 0.7152, 0.0722)));
-    color = mix(grayscale, color, u_Saturation);
-    
-    // Contrast
-    color = (color - 0.5) * u_Contrast + 0.5;
-    
-    // Brightness
-    color = color + u_Brightness;
-    
-    // Clamp to valid range
-    color = clamp(color, 0.0, 1.0);
-    
-    return color;
-}
-```
-
-Update `main()` function (after tone mapping, before gamma correction):
-
-```glsl
-    // Apply tone mapping based on selected mode
-    vec3 ldrColor;
-    // ... (existing tone mapping code) ...
-
-    // ========================================================================
-    // Color Grading (AFTER tone mapping, in LDR space [0,1])
-    // ========================================================================
-    
-    // Apply parametric grading first
-    ldrColor = ApplyParametricGrading(ldrColor);
-    
-    // Apply LUT grading (if enabled)
-    if (u_EnableColorGrading)
-    {
-        vec3 lutColor = texture(u_ColorGradingLUT, ldrColor).rgb;
-        ldrColor = mix(ldrColor, lutColor, u_LUTContribution);
-    }
-    
-    // Apply gamma correction (linear -> sRGB)
-    vec3 srgbColor = pow(ldrColor, vec3(1.0 / u_Gamma));
-    
-    FragColor = vec4(srgbColor, 1.0);
-}
++    // ========================================================================
++    // Color Grading (AFTER tone mapping, in LDR space [0,1])
++    // ========================================================================
++
++    // Apply parametric grading first
++    ldrColor = ApplyParametricGrading(ldrColor);
++
++    // Apply LUT grading (if enabled)
++    if (u_EnableColorGrading)
++    {
++        // Color 0 and 1 are stored at the centers of the first and last texels, not at the texture edges
++        vec3 lutSize = vec3(textureSize(u_ColorGradingLUT, 0));
++        vec3 lutCoord = (ldrColor * (lutSize - 1.0) + 0.5) / lutSize;
++        vec3 lutColor = texture(u_ColorGradingLUT, lutCoord).rgb;
++        ldrColor = mix(ldrColor, lutColor, u_LUTContribution);
++    }
++
+     // Apply gamma correction (linear -> sRGB)
+     vec3 srgbColor = pow(ldrColor, vec3(1.0 / u_Gamma));
 ```
 
 **Order is critical**:
@@ -457,11 +504,9 @@ Update `main()` function (after tone mapping, before gamma correction):
 
 ---
 
-## Step 4: Add Parametric Controls
+## Step 4: The Parametric Controls
 
-The parametric controls are already integrated into the shader from Step 3. Now we need to expose them to the application.
-
-**Explanation of Parametric Controls**:
+The parametric controls are already in the shader from Step 3. These are their values:
 
 **Saturation**:
 - `0.0` = Grayscale (completely desaturated)
@@ -469,14 +514,14 @@ The parametric controls are already integrated into the shader from Step 3. Now 
 - `2.0` = Oversaturated (very vibrant)
 
 **Contrast**:
-- `0.0` = Flat (no contrast, washed out)
+- `0.5` = Low contrast (washed out)
 - `1.0` = Normal (original contrast)
 - `2.0` = High contrast (deeper blacks, brighter whites)
 
 **Brightness**:
-- `-1.0` = Very dark
+- `-0.5` = Very dark
 - `0.0` = Normal (original brightness)
-- `+1.0` = Very bright
+- `+0.5` = Very bright
 
 These controls are applied **before** the LUT, allowing artists to quickly experiment with different looks without exporting new LUTs.
 
@@ -486,156 +531,114 @@ These controls are applied **before** the LUT, allowing artists to quickly exper
 
 ### Add Members
 
-**In** `Sandbox/src/SandboxApp.cpp`, add private members (add to existing bloom members from Chapter 40):
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-private:
-    // ... existing members including bloom from Chapter 40 ...
+```diff
+ #include <VizEngine.h>
++#include <VizEngine/OpenGL/Texture3D.h>
 
-    // Color Grading (Chapter 41)
-    std::unique_ptr<VizEngine::Texture3D> m_ColorGradingLUT;  // RAII wrapper
-    bool m_EnableColorGrading = false;
-    float m_LUTContribution = 1.0f;
-    float m_Saturation = 1.0f;
-    float m_Contrast = 1.0f;
-    float m_Brightness = 0.0f;
+ #include <algorithm>
+...
+ 	int m_BloomBlurPasses = 5;
+
++	// Color grading (Chapter 41)
++	std::unique_ptr<VizEngine::Texture3D> m_ColorGradingLUT;
++	bool m_EnableColorGrading = false;
++	float m_LUTContribution = 1.0f;
++	float m_Saturation = 1.0f;
++	float m_Contrast = 1.0f;
++	float m_Brightness = 0.0f;
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
-> [!NOTE]
-> **RAII vs Raw ID**: Using `unique_ptr<Texture3D>` instead of `unsigned int` means automatic cleanup—no manual deletion in `OnDestroy()` required.
+### OnCreate(): Create the LUT
 
----
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-### OnCreate(): Initialize Color Grading LUT
+```diff
+ 		m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
+ 		CreateBloom();
++
++		// Neutral color grading LUT (16x16x16)
++		m_ColorGradingLUT = VizEngine::Texture3D::CreateNeutralLUT(16);
 
-Add to your existing `OnCreate()` method (after bloom initialization):
-
-```cpp
-void OnCreate() override
-{
-    // ... existing setup code including bloom (Chapter 40) ...
-
-    // ====================================================================
-    // Color Grading Setup (Chapter 41)
-    // ====================================================================
-    VP_INFO("Setting up color grading...");
-
-    // Create Neutral Color Grading LUT (16x16x16) using RAII wrapper
-    m_ColorGradingLUT = VizEngine::Texture3D::CreateNeutralLUT(16);
-
-    if (!m_ColorGradingLUT)
-    {
-        VP_ERROR("Failed to create color grading LUT!");
-    }
-
-    VP_INFO("Color grading initialized successfully");
-}
+ 		// =========================================================================
 ```
 
----
+### OnRender(): Set the Color Grading Uniforms
 
-### OnRender(): Add Color Grading Uniforms
+Extend the tone mapping pass from Chapter 40. The parametric controls always apply, the checkbox only switches the LUT:
 
-Update your existing tone mapping pass from Chapter 40 to include color grading:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-void OnRender() override
-{
-    // ... (existing HDR rendering and bloom from Chapter 40) ...
-
-    // ====================================================================
-    // Pass 3: Tone Mapping + Bloom + Color Grading to Screen
-    // ====================================================================
-    renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-    renderer.DisableDepthTest();
-    renderer.Clear(m_ClearColor);
-
-    m_ToneMappingShader->Bind();
-    
-    // HDR and tone mapping
-    m_ToneMappingShader->SetInt("u_HDRBuffer", 0);
-    m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
-    m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
-    m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
-    m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
-
-    // Bloom (from Chapter 40)
-    m_ToneMappingShader->SetBool("u_EnableBloom", m_EnableBloom);
-    m_ToneMappingShader->SetFloat("u_BloomIntensity", m_BloomIntensity);
-    if (bloomTexture)
-    {
-        m_ToneMappingShader->SetInt("u_BloomTexture", 1);
-        bloomTexture->Bind(1);
-    }
-
-    // Color grading (NEW - Chapter 41)
-    m_ToneMappingShader->SetBool("u_EnableColorGrading", m_EnableColorGrading);
-    m_ToneMappingShader->SetFloat("u_LUTContribution", m_LUTContribution);
-    m_ToneMappingShader->SetFloat("u_Saturation", m_Saturation);
-    m_ToneMappingShader->SetFloat("u_Contrast", m_Contrast);
-    m_ToneMappingShader->SetFloat("u_Brightness", m_Brightness);
-
-    if (m_EnableColorGrading && m_ColorGradingLUT)
-    {
-        m_ColorGradingLUT->Bind(VizEngine::TextureSlots::ColorGradingLUT);
-        m_ToneMappingShader->SetInt("u_ColorGradingLUT", VizEngine::TextureSlots::ColorGradingLUT);
-    }
-
-    m_FramebufferColor->Bind(0);
-
-    // Render fullscreen quad
-    m_FullscreenQuad->Render();
-
-    // Re-enable depth test
-    renderer.EnableDepthTest();
-}
+```diff
+ 		// =========================================================================
+-		// Pass 4: Tone Mapping + Bloom Composite to Screen
++		// Pass 4: Tone Mapping + Bloom + Color Grading to Screen
+ 		// =========================================================================
+ 		if (m_HDREnabled)
+...
+ 				bloomTexture->Bind(10);
+ 				m_ToneMappingShader->SetInt("u_BloomTexture", 10);
++			}
++
++			// Color grading (texture unit 11)
++			bool enableColorGrading = m_EnableColorGrading && m_ColorGradingLUT;
++			m_ToneMappingShader->SetBool("u_EnableColorGrading", enableColorGrading);
++			m_ToneMappingShader->SetFloat("u_LUTContribution", m_LUTContribution);
++			m_ToneMappingShader->SetFloat("u_Saturation", m_Saturation);
++			m_ToneMappingShader->SetFloat("u_Contrast", m_Contrast);
++			m_ToneMappingShader->SetFloat("u_Brightness", m_Brightness);
++			if (enableColorGrading)
++			{
++				m_ColorGradingLUT->Bind(11);
++				m_ToneMappingShader->SetInt("u_ColorGradingLUT", 11);
+ 			}
 ```
-
----
 
 ### OnImGuiRender(): Color Grading Controls
 
-Update your existing Post-Processing panel from Chapter 40 to add color grading:
+Add a second section to the Post-Processing panel:
 
-```cpp
-void OnImGuiRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& uiManager = engine.GetUIManager();
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // ... existing panels ...
+```diff
+ 			uiManager.SliderInt("Blur Passes", &m_BloomBlurPasses, 1, 10);
+ 		}
 
-    // ====================================================================
-    // Post-Processing Panel (Chapters 40 & 41)
-    // ====================================================================
-    uiManager.StartWindow("Post-Processing");
-
-    // Bloom controls (from Chapter 40)
-    if (uiManager.CollapsingHeader("Bloom"))
-    {
-        uiManager.Checkbox("Enable Bloom", &m_EnableBloom);
-        uiManager.SliderFloat("Threshold", &m_BloomThreshold, 0.0f, 5.0f);
-        uiManager.SliderFloat("Knee", &m_BloomKnee, 0.0f, 1.0f);
-        uiManager.SliderFloat("Intensity", &m_BloomIntensity, 0.0f, 0.2f);
-        uiManager.SliderInt("Blur Passes", &m_BloomBlurPasses, 1, 10);
-    }
-
-    // Color Grading controls (NEW - Chapter 41)
-    if (uiManager.CollapsingHeader("Color Grading"))
-    {
-        uiManager.Checkbox("Enable Color Grading", &m_EnableColorGrading);
-        uiManager.SliderFloat("LUT Contribution", &m_LUTContribution, 0.0f, 1.0f);
-
-        uiManager.Separator();
-        uiManager.Text("Parametric Controls");
-        uiManager.SliderFloat("Saturation", &m_Saturation, 0.0f, 2.0f);
-        uiManager.SliderFloat("Contrast", &m_Contrast, 0.5f, 2.0f);
-        uiManager.SliderFloat("Brightness", &m_Brightness, -0.5f, 0.5f);
-    }
-
-    uiManager.EndWindow();
-}
++		if (uiManager.CollapsingHeader("Color Grading"))
++		{
++			uiManager.Checkbox("Enable Color Grading", &m_EnableColorGrading);
++			uiManager.SliderFloat("LUT Contribution", &m_LUTContribution, 0.0f, 1.0f);
++			uiManager.Separator();
++			uiManager.Text("Parametric Controls");
++			uiManager.SliderFloat("Saturation", &m_Saturation, 0.0f, 2.0f);
++			uiManager.SliderFloat("Contrast", &m_Contrast, 0.5f, 2.0f);
++			uiManager.SliderFloat("Brightness", &m_Brightness, -0.5f, 0.5f);
++		}
++
+ 		uiManager.EndWindow();
 ```
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+With the default values, the picture looks the same as before. Open the **Post-Processing** panel and move the parametric sliders.
 
 ---
 
@@ -643,19 +646,9 @@ void OnImGuiRender() override
 
 ### Automatic Cleanup via RAII
 
-Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic**. When the `SandboxApp` object is destroyed, the `unique_ptr` destructor runs, which calls `Texture3D::~Texture3D()`, which calls `glDeleteTextures`.
+Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic**. When the `Sandbox` object is destroyed, the `unique_ptr` destructor runs, which calls `Texture3D::~Texture3D()`, which calls `glDeleteTextures`.
 
-**No manual cleanup required:**
-
-```cpp
-void OnDestroy() override
-{
-    // No manual cleanup needed for m_ColorGradingLUT!
-    // unique_ptr<Texture3D> handles deletion automatically via RAII.
-
-    // Other cleanup (if any)...
-}
-```
+**No manual cleanup required**: `OnDestroy()` stays as it is.
 
 > [!TIP]
 > **RAII Advantage**: By wrapping OpenGL resources in classes with proper destructors, we eliminate memory leak bugs. The compiler ensures cleanup happens—even if exceptions are thrown or early returns occur.
@@ -678,14 +671,14 @@ void OnDestroy() override
 **Color grading verification**:
 1. **Saturation = 0**: Image should be grayscale
 2. **Saturation = 2**: Colors should be very vibrant (potentially oversaturated)
-3. **Contrast = 0**: Flat, washed out
+3. **Contrast = 0.5**: Flat, washed out
 4. **Contrast = 2**: High contrast, deeper blacks, brighter whites
 5. **Brightness = -0.5**: Darker overall
 6. **Brightness = +0.5**: Brighter overall
 
 **LUT verification**:
 1. **Disable LUT** (`m_EnableColorGrading = false`): Should see only parametric effects
-2. **Enable LUT with neutral** (`m_EnableColorGrading = true`): No visual change (identity mapping)
+2. **Enable LUT with neutral** (`m_EnableColorGrading = true`): No visible change (identity mapping)
 3. **LUT Contribution = 0.5**: Should blend 50% between original and LUT
 
 ---
@@ -718,7 +711,7 @@ void OnDestroy() override
 
 ### Callbacks to Previous Chapters
 
-> In **Chapter 39**, we built the HDR pipeline with tone mapping. Color grading extends this by operating in the LDR space after tone mapping, where values are guaranteed to be in [0,1] range—perfect for perceptual color transformations.
+> In **Chapter 39**, we built the HDR pipeline with tone mapping. Color grading extends this by operating in the LDR space after tone mapping, where values are in the [0,1] range that a LUT covers.
 
 > In **Chapter 40**, we implemented bloom which operates in HDR space (before tone mapping). Color grading complements bloom by working in LDR space (after tone mapping), demonstrating the complete post-processing pipeline architecture.
 

@@ -150,12 +150,15 @@ A **soft knee** creates a smooth transition around the threshold:
 threshold = 1.0  // Only HDR values > 1.0 bloom
 knee = 0.5       // Transition range: [0.5, 1.5]
 
-luminance = 0.3  → contribution = 0.0   (too dark)
-luminance = 0.7  → contribution = 0.1   (gradual increase)
-luminance = 1.0  → contribution = 0.5   (halfway)
-luminance = 1.3  → contribution = 0.9   (almost full)
-luminance = 2.0  → contribution = 1.0   (full bloom)
+luminance = 0.3  → contribution = 0.0    (too dark)
+luminance = 0.7  → contribution = 0.03   (starts slowly)
+luminance = 1.0  → contribution = 0.13
+luminance = 1.3  → contribution = 0.25
+luminance = 2.0  → contribution = 0.5    ((2.0 - 1.0) / 2.0)
+luminance = 10.0 → contribution = 0.9    (very bright: almost all of it)
 ```
+
+The contribution is the share of the color that goes into the bloom. Above the knee, it is the part of the luminance that exceeds the threshold.
 
 **Formula** (quadratic soft knee):
 
@@ -172,7 +175,7 @@ $$
 **Visualization**:
 - Below `threshold - knee`: No bloom
 - Within `[threshold - knee, threshold + knee]`: Smooth ramp
-- Above `threshold + knee`: Full bloom
+- Above `threshold + knee`: The part above the threshold blooms, exactly as with a plain subtraction
 
 **Sources**: Unity Post Processing Stack, Unreal Engine bloom implementation
 
@@ -191,7 +194,7 @@ $$G(x) = \frac{1}{\sqrt{2\pi\sigma^2}} e^{-\frac{x^2}{2\sigma^2}}$$
 
 Where $\sigma$ (sigma) controls the blur radius.
 
-**For a 5-tap kernel** ($\sigma = 1.0$):
+**For a 9-tap kernel** ($\sigma \approx 1.8$), with the center and 4 texels on each side:
 
 | Offset | Weight |
 |--------|--------|
@@ -201,7 +204,7 @@ Where $\sigma$ (sigma) controls the blur radius.
 | ±3 | 0.054054 |
 | ±4 | 0.016216 |
 
-**Sum = 1.0** (energy-conserving)
+**Sum = 1.0**, counting each ± weight twice (energy-conserving)
 
 ---
 
@@ -244,26 +247,19 @@ result += texture(tex, uv - offset * 2) * weight[2];
 
 **Optimized approach** (combine pairs):
 ```glsl
-// Combine weights: weight[1] + weight[2]
-// Sample offset: (1 * weight[1] + 2 * weight[2]) / (weight[1] + weight[2])
-// Result: 3 texture fetches instead of 5
+// Fetch texels 1 and 2 with one lookup, at the point between them
+// that gives both the right weight. Result: 3 texture fetches instead of 5
+newWeight = weight[1] + weight[2];
+newOffset = (1 * weight[1] + 2 * weight[2]) / newWeight;
 
-newWeight01 = weight[0] + weight[1];
-newOffset01 = (0 * weight[0] + 1 * weight[1]) / newWeight01;
-
-newWeight12 = weight[1] + weight[2];
-newOffset12 = (1 * weight[1] + 2 * weight[2]) / newWeight12;
-
-result  = texture(tex, uv + newOffset01) * newWeight01;
-result += texture(tex, uv - newOffset01) * newWeight01;
-result += texture(tex, uv + newOffset12) * newWeight12;
-result += texture(tex, uv - newOffset12) * newWeight12;
-// Center sample handled separately if needed
+result  = texture(tex, uv) * weight[0];
+result += texture(tex, uv + offset * newOffset) * newWeight;
+result += texture(tex, uv - offset * newOffset) * newWeight;
 ```
 
-**Performance gain**: ~40-60% faster (depends on texture cache behavior).
+**Performance gain**: Up to ~40% fewer fetches. We keep the standard approach in our shader, because it is easier to read.
 
-**Source**: GPU Gems 3, "Efficient Gaussian Blur with Linear Sampling" by Daniel Rákos.
+**Source**: Daniel Rákos, "Efficient Gaussian Blur with Linear Sampling" (rastergrid.com).
 
 ---
 
@@ -372,56 +368,43 @@ Final: BloomBlurFB2
 
 ## Step 1: Engine Extensions
 
-Before we implement the bloom effect, we need to extend our core engine components with a few utility functions for configuration and shader management.
-
-### Add Shader Uniform Support
-
-We'll need to pass `vec2` uniforms (e.g., texture sizes) to our shaders for the Gaussian blur.
-
-**1. Update** `VizEngine/src/VizEngine/OpenGL/Shader.h` to add the declaration:
-```cpp
-void SetVec2(const std::string& name, const glm::vec2& value);
-```
-
-**2. Update** `VizEngine/src/VizEngine/OpenGL/Shader.cpp` to implement it:
-```cpp
-void Shader::SetVec2(const std::string& name, const glm::vec2& value)
-{
-    glUniform2f(GetUniformLocation(name), value.x, value.y);
-}
-```
+Before we implement the bloom effect, we need to add one more control to our UI manager. (`Shader::SetVec2()`, which the blur needs for the texture size, already exists.)
 
 ### Extend UI Controls
 
-For tweaking bloom parameters, we'll need integer sliders (for iteration counts) and collapsible headers (for organizing the settings) in our `UIManager`.
+For the number of blur passes, we'll need an integer slider in our `UIManager`:
 
-**1. Update** `VizEngine/src/VizEngine/GUI/UIManager.h` to add these declarations:
-```cpp
-// Layout
-bool CollapsingHeader(const char* label);
+**Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
 
-// Integers
-bool SliderInt(const char* label, int* value, int min, int max);
+```diff
+ 		bool CollapsingHeader(const char* label);
+
++		// Integers
++		bool SliderInt(const char* label, int* value, int min, int max);
++
+ 		// Selection
+ 		bool Selectable(const char* label, bool selected);
 ```
 
-**2. Update** `VizEngine/src/VizEngine/GUI/UIManager.cpp` to implement them:
-```cpp
-bool UIManager::CollapsingHeader(const char* label)
-{
-    return ImGui::CollapsingHeader(label);
-}
+**Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
-bool UIManager::SliderInt(const char* label, int* value, int min, int max)
-{
-    return ImGui::SliderInt(label, value, min, max);
-}
+```diff
+ 	}
+
++	bool UIManager::SliderInt(const char* label, int* value, int min, int max)
++	{
++		return ImGui::SliderInt(label, value, min, max);
++	}
++
+ 	bool UIManager::Selectable(const char* label, bool selected)
+ 	{
 ```
 
 ---
 
 ## Step 2: Create Bloom Extraction Shader
 
-**Create** `VizEngine/src/resources/shaders/bloom_extract.shader`:
+**Create `VizEngine/src/resources/shaders/bloom_extract.shader`:**
 
 ```glsl
 #shader vertex
@@ -495,7 +478,7 @@ void main()
 
 ## Step 3: Create Gaussian Blur Shader
 
-**Create** `VizEngine/src/resources/shaders/bloom_blur.shader`:
+**Create `VizEngine/src/resources/shaders/bloom_blur.shader`:**
 
 ```glsl
 #shader vertex
@@ -528,12 +511,12 @@ uniform bool u_Horizontal;      // true = horizontal pass, false = vertical
 uniform vec2 u_TextureSize;     // For calculating pixel offsets
 
 // ============================================================================
-// Gaussian Blur (5-tap separable)
+// Gaussian Blur (9-tap separable)
 // ============================================================================
 
 void main()
 {
-    // Gaussian weights for 5-tap kernel (sigma ≈ 1.0)
+    // Gaussian weights for 9-tap kernel (sigma ≈ 1.8): center + 4 on each side
     // Normalized to sum to 1.0 (energy-conserving)
     float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
     
@@ -570,10 +553,10 @@ void main()
 ```
 
 **Notes**:
-- **5-tap kernel**: Good balance between quality and performance (9 texture fetches: center + 4 pairs)
+- **9-tap kernel**: Good balance between quality and performance (9 texture fetches: center + 4 pairs)
 - **Separable**: Horizontal and vertical passes use the same shader with `u_Horizontal` flag
-- **For better quality**: Use 9-tap or 13-tap (increases GPU time proportionally)
-- **Linear sampling optimization**: Can reduce to 3 effective taps (advanced, not shown for clarity)
+- **For better quality**: Use 13 taps or more (increases GPU time proportionally)
+- **Linear sampling optimization**: Can reduce it to 5 fetches (advanced, not shown for clarity)
 
 ---
 
@@ -581,7 +564,7 @@ void main()
 
 This class encapsulates the entire bloom pipeline: extraction, blur, and resource management.
 
-**Create** `VizEngine/src/VizEngine/Renderer/Bloom.h`:
+**Create `VizEngine/src/VizEngine/Renderer/Bloom.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/Bloom.h
@@ -668,7 +651,7 @@ namespace VizEngine
 
 ---
 
-**Create** `VizEngine/src/VizEngine/Renderer/Bloom.cpp`:
+**Create `VizEngine/src/VizEngine/Renderer/Bloom.cpp`:**
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/Bloom.cpp
@@ -681,6 +664,7 @@ namespace VizEngine
 #include "VizEngine/Log.h"
 
 #include <glad/glad.h>
+#include <exception>
 
 namespace VizEngine
 {
@@ -688,7 +672,7 @@ namespace VizEngine
         : m_Width(width), m_Height(height)
     {
         // ====================================================================
-       // Create Textures (RGB16F for HDR bloom)
+        // Create Textures (RGB16F for HDR bloom)
         // ====================================================================
         m_ExtractTexture = std::make_shared<Texture>(
             width, height, GL_RGB16F, GL_RGB, GL_FLOAT
@@ -721,15 +705,16 @@ namespace VizEngine
         }
 
         // ====================================================================
-        // Load Shaders
+        // Load Shaders (the Shader constructor throws on failure)
         // ====================================================================
-        m_ExtractShader = std::make_shared<Shader>("resources/shaders/bloom_extract.shader");
-        m_BlurShader = std::make_shared<Shader>("resources/shaders/bloom_blur.shader");
-
-        // Validate shaders loaded successfully
-        if (!m_ExtractShader->IsValid() || !m_BlurShader->IsValid())
+        try
         {
-            VP_CORE_ERROR("Bloom: Failed to load shaders!");
+            m_ExtractShader = std::make_shared<Shader>("resources/shaders/bloom_extract.shader");
+            m_BlurShader = std::make_shared<Shader>("resources/shaders/bloom_blur.shader");
+        }
+        catch (const std::exception& e)
+        {
+            VP_CORE_ERROR("Bloom: Failed to load shaders: {}", e.what());
             m_IsValid = false;
             return;
         }
@@ -841,7 +826,7 @@ namespace VizEngine
 **Notes**:
 - **Depth test state management**: Saves depth test state, disables for 2D post-processing, then restores. This prevents rendering artifacts if called when depth test is enabled.
 - **Framebuffer validation**: The constructor checks that all framebuffers are complete and sets `m_IsValid = false` if any fail
-- **Shader validation**: The constructor checks that shaders loaded successfully via `IsValid()`
+- **Shader validation**: The `Shader` constructor throws an exception on failure. We catch it, so the program can go on without bloom
 - **Null-check in Process**: Added validation for `hdrTexture` parameter
 - **Ping-pong logic**: Checks if source is `Blur1` to determine buffer targets, ensuring no read/write conflicts within a pass
 - **Multiple blur passes**: Each iteration creates a softer bloom (5 passes = 10 total blur operations)
@@ -851,40 +836,34 @@ namespace VizEngine
 
 ## Step 5: Modify Tone Mapping Shader for Bloom Composite
 
-**Update** `VizEngine/src/resources/shaders/tonemapping.shader`:
+Add the bloom uniforms, and add the bloom to the HDR color **before** tone mapping. The bloom texture gets texture unit 10:
 
-Add uniforms after existing uniforms (after gamma/exposure/etc):
+**Update `VizEngine/src/resources/shaders/tonemapping.shader`:**
 
-```glsl
-// Bloom
-uniform sampler2D u_BloomTexture;
-uniform float u_BloomIntensity;
-uniform bool u_EnableBloom;
-```
+```diff
+ uniform float u_Gamma;          // Typically 2.2
+ uniform float u_WhitePoint;     // For Reinhard Extended
++
++// Bloom (Chapter 40)
++layout(binding = 10) uniform sampler2D u_BloomTexture;
++uniform float u_BloomIntensity;
++uniform bool u_EnableBloom;
 
-In `main()` function, **before** tone mapping (right after sampling HDR buffer):
+ // ============================================================================
+...
+     // Sample HDR color from framebuffer
+     vec3 hdrColor = texture(u_HDRBuffer, v_TexCoords).rgb;
++
++    // ========================================================================
++    // Bloom Composite (BEFORE tone mapping, in HDR space)
++    // ========================================================================
++    if (u_EnableBloom)
++    {
++        vec3 bloomColor = texture(u_BloomTexture, v_TexCoords).rgb;
++        hdrColor += bloomColor * u_BloomIntensity;
++    }
 
-```glsl
-void main()
-{
-    // Sample HDR color from framebuffer
-    vec3 hdrColor = texture(u_HDRBuffer, v_TexCoords).rgb;
-    
-    // ========================================================================
-    // Bloom Composite (BEFORE tone mapping, in HDR space)
-    // ========================================================================
-    if (u_EnableBloom)
-    {
-        vec3 bloomColor = texture(u_BloomTexture, v_TexCoords).rgb;
-        hdrColor += bloomColor * u_BloomIntensity;
-    }
-    
-    // Apply exposure (for all modes except Reinhard simple)
-    vec3 exposedColor = hdrColor * u_Exposure;
-    
-    // Apply tone mapping based on selected mode
-    vec3 ldrColor;
-    // ... (existing tone mapping code) ...
+     // Apply exposure (for all modes except Reinhard simple)
 ```
 
 **Order is critical**:
@@ -896,16 +875,28 @@ void main()
 
 ---
 
-## Step 6: Update CMakeLists.txt
+## Step 6: Update Build System
 
-**Add to** `VizEngine/CMakeLists.txt`:
+In the `VIZENGINE_SOURCES` section (Renderer subsection), add:
 
 ```cmake
-# In VIZENGINE_SOURCES (Renderer subsection)
     src/VizEngine/Renderer/Bloom.cpp
+```
 
-# In VIZENGINE_HEADERS (Renderer subsection)
+In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
+
+```cmake
     src/VizEngine/Renderer/Bloom.h
+```
+
+**Update `VizEngine/src/VizEngine.h`:**
+
+```diff
+ #include "VizEngine/OpenGL/CubemapUtils.h"
+ #include "VizEngine/Renderer/Skybox.h"
++#include "VizEngine/Renderer/Bloom.h"
+
+ // Core types
 ```
 
 ---
@@ -914,230 +905,145 @@ void main()
 
 ### Add Members
 
-**In** `Sandbox/src/SandboxApp.cpp`, add private members:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-private:
-    // ... existing members ...
+```diff
+ 	float m_WhitePoint = 4.0f;      // For Reinhard Extended
 
-    // Bloom (Chapter 40)
-    std::unique_ptr<VizEngine::Bloom> m_Bloom;
-    bool m_EnableBloom = true;
-    float m_BloomThreshold = 1.5f;   // Higher threshold for properly balanced scenes
-    float m_BloomKnee = 0.5f;
-    float m_BloomIntensity = 0.04f;
-    int m_BloomBlurPasses = 5;
++	// Bloom (Chapter 40)
++	std::unique_ptr<VizEngine::Bloom> m_Bloom;
++	bool m_EnableBloom = true;
++	float m_BloomThreshold = 1.5f;   // Higher threshold for properly balanced scenes
++	float m_BloomKnee = 0.5f;
++	float m_BloomIntensity = 0.04f;
++	int m_BloomBlurPasses = 5;
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
----
+### Create the Bloom Processor
 
-### OnCreate(): Initialize Bloom
+The bloom buffers depend on the window size, just like the HDR framebuffer. A small helper creates them at startup and after a resize. Half the resolution is enough, because bloom is blurry anyway:
 
-Add at the end of your existing `OnCreate()` method:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-void OnCreate() override
-{
-    // ... existing setup code ...
+```diff
+ 		m_FullscreenQuad = std::make_shared<VizEngine::FullscreenQuad>();
+ 		m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
++		CreateBloom();
 
-    // ====================================================================
-    // Bloom Setup (Chapter 40)
-    // ====================================================================
-    VP_INFO("Setting up bloom...");
+ 		// =========================================================================
+...
+ 					// The HDR framebuffer must have the size of the window
+ 					m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
++					CreateBloom();
+ 				}
+ 				return false;  // Don't consume, allow propagation
+...
+ 	}
 
-    // Create Bloom Processor (half resolution for performance)
-    int bloomWidth = m_WindowWidth / 2;
-    int bloomHeight = m_WindowHeight / 2;
-    m_Bloom = std::make_unique<VizEngine::Bloom>(bloomWidth, bloomHeight);
-    m_Bloom->SetThreshold(m_BloomThreshold);
-    m_Bloom->SetKnee(m_BloomKnee);
-    m_Bloom->SetBlurPasses(m_BloomBlurPasses);
-
-    VP_INFO("Bloom initialized: {}x{}", bloomWidth, bloomHeight);
-}
-```
-
----
-
-### OnRender(): Add Bloom Pass
-
-**Insert the bloom pass** between HDR rendering and tone mapping from Chapter 39.
-
-Your `OnRender()` from Chapter 39 currently has two passes:
-- **Pass 1**: Render to HDR framebuffer
-- **Pass 2**: Tone mapping to screen
-
-We'll add **Pass 2 (Bloom)** in between, making it a 3-pass pipeline.
-
-**Add after the HDR framebuffer unbind, before tone mapping**:
-
-```cpp
-void OnRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
-
-    // =========================================================================
-    // Pass 1: Render Scene to HDR Framebuffer (from Chapter 39)
-    // =========================================================================
-    if (m_HDREnabled && m_HDRFramebuffer && m_HDRFramebuffer->IsComplete())
-    {
-        m_HDRFramebuffer->Bind();
-        renderer.Clear(m_ClearColor);
-        SetupDefaultLitShader();
-        RenderSceneObjects();
-        if (m_ShowSkybox && m_Skybox)
-        {
-            m_Skybox->Render(m_Camera);
-        }
-        m_HDRFramebuffer->Unbind();
-    }
-    else
-    {
-        // LDR fallback
-        renderer.Clear(m_ClearColor);
-        SetupDefaultLitShader();
-        RenderSceneObjects();
-        if (m_ShowSkybox && m_Skybox)
-        {
-            m_Skybox->Render(m_Camera);
-        }
-    }
-
-    // =========================================================================
-    // Pass 2: Generate Bloom (NEW - Chapter 40)
-    // =========================================================================
-    std::shared_ptr<VizEngine::Texture> bloomTexture = nullptr;
-    if (m_HDREnabled && m_EnableBloom && m_Bloom && m_HDRColorTexture)
-    {
-        m_Bloom->SetThreshold(m_BloomThreshold);
-        m_Bloom->SetKnee(m_BloomKnee);
-        m_Bloom->SetBlurPasses(m_BloomBlurPasses);
-        bloomTexture = m_Bloom->Process(m_HDRColorTexture);
-    }
-
-    // =========================================================================
-    // Pass 3: Tone Mapping + Bloom Composite (from Chapter 39, updated)
-    // =========================================================================
-    if (m_HDREnabled && m_ToneMappingShader && m_HDRColorTexture && m_FullscreenQuad)
-    {
-        renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-        renderer.Clear(m_ClearColor);
-        renderer.DisableDepthTest();
-
-        m_ToneMappingShader->Bind();
-        m_HDRColorTexture->Bind(0);
-        m_ToneMappingShader->SetInt("u_HDRBuffer", 0);
-        m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
-        m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
-        m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
-        m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
-
-        // NEW: Bloom parameters
-        m_ToneMappingShader->SetBool("u_EnableBloom", m_EnableBloom);
-        m_ToneMappingShader->SetFloat("u_BloomIntensity", m_BloomIntensity);
-        if (bloomTexture)
-        {
-            bloomTexture->Bind(1);
-            m_ToneMappingShader->SetInt("u_BloomTexture", 1);
-        }
-
-        m_FullscreenQuad->Render();
-        renderer.EnableDepthTest();
-    }
-}
-```
-
-**What Changed**:
-
-1. **Added Pass 2**: Bloom processing between HDR rendering and tone mapping
-2. **Updated Pass 3**: Added bloom uniform bindings to the existing tone mapping pass
-3. **Preserved structure**: Kept the HDR/LDR fallback and `SetupDefaultLitShader()` from Chapter 39
-
-> [!NOTE]
-> If you also implemented shadow mapping (Chapter 28), it would be **Pass 1** before HDR rendering. The numbering here reflects the HDR pipeline from Chapter 39.
-
----
-
-### OnImGuiRender(): Bloom Controls
-
-Add a new Post-Processing panel:
-
-```cpp
-void OnImGuiRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& uiManager = engine.GetUIManager();
-
-    // ... existing panels ...
-
-    // ====================================================================
-    // Post-Processing Panel
-    // ====================================================================
-    uiManager.StartWindow("Post-Processing");
-
-    if (uiManager.CollapsingHeader("Bloom"))
-    {
-        uiManager.Checkbox("Enable Bloom", &m_EnableBloom);
-        uiManager.SliderFloat("Threshold", &m_BloomThreshold, 0.0f, 5.0f);
-        uiManager.SliderFloat("Knee", &m_BloomKnee, 0.0f, 1.0f);
-        uiManager.SliderFloat("Intensity", &m_BloomIntensity, 0.0f, 0.2f);
-        uiManager.SliderInt("Blur Passes", &m_BloomBlurPasses, 1, 10);
-    }
-
-    uiManager.EndWindow();
-}
-```
-
----
-
-### OnEvent(): Handle Window Resize
-
-When the window resizes, recreate the Bloom processor to match the new dimensions:
-
-```cpp
-// In WindowResizeEvent handler, after HDR framebuffer recreation:
-if (m_Bloom)
-{
-    VP_INFO("Recreating Bloom processor: {}x{}", m_WindowWidth / 2, m_WindowHeight / 2);
-    
-    // Preserve old bloom processor and settings
-    auto oldBloom = std::move(m_Bloom);
-    
-    try
-    {
-        // Attempt to create new bloom processor
-        auto newBloom = std::make_unique<VizEngine::Bloom>(m_WindowWidth / 2, m_WindowHeight / 2);
-        
-        if (newBloom)
-        {
-            // Copy settings from old bloom to new
-            newBloom->SetThreshold(m_BloomThreshold);
-            newBloom->SetKnee(m_BloomKnee);
-            newBloom->SetBlurPasses(m_BloomBlurPasses);
-            
-            // Success - swap in new bloom processor
-            m_Bloom = std::move(newBloom);
-        }
-        else
-        {
-            // Failed to create - restore old bloom
-            VP_ERROR("Failed to create new Bloom processor, keeping previous instance");
-            m_Bloom = std::move(oldBloom);
-        }
-    }
-    catch (const std::exception& e)
-    {
-        // Exception during creation - restore old bloom
-        VP_ERROR("Exception while recreating Bloom processor: {}", e.what());
-        VP_ERROR("Keeping previous Bloom instance");
-        m_Bloom = std::move(oldBloom);
-    }
-}
++	// Create the bloom processor at half the window size (at least 1 pixel)
++	void CreateBloom()
++	{
++		m_Bloom = std::make_unique<VizEngine::Bloom>(
++			std::max(m_WindowWidth / 2, 1),
++			std::max(m_WindowHeight / 2, 1)
++		);
++	}
++
+ 	// Create a grid of instanced cubes
+ 	void SetupInstancingDemo()
 ```
 
 > [!TIP]
-> The Bloom processor contains multiple internal framebuffers. Using move semantics (`std::move`) is essential to avoid expensive framebuffer copies and ensure the old processor is properly released when the swap succeeds.
+> The assignment to the `unique_ptr` destroys the old processor, together with its framebuffers and textures. No cleanup code is needed.
+
+### OnRender(): Add the Bloom Pass
+
+The bloom pass goes between the HDR rendering and the tone mapping. The frame now has four passes: shadow map, HDR scene, bloom, tone mapping.
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
+-		// Pass 3: Tone Mapping to Screen
++		// Pass 3: Generate Bloom
++		// =========================================================================
++		std::shared_ptr<VizEngine::Texture> bloomTexture;
++		if (m_HDREnabled && m_EnableBloom && m_Bloom->IsValid())
++		{
++			m_Bloom->SetThreshold(m_BloomThreshold);
++			m_Bloom->SetKnee(m_BloomKnee);
++			m_Bloom->SetBlurPasses(m_BloomBlurPasses);
++			bloomTexture = m_Bloom->Process(m_HDRColorTexture);
++		}
++
++		// =========================================================================
++		// Pass 4: Tone Mapping + Bloom Composite to Screen
+ 		// =========================================================================
+ 		if (m_HDREnabled)
+...
+ 			m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
+ 			m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
++
++			// Bloom (texture unit 10)
++			m_ToneMappingShader->SetBool("u_EnableBloom", bloomTexture != nullptr);
++			m_ToneMappingShader->SetFloat("u_BloomIntensity", m_BloomIntensity);
++			if (bloomTexture)
++			{
++				bloomTexture->Bind(10);
++				m_ToneMappingShader->SetInt("u_BloomTexture", 10);
++			}
+
+ 			m_FullscreenQuad->Render();
+```
+
+### OnImGuiRender(): Bloom Controls
+
+Add a new Post-Processing panel after the HDR panel:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
++		// Post-Processing Panel
++		// =========================================================================
++		uiManager.StartWindow("Post-Processing");
++
++		if (uiManager.CollapsingHeader("Bloom"))
++		{
++			uiManager.Checkbox("Enable Bloom", &m_EnableBloom);
++			uiManager.SliderFloat("Threshold", &m_BloomThreshold, 0.0f, 5.0f);
++			uiManager.SliderFloat("Knee", &m_BloomKnee, 0.0f, 1.0f);
++			uiManager.SliderFloat("Intensity", &m_BloomIntensity, 0.0f, 0.2f);
++			uiManager.SliderInt("Blur Passes", &m_BloomBlurPasses, 1, 10);
++		}
++
++		uiManager.EndWindow();
++
++		// =========================================================================
+ 		// OpenGL Essentials Panel
+ 		// =========================================================================
+```
+
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The default values are subtle: only the brightest part of the sky passes the threshold, and the change is hard to see. Set **Threshold** to 0.5 and **Intensity** to 0.2. The light of the sky now bleeds over the edges of the pyramid and the duck. Switch **Enable Bloom** off and on to compare.
 
 ---
 
@@ -1147,7 +1053,7 @@ if (m_Bloom)
 
 **Bloom verification**:
 1. **Enable bloom**, set threshold to 1.5, intensity to 0.04
-2. **Expected**: Bright specular highlights and emissive surfaces have soft glow
+2. **Expected**: A very light glow around the brightest parts of the sky. For a stronger effect, set the point light intensity to 1000: the highlights on the bumps glow too
 3. **Adjust threshold**: Lower values (0.5) = more pixels bloom; higher (2.0+) = only very bright
 4. **Adjust knee**: Higher values (0.5-1.0) = smoother transition, no banding
 5. **Adjust blur passes**: 1 = sharp glow, 10 = very soft, diffuse halo

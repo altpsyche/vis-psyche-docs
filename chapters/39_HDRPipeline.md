@@ -10,7 +10,7 @@ Implement a complete High Dynamic Range rendering pipeline with floating-point f
 
 In **Chapters 37-38**, we implemented physically-based rendering with Cook-Torrance BRDF and image-based lighting. Our PBR calculations produce **High Dynamic Range (HDR)** values—colors that can exceed the traditional [0, 1] range. A bright metal surface in sunlight might have a specular value of 50.0 or higher, while a dark shadow might be 0.001.
 
-**The problem**: Standard displays can only show colors in the [0, 1] range. Our current shader includes basic Reinhard tone mapping (line 381 in `defaultlit.shader`):
+**The problem**: Standard displays can only show colors in the [0, 1] range. Our current shader includes basic Reinhard tone mapping at the end of `defaultlit.shader`:
 
 ```glsl
 // Reinhard tone mapping (simple, will be improved in Chapter 39)
@@ -129,7 +129,7 @@ OpenGL supports several framebuffer formats:
 **Recommendation**: Use `GL_RGB16F` for HDR rendering. It provides sufficient range and precision while maintaining good performance. Only use `GL_RGB32F` if you encounter banding or precision issues (rare in practice).
 
 > [!NOTE]
-> **Memory Cost**: An 1920×1080 HDR framebuffer with RGB16F uses ~12 MB (vs 8 MB for RGBA8). This is acceptable for the quality improvement.
+> **Memory Cost**: A 1920×1080 HDR framebuffer with RGB16F uses ~12 MB (vs 8 MB for RGBA8). This is acceptable for the quality improvement.
 
 ---
 
@@ -489,6 +489,8 @@ Create a mipmap chain to efficiently compute average:
 glBindTexture(GL_TEXTURE_2D, hdrTexture);
 glGenerateMipmap(GL_TEXTURE_2D);
 
+```
+```glsl
 // Sample the smallest mip level (1×1 pixel) = average color
 vec3 avgColor = textureLod(u_HDRBuffer, vec2(0.5), maxMipLevel).rgb;
 float avgLuminance = dot(avgColor, vec3(0.2126, 0.7152, 0.0722));
@@ -546,9 +548,10 @@ m_CurrentExposure = glm::mix(m_CurrentExposure, targetExposure,
 
 ```cpp
 // Asymmetric adaptation (more realistic)
+// A lower target means that the scene got brighter
 float adaptSpeed = (targetExposure < m_CurrentExposure) ? 
-                   3.0f :  // Bright to dark (slower)
-                   1.5f;   // Dark to bright (faster)
+                   3.0f :  // Dark to bright (faster)
+                   1.5f;   // Bright to dark (slower)
 ```
 
 #### Alternative: Histogram-Based Exposure
@@ -576,38 +579,27 @@ For more control, analyze the luminance histogram:
 
 Our current `defaultlit.shader` applies tone mapping and gamma correction at the end. We need to remove this so the shader outputs **raw HDR values**.
 
-**Modify `VizEngine/src/resources/shaders/defaultlit.shader`:**
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
-Find the end of the fragment shader (lines 376-386):
+```diff
+     vec3 color = ambient + Lo;
 
-```glsl
-vec3 color = ambient + Lo;
+     // ========================================================================
+-    // Tone Mapping and Gamma Correction
++    // Output HDR Color (Chapter 39: Tone mapping moved to separate pass)
+     // ========================================================================
 
-// ========================================================================
-// Tone Mapping and Gamma Correction
-// ========================================================================
-
-// Reinhard tone mapping (simple, will be improved in Chapter 39)
-color = color / (color + vec3(1.0));
-
-// Gamma correction (linear -> sRGB)
-color = pow(color, vec3(1.0 / 2.2));
-
-FragColor = vec4(color, 1.0);
-```
-
-**Replace with**:
-
-```glsl
-vec3 color = ambient + Lo;
-
-// ========================================================================
-// Output HDR Color (Chapter 39: Tone mapping moved to separate pass)
-// ========================================================================
-
-// Output raw linear HDR values (no tone mapping, no gamma correction)
-// These will be processed by the tone mapping shader
-FragColor = vec4(color, 1.0);
+-    // Reinhard tone mapping (simple, will be improved in Chapter 39)
+-    color = color / (color + vec3(1.0));
+-
+-    // Gamma correction (linear -> sRGB)
+-    color = pow(color, vec3(1.0 / 2.2));
+-
++    // Output raw linear HDR values (no tone mapping, no gamma correction)
++    // These will be processed by the tone mapping shader
+     // Alpha from u_Alpha uniform (Chapter 33: Blending & Transparency)
+     FragColor = vec4(color, u_Alpha);
+ }
 ```
 
 **Why?**
@@ -648,7 +640,7 @@ in vec2 v_TexCoords;
 // ============================================================================
 // Uniforms
 // ============================================================================
-uniform sampler2D u_HDRBuffer;
+layout(binding = 9) uniform sampler2D u_HDRBuffer;  // Fixed texture unit
 uniform int u_ToneMappingMode;  // 0=Reinhard, 1=ReinhardExt, 2=Exposure, 3=ACES, 4=Uncharted2
 uniform float u_Exposure;       // For exposure-based and manual control
 uniform float u_Gamma;          // Typically 2.2
@@ -794,6 +786,8 @@ void main()
 }
 ```
 
+The HDR buffer gets texture unit 9, the first one that `defaultlit.shader` does not use.
+
 > [!NOTE]
 > **Shader Organization**: Each tone mapping operator is a separate function for clarity. This makes it easy to understand, debug, and modify individual operators.
 
@@ -910,8 +904,6 @@ namespace VizEngine
 
 Add the new files to CMake.
 
-**Modify `VizEngine/CMakeLists.txt`:**
-
 In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
 
 ```cmake
@@ -924,12 +916,14 @@ In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
     src/VizEngine/OpenGL/FullscreenQuad.h
 ```
 
-**Modify `VizEngine/src/VizEngine.h`:**
+**Update `VizEngine/src/VizEngine.h`:**
 
-Add to the OpenGL includes section (after `Framebuffer.h`):
-
-```cpp
-#include "VizEngine/OpenGL/FullscreenQuad.h"
+```diff
+ #include "VizEngine/OpenGL/Texture.h"
+ #include "VizEngine/OpenGL/Framebuffer.h"
++#include "VizEngine/OpenGL/FullscreenQuad.h"
+ #include "VizEngine/OpenGL/CubemapUtils.h"
+ #include "VizEngine/Renderer/Skybox.h"
 ```
 
 ---
@@ -938,25 +932,28 @@ Add to the OpenGL includes section (after `Framebuffer.h`):
 
 Before we can create the HDR controls UI, we need to add a combo box (dropdown) widget to the UIManager. This is needed for selecting tone mapping operators.
 
-**Modify `VizEngine/src/VizEngine/GUI/UIManager.h`:**
+**Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
 
-Add the declaration after the `Selectable` method:
+```diff
+ 		// Selection
+ 		bool Selectable(const char* label, bool selected);
++		bool Combo(const char* label, int* currentItem, const char* const items[], int itemCount);
 
-```cpp
-// Selection
-bool Selectable(const char* label, bool selected);
-bool Combo(const char* label, int* currentItem, const char* const items[], int itemCount);
+ 		// Images
 ```
 
-**Modify `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
+**Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
 
-Add the implementation:
+```diff
+ 	}
 
-```cpp
-bool UIManager::Combo(const char* label, int* currentItem, const char* const items[], int itemCount)
-{
-    return ImGui::Combo(label, currentItem, items, itemCount);
-}
++	bool UIManager::Combo(const char* label, int* currentItem, const char* const items[], int itemCount)
++	{
++		return ImGui::Combo(label, currentItem, items, itemCount);
++	}
++
+ 	void UIManager::Image(void* textureID, float width, float height)
+ 	{
 ```
 
 > [!NOTE]
@@ -968,38 +965,39 @@ bool UIManager::Combo(const char* label, int* currentItem, const char* const ite
 
 The fullscreen quad for tone mapping should render without depth testing (it's a 2D overlay). We need to add depth test control methods to the Renderer.
 
-**Modify `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
-Add the declarations after the polygon offset methods:
+```diff
+         void EnablePolygonOffset(float factor, float units);
+         void DisablePolygonOffset();
++
++        // Depth test control (for post-processing)
++        void EnableDepthTest();
++        void DisableDepthTest();
 
-```cpp
-// Shadow mapping helpers
-void EnablePolygonOffset(float factor, float units);
-void DisablePolygonOffset();
-
-// Depth test control (for post-processing)
-void EnableDepthTest();
-void DisableDepthTest();
+         // =====================================================================
 ```
 
-**Modify `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
-Add the implementations:
-
-```cpp
-void Renderer::EnableDepthTest()
-{
-    glEnable(GL_DEPTH_TEST);
-}
-
-void Renderer::DisableDepthTest()
-{
-    glDisable(GL_DEPTH_TEST);
-}
+```diff
+     {
+         glDisable(GL_POLYGON_OFFSET_FILL);
++    }
++
++    void Renderer::EnableDepthTest()
++    {
++        glEnable(GL_DEPTH_TEST);
++    }
++
++    void Renderer::DisableDepthTest()
++    {
++        glDisable(GL_DEPTH_TEST);
+     }
 ```
 
 > [!IMPORTANT]
-> **Why Renderer methods?**: We could use raw `glDisable(GL_DEPTH_TEST)` in SandboxApp, but this would require including `<glad/glad.h>` in application code. Using Renderer methods maintains the clean separation between engine and application, and prevents linker errors if someone forgets the include.
+> **Why Renderer methods?**: The OpenGL function pointers live inside the engine library, so the Sandbox should not call `glDisable()` itself. The Renderer methods keep engine and application separate.
 
 ---
 
@@ -1007,417 +1005,300 @@ void Renderer::DisableDepthTest()
 
 Now we'll update the Sandbox application to use the HDR pipeline.
 
-**Modify `Sandbox/src/SandboxApp.cpp`:**
-
 ### Add Member Variables
 
-Add to the private section of `SandboxApp` class:
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-```cpp
-private:
-    // ... existing members ...
+```diff
+ 	float m_LowerHemisphereIntensity = 0.5f;
 
-    // HDR Pipeline (Chapter 39)
-    std::shared_ptr<VizEngine::Framebuffer> m_HDRFramebuffer;
-    std::shared_ptr<VizEngine::Texture> m_HDRColorTexture;
-    std::shared_ptr<VizEngine::Texture> m_HDRDepthTexture;
-    std::shared_ptr<VizEngine::Shader> m_ToneMappingShader;
-    std::shared_ptr<VizEngine::FullscreenQuad> m_FullscreenQuad;
-
-    // HDR Settings
-    bool m_HDREnabled = true;
-    int m_ToneMappingMode = 3;      // 0=Reinhard, 1=ReinhardExt, 2=Exposure, 3=ACES, 4=Uncharted2
-    float m_Exposure = 1.0f;
-    float m_Gamma = 2.2f;
-    float m_WhitePoint = 4.0f;      // For Reinhard Extended
++	// HDR pipeline (Chapter 39)
++	std::shared_ptr<VizEngine::Framebuffer> m_HDRFramebuffer;
++	std::shared_ptr<VizEngine::Texture> m_HDRColorTexture;
++	std::shared_ptr<VizEngine::Texture> m_HDRDepthTexture;
++	std::shared_ptr<VizEngine::Shader> m_ToneMappingShader;
++	std::shared_ptr<VizEngine::FullscreenQuad> m_FullscreenQuad;
++
++	// HDR settings
++	bool m_HDREnabled = false;      // Set when the HDR framebuffer is ready
++	int m_ToneMappingMode = 3;      // 0=Reinhard, 1=ReinhardExt, 2=Exposure, 3=ACES, 4=Uncharted2
++	float m_Exposure = 1.0f;
++	float m_Gamma = 2.2f;
++	float m_WhitePoint = 4.0f;      // For Reinhard Extended
++
+ 	// Stencil outlines
+ 	bool m_EnableOutlines = true;
 ```
 
-### Initialize HDR Pipeline in OnCreate()
+### Create the HDR Framebuffer
 
-Add after existing initialization code:
+The HDR framebuffer has the size of the window. We need to create it at startup and again after every resize, so it gets its own helper:
 
-```cpp
-void OnCreate() override
-{
-    // ... existing setup code ...
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // =========================================================================
-    // HDR Pipeline Setup (Chapter 39)
-    // =========================================================================
-    VP_INFO("Setting up HDR pipeline...");
+```diff
+ 				m_UseIBL = false;
+ 			}
+ 		}
++
++		// =========================================================================
++		// HDR Pipeline Setup (Chapter 39)
++		// =========================================================================
++		m_ToneMappingShader = std::make_shared<VizEngine::Shader>("resources/shaders/tonemapping.shader");
++		m_FullscreenQuad = std::make_shared<VizEngine::FullscreenQuad>();
++		m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
 
-    // Create HDR color texture (RGB16F)
-    m_HDRColorTexture = std::make_shared<VizEngine::Texture>(
-        m_WindowWidth, m_WindowHeight,
-        GL_RGB16F,           // Internal format (HDR)
-        GL_RGB,              // Format
-        GL_FLOAT             // Data type
-    );
+ 		// =========================================================================
+...
+ 	}
 
-    // Create depth-stencil texture (needed for stencil outlines from Chapter 32)
-    m_HDRDepthTexture = std::make_shared<VizEngine::Texture>(
-        m_WindowWidth, m_WindowHeight,
-        GL_DEPTH24_STENCIL8,    // Internal format (depth + stencil)
-        GL_DEPTH_STENCIL,       // Format
-        GL_UNSIGNED_INT_24_8    // Data type
-    );
-
-    // Create HDR framebuffer and attach textures
-    m_HDRFramebuffer = std::make_shared<VizEngine::Framebuffer>(m_WindowWidth, m_WindowHeight);
-    m_HDRFramebuffer->AttachColorTexture(m_HDRColorTexture, 0);
-    m_HDRFramebuffer->AttachDepthStencilTexture(m_HDRDepthTexture);
-
-    // Verify framebuffer is complete
-    if (!m_HDRFramebuffer->IsComplete())
-    {
-        VP_ERROR("HDR Framebuffer is not complete!");
-    }
-    else
-    {
-        VP_INFO("HDR Framebuffer created successfully: {}x{} (RGB16F)", 
-                m_WindowWidth, m_WindowHeight);
-    }
-
-    // Load tone mapping shader
-    m_ToneMappingShader = std::make_shared<VizEngine::Shader>("resources/shaders/tonemapping.shader");
-    if (!m_ToneMappingShader->IsValid())
-    {
-        VP_ERROR("Failed to load tone mapping shader!");
-    }
-
-    // Create fullscreen quad for tone mapping pass
-    m_FullscreenQuad = std::make_shared<VizEngine::FullscreenQuad>();
-
-    VP_INFO("HDR pipeline initialized successfully");
-}
++	// Create the HDR framebuffer in the size of the window
++	bool CreateHDRFramebuffer(int width, int height)
++	{
++		// Color texture (RGB16F)
++		m_HDRColorTexture = std::make_shared<VizEngine::Texture>(
++			width, height,
++			GL_RGB16F,              // Internal format (HDR)
++			GL_RGB,                 // Format
++			GL_FLOAT                // Data type
++		);
++
++		// Depth-stencil texture (the outline needs the stencil buffer)
++		m_HDRDepthTexture = std::make_shared<VizEngine::Texture>(
++			width, height,
++			GL_DEPTH24_STENCIL8,    // Internal format (depth + stencil)
++			GL_DEPTH_STENCIL,       // Format
++			GL_UNSIGNED_INT_24_8    // Data type
++		);
++
++		// Attach both
++		m_HDRFramebuffer = std::make_shared<VizEngine::Framebuffer>(width, height);
++		m_HDRFramebuffer->AttachColorTexture(m_HDRColorTexture, 0);
++		m_HDRFramebuffer->AttachDepthStencilTexture(m_HDRDepthTexture);
++
++		if (!m_HDRFramebuffer->IsComplete())
++		{
++			VP_ERROR("HDR framebuffer is not complete!");
++			return false;
++		}
++
++		VP_INFO("HDR framebuffer created: {}x{} (RGB16F)", width, height);
++		return true;
++	}
++
+ 	// Create a grid of instanced cubes
+ 	void SetupInstancingDemo()
 ```
 
-### Update OnRender() for Two-Pass Rendering
+### Update OnRender()
 
-Replace the existing render code with:
+The scene is now drawn into the HDR framebuffer, and the tone mapping pass writes the result to the screen. The shadow pass before that stays the same.
 
-```cpp
-void OnRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
+Drawing the scene takes five steps: lit shader setup, opaque objects, skybox, transparent objects, outline. `OnRender()` already contains them twice. Move them into a helper `DrawScene()`, so no pass can forget one:
 
-    // =========================================================================
-    // Pass 1: Render Scene to HDR Framebuffer
-    // =========================================================================
-    m_HDRFramebuffer->Bind();
-    renderer.Clear(m_ClearColor);
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // Set shader uniforms (PBR + IBL)
-    m_DefaultLitShader->Bind();
-    m_DefaultLitShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-    m_DefaultLitShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-    m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
+```diff
+ 			m_Framebuffer->Bind();
+-			renderer.Clear(m_ClearColor);
+-			SetupDefaultLitShader();
+-			RenderSceneObjects();
+-
+-			// Skybox after the scene, before Unbind()
+-			if (m_ShowSkybox && m_Skybox)
+-			{
+-				m_Skybox->Render(m_Camera);
+-			}
+-
+-			// Transparent objects blend with everything behind them
+-			RenderTransparentObjects();
+-
+-			// Outline last, so nothing draws over it
+-			RenderStencilOutline(renderer);
+-
++			DrawScene(renderer);
+ 			m_Framebuffer->Unbind();
+...
+ 		// =========================================================================
+-		// Render to Screen (default framebuffer)
++		// Pass 2: Render Scene to HDR Framebuffer
+ 		// =========================================================================
+-		// Restore viewport to window size
+-		renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
+-
+-		// Render scene to screen (same as framebuffer for demonstration)
+-		renderer.Clear(m_ClearColor);
+-		SetupDefaultLitShader();
+-		RenderSceneObjects();
+-
+-		// Skybox after the scene
+-		if (m_ShowSkybox && m_Skybox)
++		if (m_HDREnabled)
+ 		{
+-			m_Skybox->Render(m_Camera);
++			m_HDRFramebuffer->Bind();  // Also sets the viewport
++			DrawScene(renderer);
++			m_HDRFramebuffer->Unbind();
++		}
++		else
++		{
++			// Fallback without tone mapping
++			renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
++			DrawScene(renderer);
+ 		}
 
-    // Set lights (directional + point lights)
-    // ... (existing light setup code) ...
+-		// Transparent objects blend with everything behind them
+-		RenderTransparentObjects();
++		// =========================================================================
++		// Pass 3: Tone Mapping to Screen
++		// =========================================================================
++		if (m_HDREnabled)
++		{
++			// Restore viewport to window size
++			renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
++			renderer.Clear(m_ClearColor);
 
-    // Set IBL textures
-    if (m_IrradianceMap && m_PrefilteredMap && m_BRDFLUT)
-    {
-        m_IrradianceMap->Bind(5);
-        m_PrefilteredMap->Bind(6);
-        m_BRDFLUT->Bind(7);
-        m_DefaultLitShader->SetInt("u_IrradianceMap", 5);
-        m_DefaultLitShader->SetInt("u_PrefilteredMap", 6);
-        m_DefaultLitShader->SetInt("u_BRDF_LUT", 7);
-        m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);
-        m_DefaultLitShader->SetBool("u_UseIBL", true);
-    }
+-		// Outline last, so nothing draws over it
+-		RenderStencilOutline(renderer);
++			// The fullscreen quad needs no depth test
++			renderer.DisableDepthTest();
++
++			m_ToneMappingShader->Bind();
++
++			// HDR texture (texture unit 9)
++			m_HDRColorTexture->Bind(9);
++			m_ToneMappingShader->SetInt("u_HDRBuffer", 9);
++
++			// Tone mapping parameters
++			m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
++			m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
++			m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
++			m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
++
++			m_FullscreenQuad->Render();
++
++			renderer.EnableDepthTest();
++		}
+ 	}
+...
+ 	}
 
-    // Render scene objects
-    RenderSceneObjects(renderer, *m_DefaultLitShader);
-
-    // Render skybox (if enabled)
-    if (m_Skybox && m_ShowSkybox)
-    {
-        m_Skybox->Render(m_Camera);
-    }
-
-    m_HDRFramebuffer->Unbind();
-
-    // =========================================================================
-    // Pass 2: Tone Mapping to Screen
-    // =========================================================================
-    // Restore viewport to window size (framebuffer may have changed it)
-    renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-
-    // Clear screen
-    renderer.Clear(m_ClearColor);
-
-    // Disable depth test for fullscreen quad
-    renderer.DisableDepthTest();
-
-    // Bind tone mapping shader
-    m_ToneMappingShader->Bind();
-
-    // Bind HDR texture
-    m_HDRColorTexture->Bind(0);
-    m_ToneMappingShader->SetInt("u_HDRBuffer", 0);
-
-    // Set tone mapping parameters
-    m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
-    m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
-    m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
-    m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
-
-    // Render fullscreen quad
-    m_FullscreenQuad->Render();
-
-    // Re-enable depth test
-    renderer.EnableDepthTest();
-}
++	// Draw the whole scene with the current camera into the bound framebuffer
++	void DrawScene(VizEngine::Renderer& renderer)
++	{
++		renderer.Clear(m_ClearColor);
++		SetupDefaultLitShader();
++		RenderSceneObjects();
++
++		// Skybox after the scene
++		if (m_ShowSkybox && m_Skybox)
++		{
++			m_Skybox->Render(m_Camera);
++		}
++
++		// Transparent objects blend with everything behind them
++		RenderTransparentObjects();
++
++		// Outline last, so nothing draws over it
++		RenderStencilOutline(renderer);
++	}
++
+ 	// Create the HDR framebuffer in the size of the window
+ 	bool CreateHDRFramebuffer(int width, int height)
 ```
 
-**Create a helper method** for shader setup (add to private section after `RenderSceneObjects()`):
+> [!NOTE]
+> The offscreen preview (F2) shows the raw linear values from the shader, without tone mapping and gamma correction. It is darker than the main view now, and values above 1.0 are clipped. Compare the two to see what this pass does.
 
-```cpp
-void SetupDefaultLitShader()
-{
-    if (!m_DefaultLitShader) return;
+### Add HDR Controls
 
-    m_DefaultLitShader->Bind();
-    m_DefaultLitShader->SetMatrix4fv("u_View", m_Camera.GetViewMatrix());
-    m_DefaultLitShader->SetMatrix4fv("u_Projection", m_Camera.GetProjectionMatrix());
-    m_DefaultLitShader->SetVec3("u_ViewPos", m_Camera.GetPosition());
+In `OnImGuiRender()`, add a panel after the IBL panel:
 
-    m_DefaultLitShader->SetInt("u_LightCount", 4);
-    for (int i = 0; i < 4; ++i)
-    {
-        m_DefaultLitShader->SetVec3("u_LightPositions[" + std::to_string(i) + "]", m_PBRLightPositions[i]);
-        m_DefaultLitShader->SetVec3("u_LightColors[" + std::to_string(i) + "]", m_PBRLightColors[i]);
-    }
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    m_DefaultLitShader->SetBool("u_UseDirLight", true);
-    m_DefaultLitShader->SetVec3("u_DirLightDirection", m_Light.GetDirection());
-    m_DefaultLitShader->SetVec3("u_DirLightColor", m_Light.Diffuse);
-
-    m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
-    
-    // Shadow mapping (only enable if shadow map resource is valid)
-    if (m_ShadowMapDepth)
-    {
-        m_DefaultLitShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
-        m_ShadowMapDepth->Bind(1);
-        m_DefaultLitShader->SetInt("u_ShadowMap", 1);
-        m_DefaultLitShader->SetBool("u_UseShadows", true);
-    }
-    else
-    {
-        m_DefaultLitShader->SetBool("u_UseShadows", false);
-    }
-
-    // IBL (only enable if all IBL resources are valid)
-    const bool iblResourcesValid = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
-    m_DefaultLitShader->SetBool("u_UseIBL", iblResourcesValid);
-    if (iblResourcesValid)
-    {
-        m_IrradianceMap->Bind(5);
-        m_DefaultLitShader->SetInt("u_IrradianceMap", 5);
-        m_PrefilteredMap->Bind(6);
-        m_DefaultLitShader->SetInt("u_PrefilteredMap", 6);
-        m_BRDFLut->Bind(7);
-        m_DefaultLitShader->SetInt("u_BRDF_LUT", 7);
-        m_DefaultLitShader->SetFloat("u_MaxReflectionLOD", 4.0f);
-    }
-}
-```
-
-**Now update `OnRender()`** to use the helper and include LDR fallback:
-
-```cpp
-void OnRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& renderer = engine.GetRenderer();
-
-    // =========================================================================
-    // Pass 1: Render Scene to HDR Framebuffer
-    // =========================================================================
-    if (m_HDREnabled && m_HDRFramebuffer && m_HDRFramebuffer->IsComplete())
-    {
-        m_HDRFramebuffer->Bind();
-        renderer.Clear(m_ClearColor);
-
-        SetupDefaultLitShader();
-        RenderSceneObjects();
-
-        if (m_ShowSkybox && m_Skybox)
-        {
-            m_Skybox->Render(m_Camera);
-        }
-
-        m_HDRFramebuffer->Unbind();
-    }
-    else
-    {
-        // LDR fallback if HDR unavailable
-        renderer.Clear(m_ClearColor);
-        SetupDefaultLitShader();
-        RenderSceneObjects();
-        
-        if (m_ShowSkybox && m_Skybox)
-        {
-            m_Skybox->Render(m_Camera);
-        }
-    }
-
-    // =========================================================================
-    // Pass 2: Tone Mapping to Screen
-    // =========================================================================
-    if (m_HDREnabled && m_ToneMappingShader && m_HDRColorTexture && m_FullscreenQuad)
-    {
-        renderer.SetViewport(0, 0, m_WindowWidth, m_WindowHeight);
-        renderer.Clear(m_ClearColor);
-        renderer.DisableDepthTest();
-
-        m_ToneMappingShader->Bind();
-        m_HDRColorTexture->Bind(0);
-        m_ToneMappingShader->SetInt("u_HDRBuffer", 0);
-        m_ToneMappingShader->SetInt("u_ToneMappingMode", m_ToneMappingMode);
-        m_ToneMappingShader->SetFloat("u_Exposure", m_Exposure);
-        m_ToneMappingShader->SetFloat("u_Gamma", m_Gamma);
-        m_ToneMappingShader->SetFloat("u_WhitePoint", m_WhitePoint);
-
-        m_FullscreenQuad->Render();
-        renderer.EnableDepthTest();
-    }
-}
-```
-
-### Add HDR Controls to OnImGuiRender()
-
-Add a new ImGui panel for HDR controls:
-
-```cpp
-void OnImGuiRender() override
-{
-    auto& engine = VizEngine::Engine::Get();
-    auto& uiManager = engine.GetUIManager();
-
-    // ... existing panels ...
-
-    // =========================================================================
-    // HDR & Tone Mapping Panel
-    // =========================================================================
-    uiManager.StartWindow("HDR & Tone Mapping");
-
-    // Tone mapping operator selection
-    const char* toneMappingModes[] = { 
-        "Reinhard", 
-        "Reinhard Extended", 
-        "Exposure", 
-        "ACES Filmic", 
-        "Uncharted 2" 
-    };
-    uiManager.Combo("Tone Mapping", &m_ToneMappingMode, toneMappingModes, 5);
-
-    // Exposure control (for all modes except simple Reinhard)
-    if (m_ToneMappingMode != 0)
-    {
-        uiManager.SliderFloat("Exposure", &m_Exposure, 0.1f, 5.0f);
-        
-        // Show f-stop equivalent
-        float fStops = log2(m_Exposure);
-        uiManager.Text("(%.2f f-stops)", fStops);
-    }
-
-    // White point (for Reinhard Extended)
-    if (m_ToneMappingMode == 1)
-    {
-        uiManager.SliderFloat("White Point", &m_WhitePoint, 1.0f, 20.0f);
-    }
-
-    // Gamma control
-    uiManager.SliderFloat("Gamma", &m_Gamma, 1.8f, 2.6f);
-
-    uiManager.Separator();
-
-    // Framebuffer info
-    uiManager.Text("HDR Buffer: %dx%d RGB16F", 
-                   m_HDRFramebuffer->GetWidth(), 
-                   m_HDRFramebuffer->GetHeight());
-    uiManager.Text("Memory: ~%.2f MB", 
-                   (m_HDRFramebuffer->GetWidth() * m_HDRFramebuffer->GetHeight() * 6) / (1024.0f * 1024.0f));
-
-    uiManager.EndWindow();
-
-    // ... existing panels ...
-}
+```diff
+ 		// =========================================================================
++		// HDR & Tone Mapping Panel
++		// =========================================================================
++		uiManager.StartWindow("HDR & Tone Mapping");
++
++		// Tone mapping operator selection
++		const char* toneMappingModes[] = {
++			"Reinhard", "Reinhard Extended", "Exposure", "ACES Filmic", "Uncharted 2"
++		};
++		uiManager.Combo("Tone Mapping", &m_ToneMappingMode, toneMappingModes, 5);
++
++		// Exposure control (for all modes except simple Reinhard)
++		if (m_ToneMappingMode != 0)
++		{
++			uiManager.SliderFloat("Exposure", &m_Exposure, 0.1f, 5.0f);
++			uiManager.Text("(%.2f f-stops)", std::log2(m_Exposure));
++		}
++
++		// White point (for Reinhard Extended)
++		if (m_ToneMappingMode == 1)
++		{
++			uiManager.SliderFloat("White Point", &m_WhitePoint, 1.0f, 20.0f);
++		}
++
++		uiManager.SliderFloat("Gamma", &m_Gamma, 1.8f, 2.6f);
++		uiManager.Separator();
++
++		// Framebuffer info
++		if (m_HDREnabled)
++		{
++			int hdrWidth = m_HDRFramebuffer->GetWidth();
++			int hdrHeight = m_HDRFramebuffer->GetHeight();
++			uiManager.Text("HDR Buffer: %dx%d RGB16F", hdrWidth, hdrHeight);
++			uiManager.Text("Memory: ~%.2f MB", (hdrWidth * hdrHeight * 6) / (1024.0f * 1024.0f));
++		}
++		else
++		{
++			uiManager.Text("HDR Buffer: not available");
++		}
++
++		uiManager.EndWindow();
++
++		// =========================================================================
+ 		// OpenGL Essentials Panel
+ 		// =========================================================================
 ```
 
 ### Handle Window Resize
 
-Update `OnResize()` to recreate the HDR framebuffer:
+In the `WindowResizeEvent` handler, recreate the framebuffer. This happens inside the `if`, so a minimized window does not create a framebuffer without an area:
 
-```cpp
-void OnResize(int width, int height) override
-{
-    m_WindowWidth = width;
-    m_WindowHeight = height;
+**Update `Sandbox/src/SandboxApp.cpp`:**
 
-    // Update camera aspect ratio
-    m_Camera.SetAspectRatio(static_cast<float>(width) / static_cast<float>(height));
-
-    // Recreate HDR framebuffer with new dimensions
-    if (m_HDRFramebuffer)
-    {
-        VP_INFO("Recreating HDR framebuffer for new window size: {}x{}", width, height);
-
-        // Preserve old resources in case new creation fails
-        auto oldFramebuffer = m_HDRFramebuffer;
-        auto oldColorTexture = m_HDRColorTexture;
-        auto oldDepthTexture = m_HDRDepthTexture;
-
-        // Create new textures
-        m_HDRColorTexture = std::make_shared<VizEngine::Texture>(
-            width, height, GL_RGB16F, GL_RGB, GL_FLOAT
-        );
-        m_HDRDepthTexture = std::make_shared<VizEngine::Texture>(
-            width, height, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8
-        );
-
-        // Recreate framebuffer
-        m_HDRFramebuffer = std::make_shared<VizEngine::Framebuffer>(width, height);
-        m_HDRFramebuffer->AttachColorTexture(m_HDRColorTexture, 0);
-        m_HDRFramebuffer->AttachDepthStencilTexture(m_HDRDepthTexture);
-
-        if (!m_HDRFramebuffer->IsComplete())
-        {
-            VP_ERROR("HDR Framebuffer incomplete after resize! Restoring previous.");
-            // Restore old resources and disable HDR
-            m_HDRFramebuffer = oldFramebuffer;
-            m_HDRColorTexture = oldColorTexture;
-            m_HDRDepthTexture = oldDepthTexture;
-            m_HDREnabled = false;
-        }
-        else
-        {
-            // Validate tone-mapping resources before enabling HDR
-            const bool hdrResourcesOk =
-                m_ToneMappingShader && m_ToneMappingShader->IsValid() && m_FullscreenQuad;
-
-            if (hdrResourcesOk)
-            {
-                m_HDREnabled = true;
-            }
-            else
-            {
-                VP_WARN("HDR framebuffer resized, but tone-mapping resources are missing; keeping HDR disabled.");
-                m_HDREnabled = false;
-            }
-        }
-    }
-}
+```diff
+ 					float aspect = static_cast<float>(m_WindowWidth)
+ 					             / static_cast<float>(m_WindowHeight);
+ 					m_Camera.SetAspectRatio(aspect);
++
++					// The HDR framebuffer must have the size of the window
++					m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
+ 				}
+ 				return false;  // Don't consume, allow propagation
+ 			}
 ```
 
-> [!IMPORTANT]
-> **Tone-Mapping Resource Validation**: After successfully recreating the HDR framebuffer, we validate that the tone-mapping shader and fullscreen quad are available before enabling HDR. This prevents rendering issues if resources are missing.
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The bright part of the sky is no longer a flat white area, it shows soft gradients. The outline looks more yellow than before, because it passes through the tone mapping as well. Open the **HDR & Tone Mapping** panel and try the operators.
 
 ---
 
@@ -1480,50 +1361,15 @@ Test exposure values: 0.5×, 1.0×, 2.0×, 4.0×
 
 ### Technical Validation
 
-**Framebuffer Format Check**:
+**Framebuffer Format Check**: The log shows `HDR framebuffer created: 800x800 (RGB16F)`. There must be no error about an incomplete framebuffer.
 
-```cpp
-// In OnCreate(), after creating HDR texture
-GLint internalFormat;
-glBindTexture(GL_TEXTURE_2D, m_HDRColorTexture->GetID());
-glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &internalFormat);
-VP_INFO("HDR Texture Internal Format: 0x{:X} (GL_RGB16F = 0x{:X})", 
-        internalFormat, GL_RGB16F);
-// Should print matching values
-```
+**No Clamping Verification**: In the **Lighting** panel, set the point light **Intensity** to 1000. The highlights are now far above 1.0. Lower the **Exposure** to 0.1. The bright areas must show details and color again. In a clamped image they would only turn gray.
 
-**No Clamping Verification**:
+**Resize Check**: Resize the window. The picture must stay sharp and fill the window, and the log shows the new framebuffer size.
 
-Create a test scene with very bright values:
-```cpp
-// In scene setup
-SceneObject brightCube;
-brightCube.Color = glm::vec4(10.0f, 10.0f, 10.0f, 1.0f);  // Very bright
-// Should render correctly, not clipped to white
-```
+**Performance Check**: Compare the frame time in the **Engine Stats** panel before and after this chapter. The tone mapping pass should add less than 1 ms.
 
-**Performance Check**:
-
-```cpp
-// Measure frame time
-auto start = std::chrono::high_resolution_clock::now();
-OnRender();
-auto end = std::chrono::high_resolution_clock::now();
-float ms = std::chrono::duration<float, std::milli>(end - start).count();
-VP_INFO("Frame time: {:.2f}ms ({:.1f} FPS)", ms, 1000.0f / ms);
-```
-
-**Expected**: Tone mapping pass should add < 1ms overhead
-
-**Memory Usage**:
-
-```cpp
-// HDR framebuffer memory
-size_t hdrMemory = m_WindowWidth * m_WindowHeight * 6;  // RGB16F = 6 bytes/pixel
-VP_INFO("HDR Framebuffer Memory: {:.2f} MB", hdrMemory / (1024.0f * 1024.0f));
-
-// For 1920×1080: ~12 MB (acceptable)
-```
+**Memory Usage**: The panel shows the size of the color buffer. For 1920×1080 it is about 12 MB.
 
 ---
 
@@ -1556,8 +1402,8 @@ VP_INFO("HDR Framebuffer Memory: {:.2f} MB", hdrMemory / (1024.0f * 1024.0f));
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| Overly saturated | sRGB textures not converted | Ensure albedo textures use sRGB format |
-| | Gamma applied before tone mapping | Move gamma correction after tone mapping |
+| Textures look pale | Color textures are stored with gamma, but the shader reads them as linear values | Known limit for now. **Chapter 42b** converts them |
+| Wrong contrast | Gamma applied before tone mapping | Move gamma correction after tone mapping |
 | Desaturated | Tone mapping too aggressive | Try different operator or adjust exposure |
 
 ### Issue: Performance Drop
@@ -1565,7 +1411,7 @@ VP_INFO("HDR Framebuffer Memory: {:.2f} MB", hdrMemory / (1024.0f * 1024.0f));
 | Symptom | Cause | Solution |
 |---------|-------|----------|
 | Low FPS | HDR framebuffer too large | Reduce resolution or use RGB16F (not RGB32F) |
-| | Inefficient fullscreen quad | Verify only 6 vertices, not thousands |
+| | Inefficient fullscreen quad | Verify that it draws only 6 indices |
 | | Multiple framebuffer recreations | Only recreate on window resize |
 
 ### Debugging Tips
@@ -1584,14 +1430,7 @@ m_ToneMappingMode = 3;  // ACES
 // If this works but others don't, check operator implementations
 ```
 
-**Check Shader Compilation**:
-```cpp
-if (!m_ToneMappingShader->IsValid())
-{
-    VP_ERROR("Tone mapping shader failed to compile!");
-    // Check console for shader errors
-}
-```
+**Check Shader Compilation**: The `Shader` constructor throws an exception when a shader fails to compile. The console shows the error and the line in the shader.
 
 ---
 
@@ -1615,8 +1454,9 @@ m_LuminanceTexture = std::make_shared<VizEngine::Texture>(
 glBindTexture(GL_TEXTURE_2D, m_HDRColorTexture->GetID());
 glGenerateMipmap(GL_TEXTURE_2D);
 
-// Sample smallest mip level (1×1) = average color
-// In tone mapping shader:
+```
+```glsl
+// In the tone mapping shader: sample smallest mip level (1×1) = average color
 vec3 avgColor = textureLod(u_HDRBuffer, vec2(0.5), maxMipLevel).rgb;
 float avgLuminance = dot(avgColor, vec3(0.2126, 0.7152, 0.0722));
 ```
@@ -1740,18 +1580,11 @@ int hdrHeight = m_WindowHeight / 2;
 GL_RGB16F  // Recommended
 ```
 
-**3. Minimize Framebuffer Recreations**:
-```cpp
-// Only recreate on window resize, not every frame
-if (m_WindowWidth != width || m_WindowHeight != height)
-{
-    RecreateHDRFramebuffer(width, height);
-}
-```
+**3. Minimize Framebuffer Recreations**: Only recreate the framebuffer on a window resize, not every frame. Our resize handler does this.
 
 **4. Efficient Fullscreen Quad**:
 ```cpp
-// Use indexed rendering (6 vertices, not 4 triangles)
+// Two triangles are enough
 glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 // NOT: glDrawArrays(GL_TRIANGLES, 0, thousands_of_vertices);
 ```
@@ -1778,7 +1611,7 @@ glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 **Reference**: Unreal Engine's tone mapping (ACES by default)
 
 **Expected Match**:
-- ACES operator should look very similar (we use the same Stephen Hill fitted curve)
+- ACES operator should look very similar (both are based on ACES)
 - Exposure control should behave the same
 
 **Differences**:
@@ -1794,7 +1627,7 @@ glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 - HDR workflow should be identical
 
 **Differences**:
-- Unity uses Neutral and ACES (we have more options)
+- Unity offers Neutral and ACES
 - Unity's post-processing stack is more complex
 
 ---
@@ -1820,7 +1653,7 @@ Your engine now supports **industry-standard HDR rendering**—the same workflow
 
 ## What's Next
 
-In **Chapter 40: Bloom**, we'll add bloom effect, that leverage the HDR pipeline we built here.
+In **Chapter 40: Bloom**, we'll add a glow around bright areas, using the HDR pipeline we built here.
 
 > **Next**: [Chapter 40: Bloom](40_Bloom.md)
 
