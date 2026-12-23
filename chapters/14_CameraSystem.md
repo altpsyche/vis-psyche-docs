@@ -217,6 +217,9 @@ namespace VizEngine
 }  // namespace VizEngine
 ```
 
+> [!IMPORTANT]
+> **Which way is forward?** At yaw 0, `GetForward()` returns `(0, 0, 1)`, so the camera looks along **+Z**. To see objects at the origin, place the camera at a **negative** Z.
+
 ---
 
 ## Step 3: Update CMakeLists.txt
@@ -239,45 +242,115 @@ In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
 
 ---
 
-## Usage Example
+## Step 4: Use the Camera
 
-```cpp
-// Create camera
-Camera camera(45.0f, 16.0f / 9.0f, 0.1f, 100.0f);
-camera.SetPosition(glm::vec3(0.0f, 5.0f, 10.0f));
+The camera replaces the two hand-made matrices. **WASD** moves it, and holding the **right mouse button** turns it.
 
-// Rotation is in RADIANS
-camera.SetRotation(-0.3f, 0.0f);  // Slight downward pitch
+Movement needs **delta time**, the seconds since the last frame. Multiplying the speed by it makes the camera equally fast at every frame rate.
 
-// In render loop - WASD movement (using raw GLFW for now)
-// Chapter 21 replaces these glfwGetKey calls with the Input abstraction.
-float speed = 5.0f * deltaTime;
-if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) camera.MoveForward(speed);
-if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) camera.MoveForward(-speed);
-if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) camera.MoveRight(-speed);
-if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) camera.MoveRight(speed);
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-// Mouse look — track delta manually from raw GLFW cursor position
-static double lastX = 400.0, lastY = 400.0;
-double mx, my;
-glfwGetCursorPos(window, &mx, &my);
-float dx = static_cast<float>(mx - lastX);
-float dy = static_cast<float>(my - lastY);
-lastX = mx;
-lastY = my;
+```diff
+ #include "OpenGL/Shader.h"
+ #include "OpenGL/Texture.h"
++#include "Core/Camera.h"
+ #include "Core/Mesh.h"
+ #include "Core/Transform.h"
+...
+         cubeTransform.Scale = glm::vec3(2.0f);
 
-float sensitivity = 0.003f;
-float newYaw   = camera.GetYaw()   - dx * sensitivity;
-float newPitch = camera.GetPitch() - dy * sensitivity;
-newPitch = glm::clamp(newPitch, -1.5f, 1.5f);
-camera.SetRotation(newPitch, newYaw);
+-        // View and projection matrices (Chapter 7)
+-        glm::mat4 view = glm::lookAt(
+-            glm::vec3(0.0f, 5.0f, -10.0f),  // Camera position
+-            glm::vec3(0.0f, 0.0f, 0.0f),    // Point to look at
+-            glm::vec3(0.0f, 1.0f, 0.0f));   // Up
+-        glm::mat4 projection = glm::perspective(
+-            glm::radians(45.0f), float(windowWidth) / float(windowHeight), 0.1f, 100.0f);
++        // Create the camera: above the scene, 10 units in front of it, looking slightly down
++        Camera camera(45.0f, float(windowWidth) / float(windowHeight), 0.1f, 100.0f);
++        camera.SetPosition(glm::vec3(0.0f, 5.0f, -10.0f));
++        camera.SetRotation(-0.45f, 0.0f);  // In RADIANS
 
-// Get matrices for rendering
-glm::mat4 vp = camera.GetViewProjectionMatrix();
+         // Load the shader
+...
+         float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
+
++        // Time and cursor position of the previous frame
++        double prevTime = glfwGetTime();
++        double lastX, lastY;
++        glfwGetCursorPos(window.GetWindow(), &lastX, &lastY);
++
+         // Main loop
+         while (!window.WindowShouldClose())
+...
+             window.ProcessInput();
+
++            // Delta time: seconds since the last frame
++            double currentTime = glfwGetTime();
++            float deltaTime = static_cast<float>(currentTime - prevTime);
++            prevTime = currentTime;
++
++            // WASD movement
++            GLFWwindow* handle = window.GetWindow();
++            float speed = 5.0f * deltaTime;
++            if (glfwGetKey(handle, GLFW_KEY_W) == GLFW_PRESS) camera.MoveForward(speed);
++            if (glfwGetKey(handle, GLFW_KEY_S) == GLFW_PRESS) camera.MoveForward(-speed);
++            if (glfwGetKey(handle, GLFW_KEY_A) == GLFW_PRESS) camera.MoveRight(-speed);
++            if (glfwGetKey(handle, GLFW_KEY_D) == GLFW_PRESS) camera.MoveRight(speed);
++
++            // Mouse look (hold right mouse button)
++            double mouseX, mouseY;
++            glfwGetCursorPos(handle, &mouseX, &mouseY);
++            float dx = static_cast<float>(mouseX - lastX);
++            float dy = static_cast<float>(mouseY - lastY);
++            lastX = mouseX;
++            lastY = mouseY;
++            if (glfwGetMouseButton(handle, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
++            {
++                float sensitivity = 0.003f;
++                float yaw = camera.GetYaw() - dx * sensitivity;
++                float pitch = camera.GetPitch() - dy * sensitivity;
++                pitch = glm::clamp(pitch, -1.5f, 1.5f);  // Clamp in radians
++                camera.SetRotation(pitch, yaw);
++            }
++
+             // Clear the screen
+             renderer.Clear(clearColor);
+
+             // Rotate the cube
+-            cubeTransform.Rotation.y = static_cast<float>(glfwGetTime());
+-            glm::mat4 mvp = projection * view * cubeTransform.GetModelMatrix();
++            cubeTransform.Rotation.y += deltaTime;
++            glm::mat4 mvp = camera.GetViewProjectionMatrix() * cubeTransform.GetModelMatrix();
+
+             // Set uniforms
 ```
 
 > [!NOTE]
-> **Raw GLFW here, Input system later**: This example polls GLFW directly. Chapter 21 builds an `Input` abstraction (`Input::IsKeyHeld`, `Input::GetMouseDelta`) that replaces these calls. The Sandbox's camera controller will be refactored at that point.
+> **Raw GLFW here, Input system later**: This code polls GLFW directly. Chapter 21 builds an `Input` abstraction (`Input::IsKeyHeld`, `Input::GetMouseDelta`) that replaces these calls.
+
+> [!NOTE]
+> The aspect ratio is set once. If you resize the window, the picture is stretched. Chapter 25 adds the resize event that fixes this.
+
+---
+
+## Step 5: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The cube looks the same as before, but now you can fly around it.
 
 ---
 
@@ -300,7 +373,7 @@ float degrees = glm::degrees(radians);
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Nothing visible | Camera inside object | Move camera back (increase Z) |
+| Nothing visible | Camera inside or in front of the object | Move camera back (decrease Z) |
 | Camera flips | Pitch > ~89° | Clamp pitch to ±1.5 radians |
 | Movement too fast | Not using deltaTime | Multiply speed by deltaTime |
 

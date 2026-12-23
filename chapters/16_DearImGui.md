@@ -11,30 +11,48 @@ Add **Dear ImGui** for debug UI. ImGui is an immediate-mode GUI library.
 ### Step 1: Add Submodule
 
 ```bash
-cd VizPsyche
 git submodule add https://github.com/ocornut/imgui.git VizEngine/vendor/imgui
 ```
 
 ### Step 2: Update CMakeLists.txt
 
-```cmake
-set(VENDOR_SOURCES
-    vendor/stb_image/stb_image.cpp
-    # ImGui
-    vendor/imgui/imgui.cpp
-    vendor/imgui/imgui_demo.cpp
-    vendor/imgui/imgui_draw.cpp
-    vendor/imgui/imgui_tables.cpp
-    vendor/imgui/imgui_widgets.cpp
-    vendor/imgui/backends/imgui_impl_glfw.cpp
-    vendor/imgui/backends/imgui_impl_opengl3.cpp
-)
+ImGui has no build files of its own. We compile its sources as part of our library. The two files in `backends/` connect it to GLFW and OpenGL.
 
-target_include_directories(VizEngine
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui/backends
-)
+**Update `VizEngine/CMakeLists.txt`:**
+
+```diff
+ set(VENDOR_SOURCES
+     vendor/stb_image/stb_image.cpp
++    # ImGui
++    vendor/imgui/imgui.cpp
++    vendor/imgui/imgui_demo.cpp
++    vendor/imgui/imgui_draw.cpp
++    vendor/imgui/imgui_tables.cpp
++    vendor/imgui/imgui_widgets.cpp
++    vendor/imgui/backends/imgui_impl_glfw.cpp
++    vendor/imgui/backends/imgui_impl_opengl3.cpp
+ )
+...
+         ${CMAKE_CURRENT_SOURCE_DIR}/vendor/stb_image
++        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui
++        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui/backends
+ )
+```
+
+Add the two files that we write in the next steps:
+
+**Update `VizEngine/CMakeLists.txt`:**
+
+```diff
+     src/VizEngine/Core/Scene.cpp
++    # GUI
++    src/VizEngine/GUI/UIManager.cpp
+     # OpenGL
+...
+     src/VizEngine/Core/SceneObject.h
++    # GUI headers
++    src/VizEngine/GUI/UIManager.h
+     # OpenGL headers
 ```
 
 ---
@@ -48,7 +66,6 @@ target_include_directories(VizEngine
 
 #pragma once
 
-#include <iostream>
 #include <string>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -65,6 +82,10 @@ namespace VizEngine
         UIManager(GLFWwindow* window);
         ~UIManager();
 
+        // Non-copyable (owns the ImGui context)
+        UIManager(const UIManager&) = delete;
+        UIManager& operator=(const UIManager&) = delete;
+
         void BeginFrame();
         void EndFrame();
         void Render();
@@ -79,7 +100,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> UIManager is a **non-static class** with a constructor. Use `StartWindow()`/`EndWindow()` for panels, and `Render()` to draw the UI.
+> UIManager is a **non-static class** with a constructor. Use `StartWindow()`/`EndWindow()` for panels, and `Render()` to draw the UI. `ImGui::Render()` ends the frame itself, so `EndFrame()` is only for a frame that you do not draw.
 
 ---
 
@@ -112,7 +133,6 @@ namespace VizEngine
 
         ImGuiIO& io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
         ImGui::StyleColorsDark();
 
@@ -165,51 +185,95 @@ namespace VizEngine
 
 ## Step 5: Integrate in Application
 
-```cpp
-#include "GUI/UIManager.h"
-#include <imgui.h>
+We add two panels. "Debug" shows the frame rate, and "Inspector" edits one scene object, here the cube.
 
-int Application::Run()
-{
-    GLFWManager window(1280, 720, "VizPsyche");
-    // ... GLAD, renderer init ...
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-    UIManager uiManager(window.GetWindow());
-    Renderer renderer;
+```diff
+ #include "Core/Mesh.h"
+ #include "Core/Scene.h"
++#include "GUI/UIManager.h"
 
-    while (!window.WindowShouldClose())
-    {
-        window.PollEvents();
-        window.ProcessInput();
+ namespace VizEngine
+ {
++    static void RenderObjectInspector(SceneObject& obj)
++    {
++        ImGui::Begin("Inspector");
++
++        ImGui::Text("Name: %s", obj.Name.c_str());
++        ImGui::Separator();
++
++        if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
++        {
++            ImGui::DragFloat3("Position", &obj.ObjectTransform.Position.x, 0.1f);
++
++            glm::vec3 rotDeg = obj.ObjectTransform.GetRotationDegrees();
++            if (ImGui::DragFloat3("Rotation", &rotDeg.x, 1.0f))
++                obj.ObjectTransform.SetRotationDegrees(rotDeg);
++
++            ImGui::DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.1f);
++        }
++
++        if (ImGui::CollapsingHeader("Appearance", ImGuiTreeNodeFlags_DefaultOpen))
++        {
++            ImGui::ColorEdit4("Color", &obj.Color.r);
++            ImGui::Checkbox("Active", &obj.Active);
++        }
++
++        ImGui::End();
++    }
++
+     Application::Application()
+     {
+...
+         Renderer renderer;
+         float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
++        UIManager uiManager(window.GetWindow());
 
-        // Clear
-        float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
-        renderer.Clear(clearColor);
+         // Time and cursor position of the previous frame
+...
+             scene.Render(renderer, shader, camera);
 
-        // Begin ImGui
-        uiManager.BeginFrame();
-
-        // UI Panels
-        uiManager.StartWindow("Debug");
-        ImGui::Text("Hello, ImGui!");
-        ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
-        uiManager.EndWindow();
-
-        // Render scene
-        scene.Render(renderer, shader, camera);
-
-        // Render ImGui
-        uiManager.Render();
-
-        window.SwapBuffers();
-    }
-
-    return 0;
-}
++            // UI panels, drawn on top of the scene
++            uiManager.BeginFrame();
++
++            uiManager.StartWindow("Debug");
++            ImGui::Text("Hello, ImGui!");
++            ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
++            uiManager.EndWindow();
++
++            RenderObjectInspector(scene[2]);  // The cube
++
++            uiManager.Render();
++
+             window.SwapBuffers();
+         }
 ```
 
 > [!NOTE]
 > **Direct ImGui Access**: All game code currently runs inside the DLL's `Application::Run()`. You're calling `ImGui::` functions directly, which works fine since everything is within the same binary. When we later refactor to move game logic to the client application, direct `ImGui::` calls across the DLL boundary will cause context issues. We'll then add UIManager wrapper methods to handle this safely.
+
+---
+
+## Step 6: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+Two panels appear over the scene. They start at the same place, so drag one of them aside. Drag the values in the Inspector and the cube follows.
+
+ImGui saves the panel positions in a file named `imgui.ini` next to the executable. The `.gitignore` from Chapter 1 already ignores it.
 
 ---
 
@@ -235,49 +299,6 @@ if (ImGui::Button("Click Me"))
 // Checkbox
 static bool enabled = true;
 ImGui::Checkbox("Enable Feature", &enabled);
-```
-
----
-
-## Example: Object Inspector
-
-```cpp
-void RenderObjectInspector(SceneObject& obj)
-{
-    ImGui::Begin("Inspector");
-
-    ImGui::Text("Name: %s", obj.Name.c_str());
-    ImGui::Separator();
-
-    if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
-    {
-        ImGui::DragFloat3("Position", &obj.ObjectTransform.Position.x, 0.1f);
-
-        glm::vec3 rotDeg = obj.ObjectTransform.GetRotationDegrees();
-        if (ImGui::DragFloat3("Rotation", &rotDeg.x, 1.0f))
-            obj.ObjectTransform.SetRotationDegrees(rotDeg);
-
-        ImGui::DragFloat3("Scale", &obj.ObjectTransform.Scale.x, 0.1f);
-    }
-
-    if (ImGui::CollapsingHeader("Appearance"))
-    {
-        ImGui::ColorEdit4("Color", &obj.Color.r);
-        ImGui::Checkbox("Active", &obj.Active);
-    }
-
-    ImGui::End();
-}
-```
-
----
-
-## imgui.ini
-
-Add to `.gitignore`:
-
-```gitignore
-imgui.ini
 ```
 
 ---

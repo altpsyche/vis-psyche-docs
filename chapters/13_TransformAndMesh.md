@@ -18,6 +18,8 @@ Create `Transform` and `Mesh` classes to represent 3D objects with position, rot
 
 ## Step 1: Create Transform.h
 
+These classes do not wrap OpenGL, so they go in a new folder, `VizEngine/src/VizEngine/Core/`.
+
 **Create `VizEngine/src/VizEngine/Core/Transform.h`:**
 
 ```cpp
@@ -53,7 +55,7 @@ namespace VizEngine
         {
             glm::mat4 model = glm::mat4(1.0f);
 
-            // Apply: Translate -> Rotate -> Scale
+            // A vertex is scaled first, then rotated, then translated (read the calls bottom to top)
             model = glm::translate(model, Position);
             model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
             model = glm::rotate(model, Rotation.y, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -359,22 +361,136 @@ In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
 
 ---
 
-## Usage Example
+## Step 5: Draw a Cube
+
+The quad and its buffers go away. A `Mesh` holds the geometry, and a `Transform` places it in the world. We have no camera class yet, so we build the view and projection matrices by hand, as in Chapter 7.
+
+**Replace `VizEngine/src/VizEngine/Application.cpp`:**
 
 ```cpp
-// Factory returns unique_ptr
-auto cubeUnique = Mesh::CreateCube();
+// VizEngine/src/VizEngine/Application.cpp
 
-// Convert to shared_ptr for sharing
-std::shared_ptr<Mesh> cubeMesh(cubeUnique.release());
+#include "Application.h"
+#include "Log.h"
+#include "OpenGL/GLFWManager.h"
+#include "OpenGL/ErrorHandling.h"
+#include "OpenGL/Renderer.h"
+#include "OpenGL/Shader.h"
+#include "OpenGL/Texture.h"
+#include "Core/Mesh.h"
+#include "Core/Transform.h"
 
-// Use in scene
-auto& cube = scene.Add(cubeMesh, "Cube");
-cube.ObjectTransform.Position = glm::vec3(0.0f, 1.0f, 0.0f);
+namespace VizEngine
+{
+    Application::Application()
+    {
+        VP_CORE_TRACE("Application constructor");
+    }
 
-// Draw manually using renderer
-renderer.Draw(cubeMesh->GetVertexArray(), cubeMesh->GetIndexBuffer(), shader);
+    Application::~Application()
+    {
+        VP_CORE_TRACE("Application destructor");
+    }
+
+    int Application::Run()
+    {
+        // Create window (constructor initializes everything)
+        const int windowWidth = 1280;
+        const int windowHeight = 720;
+        GLFWManager window(windowWidth, windowHeight, "VizPsyche Engine");
+
+        // Load OpenGL functions (after context is current)
+        if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+        {
+            VP_CORE_CRITICAL("Failed to initialize GLAD!");
+            return -1;
+        }
+
+        VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
+
+        // Enable features
+        // Blending stays off by default: only transparent draws enable it, and they disable it again
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_DEPTH_TEST);
+
+        // Enable debug output
+        ErrorHandling::HandleErrors();
+
+        // Create a cube
+        std::unique_ptr<Mesh> cubeMesh = Mesh::CreateCube();
+        Transform cubeTransform;
+        cubeTransform.Scale = glm::vec3(2.0f);
+
+        // View and projection matrices (Chapter 7)
+        glm::mat4 view = glm::lookAt(
+            glm::vec3(0.0f, 5.0f, -10.0f),  // Camera position
+            glm::vec3(0.0f, 0.0f, 0.0f),    // Point to look at
+            glm::vec3(0.0f, 1.0f, 0.0f));   // Up
+        glm::mat4 projection = glm::perspective(
+            glm::radians(45.0f), float(windowWidth) / float(windowHeight), 0.1f, 100.0f);
+
+        // Load the shader
+        Shader shader("resources/shaders/unlit.shader");
+
+        // Load the texture
+        Texture texture("resources/textures/uvchecker.png");
+
+        Renderer renderer;
+        float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
+
+        // Main loop
+        while (!window.WindowShouldClose())
+        {
+            window.PollEvents();
+            window.ProcessInput();
+
+            // Clear the screen
+            renderer.Clear(clearColor);
+
+            // Rotate the cube
+            cubeTransform.Rotation.y = static_cast<float>(glfwGetTime());
+            glm::mat4 mvp = projection * view * cubeTransform.GetModelMatrix();
+
+            // Set uniforms
+            shader.Bind();
+            shader.SetMatrix4fv("u_MVP", mvp);
+            shader.SetVec4("u_ObjectColor", glm::vec4(1.0f));
+
+            // Bind the texture to slot 0 and tell the shader to read slot 0
+            texture.Bind(0);
+            shader.SetInt("u_MainTex", 0);
+
+            // Draw the cube
+            renderer.Draw(cubeMesh->GetVertexArray(), cubeMesh->GetIndexBuffer(), shader);
+
+            window.SwapBuffers();
+        }
+
+        return 0;
+    }
+
+}  // namespace VizEngine
 ```
+
+---
+
+## Step 6: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+A cube with the checker image on each face turns in the middle of the window.
 
 ---
 

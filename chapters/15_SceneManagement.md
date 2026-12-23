@@ -2,7 +2,7 @@
 
 # Chapter 15: Scene Management
 
-Create a `Scene` class to manage multiple objects. Each object has a mesh, transform, optional texture, and material properties.
+Create a `Scene` class to manage multiple objects. Each object has a mesh, transform, color, and optional texture.
 
 ---
 
@@ -30,21 +30,12 @@ Create a `Scene` class to manage multiple objects. Each object has a mesh, trans
 #include "VizEngine/OpenGL/Texture.h"
 #include "glm.hpp"
 #include <memory>
+#include <string>
 
 namespace VizEngine
 {
-    // Forward declaration
-    class RenderMaterial;
-
     /**
      * SceneObject bundles everything needed to render an object in the scene.
-     *
-     * Material properties can be specified in two ways:
-     * 1. Direct properties (Color, Roughness, Metallic) - Simple, good for learning
-     * 2. RenderMaterial reference - Production approach, used by Material System
-     *
-     * When MaterialRef is set, it takes precedence over direct properties.
-     * This dual approach allows gradual transition from manual to material-based rendering.
      */
     struct VizEngine_API SceneObject
     {
@@ -54,22 +45,14 @@ namespace VizEngine
         // Transform
         Transform ObjectTransform;                   // Position, rotation, scale (unique per object)
 
-        // Material (Option 1: Direct properties - simple, for learning)
-        glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color / albedo
-        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (PBR, Chapter 37)
-        float Metallic = 0.0f;                       // 0 = dielectric, 1 = metal (PBR, Chapter 37)
-        std::shared_ptr<Texture> TexturePtr;        // Optional albedo texture
-
-        // Material (Option 2: Material reference - production approach, Chapter 42)
-        // When set, this takes precedence over direct properties above
-        std::shared_ptr<RenderMaterial> MaterialRef;
+        // Material
+        glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color
+        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
+        std::shared_ptr<Texture> TexturePtr;        // Optional texture
 
         // State
         bool Active = true;                          // Enable/disable rendering
         std::string Name = "Object";                 // Display name for UI
-
-        // Helper to check if using material reference
-        bool HasMaterialRef() const { return MaterialRef != nullptr; }
 
         SceneObject() = default;
 
@@ -87,7 +70,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> **Dual Material Approach**: `SceneObject` supports both direct properties (`Color`, `Roughness`, `Metallic`) and a `MaterialRef` for the Material System (Chapter 42). This allows gradual transition from simple rendering to production architecture without breaking existing code.
+> Meshes and textures are `shared_ptr`: many objects can use the same one, and it is loaded to the GPU only once.
 
 ---
 
@@ -134,12 +117,18 @@ namespace VizEngine
         SceneObject& operator[](size_t index) { return m_Objects[index]; }
         const SceneObject& operator[](size_t index) const { return m_Objects[index]; }
 
+        // Access by index, throws if the index is out of range
+        SceneObject& At(size_t index) { return m_Objects.at(index); }
+        const SceneObject& At(size_t index) const { return m_Objects.at(index); }
+
         size_t Size() const { return m_Objects.size(); }
         bool Empty() const { return m_Objects.empty(); }
 
         // Range-based for loop support
         auto begin() { return m_Objects.begin(); }
         auto end() { return m_Objects.end(); }
+        auto begin() const { return m_Objects.begin(); }
+        auto end() const { return m_Objects.end(); }
 
         // Update (placeholder for animation)
         void Update(float deltaTime);
@@ -217,10 +206,7 @@ namespace VizEngine
 
             // Uniforms
             shader.SetMatrix4fv("u_MVP", mvp);
-            shader.SetMatrix4fv("u_Model", model);
             shader.SetVec4("u_ObjectColor", obj.Color);
-            shader.SetVec4("u_Color", obj.Color);
-            shader.SetFloat("u_Roughness", obj.Roughness);
 
             // Texture
             if (obj.TexturePtr)
@@ -233,7 +219,6 @@ namespace VizEngine
             }
 
             // Draw using renderer
-            obj.MeshPtr->Bind();
             renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
         }
     }
@@ -243,6 +228,9 @@ namespace VizEngine
 
 > [!IMPORTANT]
 > Note how `Render()` uses `renderer.Draw()` with `mesh->GetVertexArray()` and `mesh->GetIndexBuffer()`. This connects the Mesh, Renderer, and Scene classes.
+
+> [!WARNING]
+> `unlit.shader` always samples a texture. When none is bound, OpenGL returns black, and black times any color is black. So give every object a texture. The next step does this with a default texture.
 
 ---
 
@@ -270,40 +258,115 @@ In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
 
 ---
 
-## Usage Example
+## Step 5: Build a Scene in Application.cpp
 
-```cpp
-// Create shared meshes
-std::shared_ptr<Mesh> cubeMesh(Mesh::CreateCube().release());
-std::shared_ptr<Mesh> planeMesh(Mesh::CreatePlane(20.0f).release());
+A ground plane, a pyramid, and a cube replace the single cube. `Scene::Render()` replaces the uniform and draw calls in the main loop.
 
-Scene scene;
+**Update `VizEngine/src/VizEngine/Application.cpp`:**
 
-// Add ground
-auto& ground = scene.Add(planeMesh, "Ground");
-ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
+```diff
+ #include "Core/Camera.h"
+ #include "Core/Mesh.h"
+-#include "Core/Transform.h"
++#include "Core/Scene.h"
 
-// Add cube
-auto& cube = scene.Add(cubeMesh, "Cube");
-cube.ObjectTransform.Position = glm::vec3(0.0f, 1.0f, 0.0f);
-cube.Color = glm::vec4(0.9f, 0.3f, 0.3f, 1.0f);
-cube.TexturePtr = std::make_shared<Texture>("assets/crate.png");
+ namespace VizEngine
+...
+         ErrorHandling::HandleErrors();
 
-// In render loop
-scene.Render(renderer, shader, camera);
+-        // Create a cube
+-        std::unique_ptr<Mesh> cubeMesh = Mesh::CreateCube();
+-        Transform cubeTransform;
+-        cubeTransform.Scale = glm::vec3(2.0f);
++        // Create shared meshes
++        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f);
++        std::shared_ptr<Mesh> pyramidMesh = Mesh::CreatePyramid();
++        std::shared_ptr<Mesh> cubeMesh = Mesh::CreateCube();
++
++        // Build the scene
++        Scene scene;
++
++        auto& ground = scene.Add(planeMesh, "Ground");
++        ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
++        ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
++
++        auto& pyramid = scene.Add(pyramidMesh, "Pyramid");
++        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
++        pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
++        pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
++
++        auto& cube = scene.Add(cubeMesh, "Cube");
++        cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
++        cube.ObjectTransform.Scale = glm::vec3(2.0f);
++        cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
 
-// Access by index
-scene[0].ObjectTransform.Rotation.y += 0.01f;
+         // Create the camera: above the scene, 10 units in front of it, looking slightly down
+...
+         Shader shader("resources/shaders/unlit.shader");
 
-// Iterate
-for (auto& obj : scene)
-{
-    obj.ObjectTransform.Rotation.y += 0.01f;
-}
+-        // Load the texture
+-        Texture texture("resources/textures/uvchecker.png");
++        // Load the default texture and give it to every object without one
++        auto defaultTexture = std::make_shared<Texture>("resources/textures/uvchecker.png");
++        for (auto& obj : scene)
++        {
++            if (!obj.TexturePtr)
++                obj.TexturePtr = defaultTexture;
++        }
+
+         Renderer renderer;
+...
+             renderer.Clear(clearColor);
+
+-            // Rotate the cube
+-            cubeTransform.Rotation.y += deltaTime;
+-            glm::mat4 mvp = camera.GetViewProjectionMatrix() * cubeTransform.GetModelMatrix();
++            // Rotate every object except the ground plane at index 0
++            for (size_t i = 1; i < scene.Size(); i++)
++                scene[i].ObjectTransform.Rotation.y += 0.5f * deltaTime;
+
+-            // Set uniforms
+-            shader.Bind();
+-            shader.SetMatrix4fv("u_MVP", mvp);
+-            shader.SetVec4("u_ObjectColor", glm::vec4(1.0f));
+-
+-            // Bind the texture to slot 0 and tell the shader to read slot 0
+-            texture.Bind(0);
+-            shader.SetInt("u_MainTex", 0);
+-
+-            // Draw the cube
+-            renderer.Draw(cubeMesh->GetVertexArray(), cubeMesh->GetIndexBuffer(), shader);
++            // Render the scene
++            scene.Render(renderer, shader, camera);
+
+             window.SwapBuffers();
 ```
+
+> [!WARNING]
+> The reference returned by `scene.Add()` is valid only until the next `Add()` or `Remove()`, because the vector may move its objects in memory. Configure an object right after you add it, as above.
 
 > [!NOTE]
 > **Scene Setup Location**: Scene creation and management currently happens in `Application::Run()`. When we later separate game logic from engine infrastructure, scene setup will move to an `OnCreate()` lifecycle method, keeping Application focused on game-specific code.
+
+---
+
+## Step 6: Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+A blue pyramid and an orange cube turn above a dark ground plane.
 
 ---
 
@@ -312,6 +375,7 @@ for (auto& obj : scene)
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Object not visible | `Active = false` | Set `obj.Active = true` |
+| Object is black | No texture | Set `obj.TexturePtr` |
 | Texture on wrong object | State leak | Scene unbinds when no texture |
 | Can't call Draw | Missing Renderer param | Scene::Render takes Renderer& |
 
@@ -322,8 +386,7 @@ for (auto& obj : scene)
 **Scene Management Complete**
 
 You have:
-- `SceneObject` with mesh, transform, texture, color, roughness, metallic
-- `MaterialRef` field for Material System integration (Chapter 42)
+- `SceneObject` with mesh, transform, texture, color, roughness
 - `Scene::Add()` returns reference
 - `Scene::Render()` uses `renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), shader)`
 - Range-based for loop support
@@ -337,5 +400,3 @@ In **Chapter 16**, we'll add Dear ImGui for debug UI.
 > **Next:** [Chapter 16: Dear ImGui](16_DearImGui.md)
 
 > **Previous:** [Chapter 14: Camera System](14_CameraSystem.md)
-
-
