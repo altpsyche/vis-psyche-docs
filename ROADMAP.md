@@ -387,7 +387,7 @@ void OnRender() {
 ---
 
 ## Also need to work on Cross-platform support
- - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. No chapter covers building on Linux yet.
+ - Linux builds and runs with GCC and Clang: `main()` no longer sits behind `VP_PLATFORM_WINDOWS`, and `VertexBufferLayout`'s specialisations moved to namespace scope. Chapters 0-22 give the build steps for Windows and Linux.
  - Start with the Build System
  - Add cross-platform support for debug break.
  - Etc

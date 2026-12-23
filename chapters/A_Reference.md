@@ -217,7 +217,7 @@ VizEngine (namespace)
 │   └── OnDestroy() → cleanup
 │
 ├── Input (static)
-│   ├── Init(), Update()
+│   ├── Init(), Update(), EndFrame()
 │   ├── IsKeyPressed/Held/Released()
 │   ├── IsMouseButtonPressed/Held/Released()
 │   ├── GetMousePosition(), GetMouseDelta()
@@ -256,9 +256,9 @@ VizEngine (namespace)
 ├── SceneObject (struct)
 │   ├── MeshPtr                        [Ch15]
 │   ├── ObjectTransform                [Ch15]
-│   ├── Color, TexturePtr              [Ch15] — direct material (Option 1)
+│   ├── Color, Roughness, TexturePtr   [Ch15] — direct material (Option 1)
 │   ├── Normal/MetallicRoughness/OcclusionTexturePtr [Ch42b]
-│   ├── Roughness, Metallic            [Ch17] — PBR direct properties
+│   ├── Metallic                       [Ch37] — PBR direct property
 │   ├── MaterialRef (shared_ptr)       [Ch42] — production material (Option 2)
 │   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
 │   ├── Active, Name
@@ -546,7 +546,7 @@ error: ...
 |---------|--------------|
 | Black screen | Shader not bound, or MVP wrong |
 | Black texture | Texture not loaded, wrong path |
-| Upside-down texture | Missing `stbi_set_flip_vertically_on_load(1)` |
+| Upside-down texture | Missing `stbi_set_flip_vertically_on_load(1)`, or the flag not reset to 0 after the load (glTF images) |
 | Nothing renders | Forgot `Draw()`, or indices wrong |
 | Crash on exit | Double-delete (check Rule of 5) |
 | IBL too bright | `IBLIntensity` too high (default 0.3) |
@@ -561,15 +561,20 @@ error: ...
 git clone --recursive https://github.com/yourusername/VizPsyche.git
 cd VizPsyche
 
-# Configure
+# Windows
 cmake -B build -G "Visual Studio 17 2022"
-
-# Build
 cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
 
-# Run
-.\build\bin\Debug\Sandbox.exe
+# Linux
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+cd build/bin
+./Sandbox
 ```
+
+Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
 
 ---
 

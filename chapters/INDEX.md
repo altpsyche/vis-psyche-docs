@@ -95,7 +95,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 | 3 | GLFW, GLM, spdlog | Git submodules |
 | 11 | stb_image | Downloaded |
 | 16 | Dear ImGui | Git submodule |
-| 18 | tinygltf | Git submodule |
+| 18 | tinygltf (v2.9.7) | Git submodule |
 
 ---
 
@@ -106,21 +106,25 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 git clone --recursive https://github.com/yourusername/VizPsyche.git
 cd VizPsyche
 
-# Configure
+# Windows
 cmake -B build -G "Visual Studio 17 2022"
-
-# Build
 cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
 
-# Run
-.\build\bin\Debug\Sandbox.exe
+# Linux
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+cd build/bin
+./Sandbox
 ```
+
+Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
 
 ---
 
 ## Requirements
 
-- Windows 10/11
-- Visual Studio 2022
-- CMake 3.20+
+- Windows 10/11 with Visual Studio 2022, or Linux with GCC 11+ or Clang 14+
+- CMake 3.21+
 - GPU with OpenGL 4.6 support

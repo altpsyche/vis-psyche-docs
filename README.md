@@ -16,8 +16,8 @@ This repository includes a build system that generates the book in multiple form
 | Tool | Installation | Purpose |
 |------|-------------|---------|
 | Python 3.8+ | [python.org](https://python.org) | Build script |
-| Pandoc 3.0+ | `scoop install pandoc` | Document conversion |
-| MiKTeX | `scoop install miktex` | PDF generation (LaTeX) |
+| Pandoc 3.0+ | Windows: `scoop install pandoc`<br>Linux: package manager or [pandoc.org](https://pandoc.org/installing.html) | Document conversion |
+| LaTeX | Windows: `scoop install miktex`<br>Linux: TeX Live from the package manager | PDF generation |
 
 ### Quick Start
 
@@ -55,9 +55,9 @@ dist/
 
 ```
 vis-psyche-docs/
-├── chapters/              # Markdown source files (13 chapters)
+├── chapters/              # Markdown source files, one per chapter
 │   ├── 00_Introduction.md
-│   ├── 01_BuildSystem.md
+│   ├── 01_EnvironmentSetup.md
 │   └── ...
 ├── images/                # Diagrams and figures (PNG)
 ├── build/                 # Build system
