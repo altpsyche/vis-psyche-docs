@@ -1378,7 +1378,7 @@ Forward+ reduces the lights per fragment, but it still draws the scene twice: on
 
 **Chapter 47: Deferred Rendering** draws it once. The geometry pass stores the material of every pixel in several textures, the **G-buffer**, and the lighting happens afterwards in screen space. It will need the range from this chapter too.
 
-> **Next:** Chapter 47: Deferred Rendering (planned)
+> **Next:** [Chapter 47: Deferred Rendering](47_DeferredRendering.md)
 
 > **Previous:** [Chapter 45: Depth & Normal Prepass](45_DepthNormalPrepass.md)
 

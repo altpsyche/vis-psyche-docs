@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 46, VizPsyche has:
+As of Chapter 47, VizPsyche has:
 
 ### Core Systems
 - CMake build system (cross-platform ready)
@@ -68,9 +68,10 @@ As of Chapter 46, VizPsyche has:
 
 ### Scene Renderer Architecture (Ch43)
 - SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing
-- RenderPath — abstract strategy interface (Forward, and Forward+ since Ch46; Deferred is planned)
+- RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
+- DeferredRenderPath — G-buffer geometry pass, tiled lighting in screen space, forward pass for instanced and transparent objects (Ch47)
 - ShadowPass — shadow map generation from directional light perspective
 - DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
@@ -142,7 +143,7 @@ As of Chapter 46, VizPsyche has:
 | `OpenGL/IndexBuffer.h` | IBO wrapper |
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
-| `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46) |
+| `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47) |
 | `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch43) |
@@ -169,6 +170,7 @@ As of Chapter 46, VizPsyche has:
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
+| `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
@@ -186,7 +188,11 @@ As of Chapter 46, VizPsyche has:
 | File | Purpose |
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
-| `resources/shaders/defaultlit.shader` | Cook-Torrance PBR with IBL and shadows; light tiles (Ch46) |
+| `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
+| `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47) |
+| `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path (Ch47) |
+| `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
+| `resources/shaders/deferred_lighting.shader` | Fullscreen lighting pass of the deferred path (Ch47) |
 | `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
 | `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
@@ -303,7 +309,7 @@ VizEngine (namespace)
 │   ├── VertexArray: LinkVertexBuffer(), LinkInstanceBuffer(), Bind(), Unbind()
 │   ├── VertexBufferLayout: Push<T>(), GetElements()
 │   ├── Shader: Bind(), Unbind(), Set*() uniforms, GetUniformLocation() cached,
-│   │     #shader compute files [Ch46]
+│   │     #shader compute files [Ch46], #include "file" [Ch47]
 │   ├── Texture: Bind(slot), Unbind(), GetWidth(), GetHeight()
 │   │     + HDR constructor (stbi_loadf), empty cubemap constructor
 │   │     SetFilter(), SetWrap(), SetBorderColor() [Ch28]
@@ -380,6 +386,9 @@ VizEngine (namespace)
 │   │   ├── TileSize = 16
 │   │   └── SetShowHeatmap(), GetShowHeatmap()
 │   │
+│   ├── DeferredRenderPath : ForwardPlusRenderPath [Ch47]
+│   │   └── GetDepthTexture(), GetNormalTexture() from the G-buffer
+│   │
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
 │   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
@@ -444,7 +453,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. `RenderPathType::Forward` and `RenderPathType::ForwardPlus` exist as of Chapter 46. `Deferred` logs a warning and falls back to Forward, and so does a path whose shaders fail to load.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist as of Chapter 47. A path whose shaders fail to load logs a warning and falls back to Forward.
 
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
@@ -537,6 +546,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - HDR framebuffer avoids precision loss in intermediate render passes (Ch39)
 - Optional depth prepass, so hidden fragments are rejected before shading (Ch45)
 - Tile-based light culling, so a fragment loops only over the point lights near it (Ch46)
+- Deferred path, so hidden fragments never run the lighting shader (Ch47)
 - PBR material system eliminates redundant shader state changes via `Bind()` (Ch42)
 
 ### Current Limitations (appropriate for learning)
@@ -544,7 +554,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - No frustum culling (all scene objects submitted every frame)
 - No draw call batching
 - No LOD (Level of Detail)
-- One active render path at a time (Forward or Forward+ as of Ch46; Deferred is planned for later in Part XII)
+- One active render path at a time (Forward, Forward+ or Deferred)
 
 ---
 
@@ -661,6 +671,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | ShaderStorageBuffer, LightManager, instanced shadows | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
 | DepthNormalPrepass, early-Z, `invariant gl_Position` | [45 Depth & Normal Prepass](45_DepthNormalPrepass.md) |
 | Compute shaders, memory barriers, light range, ForwardPlusRenderPath | [46 Forward+ Rendering](46_ForwardPlusRendering.md) |
+| G-buffer, MRT, position from depth, shader `#include`, DeferredRenderPath | [47 Deferred Rendering](47_DeferredRendering.md) |
 
 ---
 

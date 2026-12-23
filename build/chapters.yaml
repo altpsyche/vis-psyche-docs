@@ -51,6 +51,7 @@ chapters:
   - chapters/44_LightManagementSSBOs.md
   - chapters/45_DepthNormalPrepass.md
   - chapters/46_ForwardPlusRendering.md
+  - chapters/47_DeferredRendering.md
 
 appendices:
   - chapters/A_Reference.md

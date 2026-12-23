@@ -19,13 +19,13 @@
 
 ## Current State
 
-At the end of Chapter 46, the engine contains:
+At the end of Chapter 47, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Camera, Input, Light, Material, Mesh, Model, Scene, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
@@ -136,7 +136,7 @@ At the end of Chapter 46, the engine contains:
 | 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout, instanced shadow depth shader | Complete
 | 45 | Depth & Normal Prepass | Multi-pass foundation, early-Z, shared depth texture, world-space normals, invariant positions | Complete
 | 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers, light range | Complete
-| 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass | Planned
+| 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass, shader includes | Complete
 | 48 | SSAO | Screen-space ambient occlusion, hemisphere sampling, bilateral blur | Planned
 | 49 | Screen-Space Reflections | Ray marching, roughness-based blending, IBL fallback | Planned
 | 50 | Render Path Comparison | Split-screen comparison, GPU timer queries, performance analysis | Planned
@@ -145,11 +145,10 @@ At the end of Chapter 46, the engine contains:
 
 **What the planned chapters still need**
 
-The engine at the end of Chapter 46 does not have these yet. Each chapter introduces what it needs.
+The engine at the end of Chapter 47 does not have these yet. Each chapter introduces what it needs.
 
-- **Ch 47**: transparent and instanced objects still need a forward pass after the deferred lighting pass. The outlines use the stencil buffer of the HDR framebuffer, so the geometry pass must share its depth-stencil texture or copy it. Point lights fade to zero at their range (Ch 46), and the deferred lighting shader must use the same fade, or its image will not match the forward paths.
-- **Ch 48**: the prepass normals are in world space, and its depth texture is also attached to the HDR framebuffer, so SSAO must draw into a framebuffer of its own. `PostProcessPipeline` has no place for an effect before bloom. The SSAO result must reach the ambient term in the lighting shader, not the finished image.
-- **Ch 49**: reflections need roughness and metallic per pixel. The G-buffer has them, but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
+- **Ch 48**: the prepass normals are in world space, and its depth texture is also attached to the HDR framebuffer, so SSAO must draw into a framebuffer of its own. `PostProcessPipeline` has no place for an effect before bloom. The SSAO result must reach the ambient term in the lighting shader, not the finished image. That term is in `pbr_lighting.glsl` for all three paths (Ch 47), but `instanced.shader` has its own. In the deferred path, depth and normals exist only after the geometry pass, so SSAO must run inside `Execute()`, before the lighting pass.
+- **Ch 49**: reflections need roughness and metallic per pixel. The G-buffer has them in its material texture, except for instanced objects (alpha 0), but the depth and normal prepass does not, so the forward paths need an extra render target or keep the IBL reflections.
 - **Ch 50**: a split screen needs two render paths in one frame, but `SceneRenderer` owns one active path and one HDR framebuffer. GPU timer queries are new.
 
 > **Why Three Render Paths?** Each path has distinct strengths: Forward is simple and handles transparency well, Forward+ scales to hundreds of lights via compute shader culling, Deferred provides free depth+normals for screen-space effects. Comparing all three teaches when to use each in production.

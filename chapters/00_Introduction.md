@@ -135,7 +135,7 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part IX** (Ch 27–31) | Framebuffers, shadows, HDR skybox |
 | **Part X** (Ch 32–35) | Outlines, transparency, normal maps, instancing |
 | **Part XI** (Ch 36–42b) | PBR, image-based lighting, bloom, color grading, materials |
-| **Part XII** (Ch 43–46) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling |
+| **Part XII** (Ch 43–47) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering |
 
 ### Architecture Evolution after Part VIII
 
@@ -262,7 +262,8 @@ Part XII: Multi-Path Rendering & Screen-Space Effects
 ├── Ch 43: Scene Renderer Architecture
 ├── Ch 44: Light Management & SSBOs
 ├── Ch 45: Depth & Normal Prepass
-└── Ch 46: Forward+ Rendering
+├── Ch 46: Forward+ Rendering
+└── Ch 47: Deferred Rendering
 
 Appendices
 └── A: Code Reference
