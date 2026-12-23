@@ -35,13 +35,20 @@ chapters:
   - chapters/29_ShadowMapping.md
   - chapters/30_CubemapsAndHDR.md
   - chapters/31_SkyboxRendering.md
-  - chapters/32_PBRTheory.md
-  - chapters/33_PBRImplementation.md
-  - chapters/34_ImageBasedLighting.md
-  - chapters/35_HDRPipeline.md
-  - chapters/36_Bloom.md
-  - chapters/37_ColorGrading.md
-  - chapters/38_MaterialSystem.md
+  - chapters/32_DepthStencilTesting.md
+  - chapters/33_BlendingTransparency.md
+  - chapters/34_NormalMapping.md
+  - chapters/35_Instancing.md
+  - chapters/36_PBRTheory.md
+  - chapters/37_PBRImplementation.md
+  - chapters/38_ImageBasedLighting.md
+  - chapters/39_HDRPipeline.md
+  - chapters/40_Bloom.md
+  - chapters/41_ColorGrading.md
+  - chapters/42_MaterialSystem.md
+  - chapters/42b_glTFMaterialMaps.md
+  - chapters/43_SceneRendererArchitecture.md
+  - chapters/44_LightManagementSSBOs.md
 
 appendices:
   - chapters/A_Reference.md
