@@ -1253,7 +1253,7 @@ The new storage is ready, but its largest component is still the old `SceneObjec
 
 **Chapter 52: Core Components** takes `SceneObject` apart and moves the camera and the lights into the registry.
 
-> **Next:** Chapter 52: Core Components (planned)
+> **Next:** [Chapter 52: Core Components](52_CoreComponents.md)
 
 > **Previous:** [Chapter 50: Render Path Comparison](50_RenderPathComparison.md)
 

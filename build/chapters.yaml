@@ -56,6 +56,7 @@ chapters:
   - chapters/49_ScreenSpaceReflections.md
   - chapters/50_RenderPathComparison.md
   - chapters/51_ECSWithEnTT.md
+  - chapters/52_CoreComponents.md
 
 appendices:
   - chapters/A_Reference.md

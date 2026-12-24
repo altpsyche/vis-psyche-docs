@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 51, VizPsyche has:
+As of Chapter 52, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -37,24 +37,24 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### Engine Core
 - Camera — view/projection matrices, FPS-style movement helpers
-- Transform — position, rotation, scale with model matrix
+- Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51)
-- SceneObject — mesh + transform + material bundle, a component since Ch51; supports direct properties (Ch15) and MaterialRef (Ch42); InstanceCount for hardware instancing (Ch35)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51)
 - Model — glTF/GLB model loader (geometry and materials)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, alpha, textures)
 - Input — static keyboard, mouse, scroll polling
 
 ### Lighting
 - DirectionalLight — parallel rays with ambient/diffuse/specular
-- PointLight — positional light with distance attenuation and a range at which it ends (Ch46)
-- LightManager — owns the scene lights and uploads point lights to an SSBO, with no fixed light cap (Ch44)
+- PointLight — light with distance attenuation and a range at which it ends (Ch46); its position is the Transform of its entity (Ch52)
+- LightManager — collects the lights of the scene (Ch52) and uploads point lights to an SSBO, with no fixed light cap (Ch44)
 
 ### Rendering Features
 - Shadow mapping — directional light shadow maps at configurable resolution (Ch29)
 - Skybox — HDR equirectangular environment loaded as cubemap (Ch31)
 - Normal mapping — TBN matrix in vertex shader, tangent-space normal textures (Ch34)
-- Hardware instancing — `SceneObject.InstanceCount` + `DrawInstanced` (Ch35)
+- Hardware instancing — `Instances` component (Ch52) + `DrawInstanced` (Ch35)
 
 ### Physically Based Rendering
 - Cook-Torrance BRDF — GGX/Smith microfacet model (Ch37)
@@ -125,11 +125,11 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
-| `Core/Transform.h` | Position, rotation, scale struct |
+| `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y (Ch52) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51) |
-| `Core/SceneObject.h` | Component with mesh, transform and material (Ch51); InstanceCount (Ch35), MaterialRef (Ch42), emissive map and factor (Ch42b) |
-| `Core/Light.h` | DirectionalLight, PointLight; PointLight::Range (Ch46) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52) |
+| `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46) |
 | `Core/Model.h` | glTF/GLB model loader |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
@@ -184,7 +184,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
-| `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
+| `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
@@ -265,8 +265,9 @@ VizEngine (namespace)
 │   ├── GetViewProjectionMatrix()
 │   └── Move*() helpers
 │
-├── Transform (struct)
+├── Transform (struct, component) [Ch52]
 │   ├── Position, Rotation, Scale
+│   ├── GetRotationDegrees(), SetRotationDegrees()
 │   └── GetModelMatrix()
 │
 ├── Mesh
@@ -280,22 +281,19 @@ VizEngine (namespace)
 │
 ├── Scene
 │   ├── Add() → entt::entity, Remove(entity), Clear() [Ch51]
+│   ├── Create(name) → entt::entity [Ch52] — an entity with only a Name
+│   ├── SetEnabled(entity, enabled), IsEnabled(entity) [Ch52]
+│   ├── GetCamera(entity, aspectRatio) → Camera [Ch52]
 │   ├── GetRegistry() → entt::registry& [Ch51]
-│   ├── Size(), Empty() — entities with a SceneObject
+│   ├── Size(), Empty() — entities with a MeshRenderer
 │   └── Update(), Render()
 │
-├── SceneObject (struct, component) [Ch51]
-│   ├── MeshPtr                        [Ch15]
-│   ├── ObjectTransform                [Ch15]
-│   ├── Color, Roughness, TexturePtr   [Ch15] — direct material (Option 1)
-│   ├── NormalTexturePtr               [Ch34]
-│   ├── MetallicRoughness/Occlusion/EmissiveTexturePtr [Ch42b]
-│   ├── EmissiveFactor                 [Ch42b] — black = no emission
-│   ├── Metallic                       [Ch37] — PBR direct property
-│   ├── MaterialRef (shared_ptr)       [Ch42] — material of its own (Option 2, not read by the SceneRenderer yet)
-│   ├── InstanceCount                  [Ch35] — 0 = normal, >0 = instanced
-│   ├── Active, Name
-│   └── HasMaterialRef()
+├── Components (structs) [Ch52]
+│   ├── Name: Value — display name
+│   ├── MeshRenderer: MeshPtr, Surface (a Material)
+│   ├── Instances: Count, Matrices — draws the mesh once per matrix
+│   ├── CameraLens: FOV, NearPlane, FarPlane
+│   └── Disabled — no data; the renderer leaves the entity out
 │
 ├── Model
 │   ├── LoadFromFile() [static factory]
@@ -311,12 +309,12 @@ VizEngine (namespace)
 │   ├── OcclusionTexture, EmissiveTexture
 │   └── Has*Texture() helpers
 │
-├── DirectionalLight (struct)
+├── DirectionalLight (struct, component) [Ch52]
 │   ├── Direction, Ambient, Diffuse, Specular
 │   └── GetDirection() → normalized
 │
-├── PointLight (struct)
-│   ├── Position, Ambient, Diffuse, Specular
+├── PointLight (struct, component) [Ch52]
+│   ├── Ambient, Diffuse, Specular — the position is in the Transform [Ch52]
 │   ├── Constant, Linear, Quadratic attenuation
 │   └── Range, GetRange()              [Ch46] — 0 = computed from the attenuation
 │
@@ -382,7 +380,7 @@ VizEngine (namespace)
 │   │   ├── Render(scene, camera, renderer)
 │   │   ├── SetRenderPath(type), GetRenderPathType(), GetRenderPathName()
 │   │   ├── OnResize(width, height), OnImGuiDebug()
-│   │   ├── Set*() — shader, material, IBL, lights, skybox, outlines, post-process
+│   │   ├── Set*() — shader, material, IBL, skybox, outlines, post-process
 │   │   ├── GetPostProcess() → PostProcessPipeline*
 │   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   ├── GetShadowPass() → ShadowPass*
@@ -442,7 +440,8 @@ VizEngine (namespace)
 │   │   └── IsValid(), GetNormalTexture()
 │   │
 │   ├── LightManager [Ch44]
-│   │   ├── AddPointLight(), ClearPointLights(), GetPointLightCount()
+│   │   ├── Collect(scene) [Ch52] — replaces all lights, once per frame
+│   │   ├── AddPointLight(position, light), ClearPointLights(), GetPointLightCount()
 │   │   ├── SetDirectionalLight(), ClearDirectionalLight(), GetDirectionalLight(), HasDirectionalLight()
 │   │   └── Upload(), Bind(bindingPoint = 0)
 │   │
@@ -525,9 +524,9 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Texture (scene textures) | SandboxApp | `shared_ptr` | Until scope ends |
 | Texture (IBL maps) | SandboxApp → SceneRenderer | `shared_ptr` | Until scope ends |
 | Mesh | Scene / SandboxApp | `shared_ptr` | Until last reference gone |
-| SceneObject and other components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
-| Camera | SandboxApp | stack/member | Until SandboxApp destroyed |
-| Transform | SceneObject | value | Until SceneObject destroyed |
+| Components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
+| Camera | SandboxApp | stack | One frame, built from Transform and CameraLens (Ch52) |
+| Instance buffer | Instances component (Ch52) | `shared_ptr` | Until its entity destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
 | Material (glTF) | Model | value (vector) | Until Model destroyed |
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
@@ -591,7 +590,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - Uniform location caching in Shader (no `glGetUniformLocation` per frame)
 - Index buffers reduce vertex duplication
 - Shared mesh geometry via `shared_ptr` (multiple objects, one GPU upload)
-- Hardware instancing for large object counts via `SceneObject.InstanceCount` (Ch35)
+- Hardware instancing for large object counts via `DrawInstanced` (Ch35) and the `Instances` component (Ch52)
 - Optional depth prepass, so hidden fragments are rejected before shading (Ch45)
 - Tile-based light culling, so a fragment loops only over the point lights near it (Ch46)
 - Deferred path, so hidden fragments never run the lighting shader (Ch47)
@@ -640,7 +639,8 @@ VERTEX Shader Error:
 | Nothing renders | Forgot `Draw()`, or indices wrong |
 | Crash on exit | Double-delete (check Rule of 5) |
 | IBL too bright | `IBLIntensity` too high (default 0.3) |
-| No shadows | `ShadowPass` not initialized or light direction is zero |
+| No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
+| A light does nothing | Its entity has no `Transform` (Ch52) |
 
 ---
 
@@ -723,6 +723,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Reflections, ray marching in screen space, reprojection, SSREffect | [49 Screen-Space Reflections](49_ScreenSpaceReflections.md) |
 | GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
 | EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
+| MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
 
 ---
 
@@ -731,7 +732,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 ### Foundations (Ch1-15)
 1. Add a second object — create another Mesh and Transform, draw both
 2. Implement `Mesh::CreateCylinder()` with configurable segments
-3. Implement a simple scene serializer — save/load SceneObject positions to JSON
+3. Implement a simple scene serializer — save/load the positions of the objects to JSON
 
 ### Rendering (Ch17-35)
 4. Add a point light — upload position and attenuation to the defaultlit shader
@@ -748,8 +749,9 @@ Run the program from its own folder, because it looks for `resources` and `asset
 
 ### Material System (Ch42-43)
 13. Create a `MaterialFactory::CreateRustedIron()` preset with an albedo, normal, and metallic-roughness texture
-14. The render paths do not read `SceneObject::MaterialRef` yet. Change `ForwardRenderPath` so that an object with a `MaterialRef` is drawn with that material. The material has its own shader, so it also needs the view, projection and lighting uniforms. Then give two objects the same `PBRMaterial`, change it, and watch both update
+14. The render paths do not use a `RenderMaterial` of an object. Write a component that holds a `std::shared_ptr<RenderMaterial>`, and change `ForwardRenderPath` so that an entity with this component is drawn with that material. The material has its own shader, so it also needs the view, projection and lighting uniforms. Then give two objects the same `PBRMaterial`, change it, and watch both update
 15. Move the small lights of the Sandbox every frame and compare Forward with Forward+ while you raise their number
 
-### Entity-Component System (Ch51)
+### Entity-Component System (Ch51-52)
 16. Add a component `Pulse` to the Sandbox that changes the scale of an object over time, with a system and a checkbox. Like `Hover`, it must leave the object as it was when you remove it
+17. Add a component `Flicker` that changes the brightness of a `PointLight` over time. Give it to the lamp. What do you have to store so that the light is the same as before when you remove it?

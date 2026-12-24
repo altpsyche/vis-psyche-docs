@@ -12,7 +12,7 @@ files. The repositories are only read, except images/ with --copy.
 
 To add a picture, add a Shot to shots/chNN.py. The C++ in it uses the names of the
 reader's code: `scene` and `camera` before Chapter 23, `m_Scene` and `m_Camera`
-after it. Two pictures that share a View line
+after it, and `m_CameraEntity` from Chapter 52 on. Two pictures that share a View line
 up exactly, so use that for a before and after pair. A Shot belongs to a State:
 the reader's code at the end of a chapter, or at a heading inside it, with a
 temporary change if the chapter has no such state. Say so in the caption then.
@@ -149,10 +149,17 @@ def shot_code(state, shots, camera):
             view = shot.view
             x, y, z = (t - p for t, p in zip(view.target, view.position))
             pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
-            code += [f'{camera}.SetPosition(glm::vec3({", ".join(map(cpp, view.position))}));',
-                     f'{camera}.SetRotation({cpp(pitch)}, {cpp(yaw)});',
-                     f'{camera}.SetFOV({cpp(view.fov)});',
-                     f'{camera}.SetAspectRatio({cpp(WIDTH)} / {cpp(HEIGHT)});']
+            position = f'glm::vec3({", ".join(map(cpp, view.position))})'
+            if camera == "m_CameraEntity":  # An entity since Chapter 52. Its pitch has the opposite sign
+                code += [f'auto& captureView = m_Scene.GetRegistry().get<VizEngine::Transform>({camera});',
+                         f'captureView.Position = {position};',
+                         f'captureView.Rotation = glm::vec3({cpp(-pitch)}, {cpp(yaw)}, 0.0f);',
+                         f'm_Scene.GetRegistry().get<VizEngine::CameraLens>({camera}).FOV = {cpp(view.fov)};']
+            else:
+                code += [f'{camera}.SetPosition({position});',
+                         f'{camera}.SetRotation({cpp(pitch)}, {cpp(yaw)});',
+                         f'{camera}.SetFOV({cpp(view.fov)});',
+                         f'{camera}.SetAspectRatio({cpp(WIDTH)} / {cpp(HEIGHT)});']
         code += [shot.setup,
                  f'VizEngine::CaptureTexture({shot.texture});' if shot.texture else '', '}']
     return "\n".join(filter(None, code + ['}'])) + "\n"
@@ -200,8 +207,9 @@ def add_capture_code(tree, state, shots):
         copy.change(ENGINE, "m_DeltaTime = static_cast<float>(currentTime - prevTime);",
                     'm_DeltaTime = std::getenv("CAPTURE_SECONDS")\n'
                     "\t\t\t\t\t? static_cast<float>(currentTime - prevTime) : 1.0f / 60.0f;")
+        camera = "m_CameraEntity" if "m_CameraEntity" in tree[SANDBOX] else "m_Camera"
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
-                    lambda m: m[0] + shot_code(state, shots, "m_Camera"), regex=True)
+                    lambda m: m[0] + shot_code(state, shots, camera), regex=True)
     else:
         copy.after(APPLICATION, '#include "Log.h"\n', '#include "Core.h"\n' + declare)
         if "GLFWManager window(1280, 720," in tree[APPLICATION]:  # Chapters 6 to 12

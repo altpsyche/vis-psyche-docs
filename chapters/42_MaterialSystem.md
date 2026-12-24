@@ -1868,9 +1868,7 @@ The numbers are for an object with a color texture and a normal map. They are hi
 
 > **Part XII (Chapters 43-50)** builds on the Material System to create three swappable render paths (Forward, Forward+, Deferred) and screen-space effects (SSAO, SSR). The material/renderer separation established here ensures each render path can use PBRMaterial without storing inappropriate state.
 
-> In **Chapter 51: ECS with EnTT**, we'll create a `MeshRendererComponent` that stores a `std::shared_ptr<RenderMaterial>`. The renderer will iterate over entities with `MeshRendererComponent` and call `material->Bind()` for each.
-
-> **Chapter 52: Core Components** will introduce `MaterialComponent` as a reusable building block, enabling material assignment in the scene editor.
+> In **Chapter 51: ECS with EnTT**, the objects of the scene become entities with components. **Chapter 52: Core Components** splits `SceneObject` into smaller ones. The surface values of an object go into a component `MeshRenderer`, and the renderer brings them to the shader with one shared `PBRMaterial`.
 
 > The Material System prepares for **shader variants** (Part XVII) by abstracting which shader is used from how it's configured.
 
@@ -1904,7 +1902,7 @@ In **Chapter 42b: glTF Material Maps**, we'll put the unused `PBRMaterial` textu
 
 In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths (Strategy Pattern). This is the foundation for Forward+, Deferred, and screen-space effects in Chapters 44-50.
 
-In **Chapter 51: ECS with EnTT**, we'll integrate the industry-standard EnTT library to create a proper Entity-Component System. Materials will become components attached to entities, and a RenderSystem will automatically render all entities with `MeshRendererComponent`.
+In **Chapter 51: ECS with EnTT**, we'll integrate the industry-standard EnTT library to create a proper Entity-Component System. In **Chapter 52: Core Components**, the mesh and the surface of an object become a component, and the renderer draws all entities that have one.
 
 > **Next:** [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
 

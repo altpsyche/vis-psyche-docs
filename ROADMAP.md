@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 51, the engine contains:
+At the end of Chapter 52, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -29,7 +29,7 @@ At the end of Chapter 51, the engine contains:
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene, SceneObject as a component |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled |
 
 ---
 
@@ -159,8 +159,12 @@ At the end of Chapter 51, the engine contains:
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 51 | ECS with EnTT | Registry in the scene, handles, components, views, SceneObject as one component | Complete
-| 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; Camera and Light | Planned
-| 53 | Systems Architecture | Render system, scene renderer, hierarchy | Planned
+| 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; lights and camera as entities, switching entities off | Complete
+| 53 | Systems Architecture | World transforms, hierarchy, order of systems, render system | Planned
+
+**What the planned chapters still need**
+
+- **Ch 53**: every pass reads `Transform` directly. With parents, the passes, the sorting of transparent objects and `LightManager::Collect()` need the world transform. `Scene::GetCamera()` reads the angles of the `Transform`, which is wrong below a turned parent, so `Camera` needs a way to take a matrix. Children of a disabled parent need an inherited state besides `Disabled`, or they lose their own.
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 

@@ -84,6 +84,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 
 ### Part XIII: Entity-Component System
 - [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
+- [Chapter 52: Core Components](52_CoreComponents.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
