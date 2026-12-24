@@ -160,7 +160,7 @@ namespace VizEngine
 ```
 
 > [!IMPORTANT]
-> - `Position` is `vec4` (homogeneous coordinates, w=1 for points)
+> - `Position` is `vec4` (homogeneous coordinates from Chapter 7, w=1 for points)
 > - `GetVertexArray()` and `GetIndexBuffer()` are used by `Renderer::Draw()`
 > - Internal buffers use `unique_ptr` for RAII
 
@@ -501,6 +501,22 @@ A cube of wicker turns in the middle of the window.
 | ![Cube of brown wicker, turned a little to one side](../images/13-cube-early.png) | ![The same cube, turned further, so that another side faces the camera](../images/13-cube-later.png) |
 
 Only `cubeTransform.Rotation.y` is different in the two pictures. All sides are equally bright, because the engine has no lights yet.
+
+### The Depth Test
+
+The cube has six sides, and at most three of them face the camera. The mesh draws them in a fixed order, so some hidden sides are drawn after the visible ones. The **depth test** keeps them hidden. Besides the color, OpenGL stores the depth of each pixel: how far away the surface is that was drawn there. A new fragment is kept only if it is closer than the stored depth. `glClear` with `GL_DEPTH_BUFFER_BIT` resets all depths at the start of each frame.
+
+We enabled the test in **Chapter 6**. Put its line in `Application.cpp` in a comment for a moment to see what it does:
+
+```cpp
+// glEnable(GL_DEPTH_TEST);
+```
+
+| With the depth test | Without the depth test |
+|---|---|
+| ![Solid cube of wicker with two sides and the top visible](../images/13-depth-on.png) | ![The same cube, but the side on the right is missing, and the bottom and a rear side are visible inside it](../images/13-depth-off.png) |
+
+Without the test, the last side that is drawn wins. `CreateCube` adds the bottom and one of the rear sides after the side on the right, so they cover it, and you look into the cube. Enable the test again before you continue.
 
 ---
 

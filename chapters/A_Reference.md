@@ -432,7 +432,7 @@ VizEngine (namespace)
 │       ├── OnResize(width, height)
 │       ├── SetEnableBloom(), SetBloomThreshold/Knee/Intensity/BlurPasses()
 │       ├── SetToneMappingMode/Exposure/Gamma/WhitePoint()
-│       └── SetEnableColorGrading(), SetLUTContribution/Saturation/Contrast/Brightness()
+│       └── SetEnableColorGrading(), SetColorGradingLUT(), SetLUTContribution/Saturation/Contrast/Brightness()
 │
 ├── Renderer Features
 │   ├── Skybox
@@ -565,7 +565,6 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - Index buffers reduce vertex duplication
 - Shared mesh geometry via `shared_ptr` (multiple objects, one GPU upload)
 - Hardware instancing for large object counts via `SceneObject.InstanceCount` (Ch35)
-- HDR framebuffer avoids precision loss in intermediate render passes (Ch39)
 - Optional depth prepass, so hidden fragments are rejected before shading (Ch45)
 - Tile-based light culling, so a fragment loops only over the point lights near it (Ch46)
 - Deferred path, so hidden fragments never run the lighting shader (Ch47)
@@ -597,7 +596,7 @@ VERTEX Shader Error:
 ### Shadow Artifacts
 - **Peter Panning** — bias too high; reduce the bias in `CalculateShadow()` or the polygon offset in `ShadowPass`
 - **Shadow Acne** — bias too low; increase one of them slightly
-- **Hard cutoff** — object outside the light frustum; adjust near/far planes
+- **Hard cutoff** — object outside the light frustum; increase `orthoSize` in `ShadowPass::ComputeLightSpaceMatrix()`
 
 ### HDR / Post-Processing
 - **Overexposed scene** — reduce `PostProcessPipeline::SetExposure()`
@@ -715,7 +714,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 9. Add a roughness slider in ImGui and see the GGX highlight change in real time
 10. Toggle IBL off and compare the scene — note what diffuse and specular lose without it
 11. Tune Bloom threshold until only the brightest specular highlights glow
-12. Create a sepia color grade by modifying a 3D LUT and applying it at 50% contribution
+12. Create a sepia color grade: write a function like `CreateTealOrangeLUT()` and apply the result at 50% contribution
 
 ### Material System (Ch42-43)
 13. Create a `MaterialFactory::CreateRustedIron()` preset with an albedo, normal, and metallic-roughness texture

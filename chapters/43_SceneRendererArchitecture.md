@@ -8,57 +8,64 @@ Extract the monolithic render pipeline from SandboxApp into a composable SceneRe
 
 ## Introduction
 
-In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1490 lines** and growing.
+In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1530 lines** and growing.
 
-**The problem**: All rendering logic lives in one monolithic `OnRender()` method:
+**The problem**: One application class does all the rendering. `OnRender()` runs the passes in order, and a group of helper methods in the same class does the drawing:
 
 ```cpp
-void Sandbox::OnRender()
+class Sandbox : public VizEngine::Application
 {
-    // Shadow pass (~40 lines)
-    m_ShadowFramebuffer->Bind();
-    // ... shadow map generation ...
+    void OnRender() override
+    {
+        // Shadow pass: m_Scene.Render() with the depth shader
+        // Offscreen preview (F2): DrawScene()
+        // HDR pass: DrawScene() again
+        // Bloom
+        // Tone mapping and color grading
+    }
 
-    // Main render pass (~80 lines)
-    m_HDRFramebuffer->Bind();
-    m_DefaultLitShader->Bind();
-    // ... camera, lights, IBL, per-object uniforms ...
+    // The drawing itself, about 300 lines more
+    void SetupDefaultLitShader();
+    void RenderSingleObject(...);
+    void RenderInstancedObject(...);
+    void RenderSceneObjects();
+    void RenderTransparentObjects();
+    void RenderStencilOutline(...);
+    void DrawScene(...);
+    bool CreateHDRFramebuffer(...);
+    void CreateBloom();
+    glm::mat4 ComputeLightSpaceMatrix(...);
 
-    // Skybox (~5 lines)
-    m_Skybox->Render(m_Camera);
-
-    // Stencil outlines (~50 lines)
-    // ... two-pass stencil buffer technique ...
-
-    // Post-processing (~30 lines)
-    // ... bloom, tone mapping, color grading ...
-
-    // Offscreen preview (~40 lines)
-    // ... mini framebuffer for ImGui viewport ...
-}
+    // ... and the scene, the camera, the input and all panels
+};
 ```
+
+The helpers keep `OnRender()` readable, but they belong to the Sandbox. A second application would have to copy them all.
 
 **Consequences**:
 - **Can't swap rendering strategies**: Want to try Deferred shading? Rewrite everything.
 - **Code duplication**: Forward+, Deferred, and Forward all need shadow passes and post-processing.
-- **Scaling problems**: Adding SSAO, SSR, or depth prepass means more code in one giant function.
+- **Scaling problems**: Adding SSAO, SSR, or depth prepass means more helpers and members in one giant class.
 - **Testing difficulty**: Can't test individual passes in isolation.
 
 **The solution**: A **SceneRenderer** orchestrator with a **Strategy Pattern** for swappable render paths:
 
 ```cpp
-// Before: about 1490 lines in SandboxApp
-void OnRender() {
+// Before: the application runs every pass itself (about 120 lines)
+void OnRender() override
+{
     // Shadow pass...
-    // Main render...
-    // Skybox...
-    // Outlines...
-    // Post-processing...
+    // Offscreen preview...
+    // DrawScene() into the HDR framebuffer...
+    // Bloom...
+    // Tone mapping...
 }
 
-// After: SceneRenderer handles everything
-void OnRender() {
+// After: one call for the whole picture, plus the offscreen preview
+void OnRender() override
+{
     m_SceneRenderer->Render(m_Scene, m_Camera, renderer);
+    // Offscreen preview...
 }
 ```
 
@@ -78,7 +85,7 @@ By the end of this chapter, you'll have:
 | **RenderPassData** | Shared data structures for the multi-pass pipeline |
 | **Framebuffer MRT Support** | `SetDrawBuffers()` for Multiple Render Targets |
 | **Renderer const fix** | `Clear()` accepts `const float[]` for safe pass data usage |
-| **Reduced SandboxApp** | From ~1490 lines to ~1190 lines (scene setup + UI only) |
+| **Reduced SandboxApp** | From ~1530 lines to ~1230 lines (scene setup, UI and the offscreen preview) |
 
 **Architectural Impact**: This chapter establishes the rendering architecture for all of Part XII. Every future rendering technique (Forward+, Deferred, SSAO, SSR) plugs into this framework as either a new `RenderPath` or a new pass in the `SceneRenderer` pipeline.
 
@@ -206,7 +213,6 @@ namespace VizEngine
 
 		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> Material;
-		std::shared_ptr<Shader> DefaultLitShader;
 		std::shared_ptr<Shader> InstancedShader;      // For instanced objects (Chapter 35)
 		std::shared_ptr<FullscreenQuad> Quad;
 
@@ -820,12 +826,14 @@ namespace VizEngine
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
+			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
 			for (size_t idx : transparentIndices)
 			{
 				RenderSingleObject(scene[idx], data);
 			}
 
+			renderer.DisableFaceCulling();
 			renderer.SetDepthMask(true);
 			renderer.DisableBlending();
 		}
@@ -1002,6 +1010,11 @@ namespace VizEngine
 		void SetContrast(float contrast) { m_Contrast = contrast; }
 		void SetBrightness(float brightness) { m_Brightness = brightness; }
 
+		/**
+		 * Replace the neutral LUT. Null is ignored.
+		 */
+		void SetColorGradingLUT(std::unique_ptr<Texture3D> lut);
+
 		bool GetEnableColorGrading() const { return m_EnableColorGrading; }
 		float GetLUTContribution() const { return m_LUTContribution; }
 		float GetSaturation() const { return m_Saturation; }
@@ -1171,6 +1184,12 @@ namespace VizEngine
 		renderer.EnableDepthTest();
 	}
 
+	void PostProcessPipeline::SetColorGradingLUT(std::unique_ptr<Texture3D> lut)
+	{
+		if (lut)
+			m_ColorGradingLUT = std::move(lut);
+	}
+
 	void PostProcessPipeline::OnResize(int width, int height)
 	{
 		m_Width = width;
@@ -1318,7 +1337,6 @@ namespace VizEngine
 
 		// Instancing (Chapter 35)
 		void SetInstancedShader(std::shared_ptr<Shader> shader) { m_InstancedShader = shader; }
-		void SetInstancingEnabled(bool enable) { m_ShowInstancingDemo = enable; }
 
 		// Clear color
 		void SetClearColor(const float color[4]);
@@ -1388,7 +1406,6 @@ namespace VizEngine
 
 		// Instancing
 		std::shared_ptr<Shader> m_InstancedShader;
-		bool m_ShowInstancingDemo = false;
 
 		// Clear color
 		float m_ClearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
@@ -1482,7 +1499,6 @@ namespace VizEngine
 			passData.Shadow = shadowData;
 			passData.TargetFramebuffer = m_HDRFramebuffer;
 			passData.Material = m_PBRMaterial;
-			passData.DefaultLitShader = m_DefaultLitShader;
 			passData.InstancedShader = m_InstancedShader;
 			passData.Quad = m_FullscreenQuad;
 			passData.IrradianceMap = m_IrradianceMap;
@@ -1823,7 +1839,7 @@ Add `SetDrawBuffers()` to configure Multiple Render Targets. This is not used by
 
 ### Update Mesh — raw vertex data
 
-`Mesh` takes a `std::vector<Vertex>` so far. Tools and importers often have their vertices as one plain array of floats. Give `Mesh` a second constructor for this. Both constructors call a shared `SetupMesh()`. The floats must have the same order as the members of `Vertex`. We also add a `Vertex` constructor for geometry without normals, such as debug shapes:
+`Mesh` takes a `std::vector<Vertex>` so far. Tools and importers often have their vertices as one plain array of floats. Give `Mesh` a second constructor for this. Both constructors call a shared `SetupMesh()`. The floats must have the same order as the members of `Vertex`. We also add a `Vertex` constructor for geometry without normals, such as debug shapes. Both constructors are optional: nothing else in this book uses them.
 
 **Update `VizEngine/src/VizEngine/Core/Mesh.h`:**
 
@@ -1939,11 +1955,15 @@ In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
 > [!NOTE]
 > `ForwardRenderPath.h`, `ShadowPass.h`, and `PostProcessPipeline.h` are **not** included in the public API header. Most applications only need `SceneRenderer.h` and `RenderPassData.h` (for the `RenderPathType` enum). Our Sandbox shows the shadow map and the post-processing settings in its UI, so it includes `ShadowPass.h` and `PostProcessPipeline.h` itself.
 
+Build and run now. The program looks the same as after **Chapter 42b**, because the Sandbox does not use any of the new classes yet. If the build fails, the mistake is in the engine code of the steps before, and it is easier to find now than after the next step.
+
 ---
 
 ## Step 9: Refactor SandboxApp
 
-The key refactoring: replace the monolithic `OnRender()` with SceneRenderer delegation. SandboxApp shrinks from ~1490 to ~1190 lines.
+The key refactoring: let `SceneRenderer` do the drawing, and remove the passes and their helpers from the Sandbox. SandboxApp shrinks from ~1530 to ~1230 lines.
+
+Before you change anything, take a few screenshots of the running program: the scene, the scene with **Show Instancing Demo** turned on, and the previews (F2 and F3). Set **Rotation Speed** to 0 first, so that the objects stand still. You will compare them with the new version at the end.
 
 ### What Gets Removed from SandboxApp
 
@@ -1976,14 +1996,14 @@ The key refactoring: replace the monolithic `OnRender()` with SceneRenderer dele
 
 ### New Includes
 
-The Sandbox no longer touches the LUT texture, so its include goes away:
+The Sandbox now works with the renderer and two of its passes:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
  #include <VizEngine.h>
  #include <VizEngine/OpenGL/Commons.h>
--#include <VizEngine/OpenGL/Texture3D.h>
+ #include <VizEngine/OpenGL/Texture3D.h>
 +#include <VizEngine/Renderer/SceneRenderer.h>
 +#include <VizEngine/Renderer/PostProcessPipeline.h>
 +#include <VizEngine/Renderer/ShadowPass.h>
@@ -2058,8 +2078,8 @@ Remove the setup of the passes that moved. The new block starts after the materi
 -		CreateBloom();
 +		m_SceneRenderer = std::make_unique<VizEngine::SceneRenderer>(m_WindowWidth, m_WindowHeight);
 
--		// Neutral color grading LUT (16x16x16)
--		m_ColorGradingLUT = VizEngine::Texture3D::CreateNeutralLUT(16);
+-		// Color grading LUT
+-		m_ColorGradingLUT = CreateTealOrangeLUT();
 +		// Wire up external resources
 +		m_SceneRenderer->SetDefaultLitShader(m_DefaultLitShader);
 +		m_SceneRenderer->SetPBRMaterial(m_PBRMaterial);
@@ -2080,6 +2100,10 @@ Remove the setup of the passes that moved. The new block starts after the materi
 +		m_SceneRenderer->SetOutlineScale(m_OutlineScale);
 +		m_SceneRenderer->SetSelectedObject(m_SelectedObject);
 +		m_SceneRenderer->SetInstancedShader(m_InstancedShader);
++
++		// Color grading LUT (Chapter 41)
++		if (auto* postProcess = m_SceneRenderer->GetPostProcess())
++			postProcess->SetColorGradingLUT(CreateTealOrangeLUT());
 +
 +		VP_INFO("Scene Renderer initialized: {}", m_SceneRenderer->GetRenderPathName());
 
@@ -2126,7 +2150,7 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 
 ### OnRender — One Call and a Preview
 
-The monolithic `OnRender()` reduces to a single call, plus the offscreen preview. The preview renders independently from the main pipeline. Post-processing leaves its own textures bound, so we must rebind textures via the material for each object:
+`OnRender()` reduces to a single call, plus the offscreen preview. The preview renders independently from the main pipeline. Post-processing leaves its own textures bound, so we must rebind textures via the material for each object:
 
 **Replace `OnRender()` in `Sandbox/src/SandboxApp.cpp`:**
 
@@ -2213,7 +2237,9 @@ The monolithic `OnRender()` reduces to a single call, plus the offscreen preview
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
+			renderer.EnableFaceCulling();
 			drawObjects(true);
+			renderer.DisableFaceCulling();
 			renderer.SetDepthMask(true);
 			renderer.DisableBlending();
 
@@ -2226,6 +2252,8 @@ The monolithic `OnRender()` reduces to a single call, plus the offscreen preview
 ```
 
 Instanced objects (**Chapter 35**) are part of the scene, so `ForwardRenderPath` draws them into the HDR framebuffer. They go through the same post-processing as all other objects.
+
+Transparent objects are drawn with face culling, as in **Chapter 33**.
 
 The preview is simpler than the main view. It draws no outline and no instanced objects, and it does not sort transparent objects.
 
@@ -2246,7 +2274,7 @@ All helpers that drew the scene now live in the engine:
 - `CreateBloom()`
 - `ComputeLightSpaceMatrix()`
 
-Only `LoadTextureSet()`, `ApplyMaterial()` and `SetupInstancingDemo()` stay.
+Only `LoadTextureSet()`, `ApplyMaterial()`, `CreateTealOrangeLUT()` and `SetupInstancingDemo()` stay.
 
 ### OnEvent — Delegate Resize
 
@@ -2598,7 +2626,7 @@ cd ../..
 The most important test: **the scene must look exactly the same after refactoring**.
 
 1. Build and run
-2. Compare with pre-refactor screenshots:
+2. Compare with the screenshots from the start of **Step 9**:
    - PBR materials render correctly (metallic spheres, rough surfaces)
    - IBL reflections present (irradiance + prefiltered)
    - Shadow mapping works (directional light shadows with PCF)
@@ -2611,7 +2639,9 @@ The most important test: **the scene must look exactly the same after refactorin
 
 ![The scene from the front: wicker cube, duck, glass pane, pyramid, water bottle and gold sphere, with shadows and reflections](../images/43-scene-renderer.png)
 
-This picture comes from the new `SceneRenderer`. Check that yours has the same parts: shadows on the marble, the sky, reflections on the bottle and the sphere, and the pyramid behind the glass. Outlines are off here.
+This picture comes from the new `SceneRenderer`. Check that yours has the same parts: shadows on the marble, the sky, reflections on the bottle and the sphere, and the pyramid behind the glass.
+
+For this picture and all pictures of the scene in the later chapters, the outlines are off (press **F5**) and **Rotation Speed** is 0. The objects are turned to a fixed angle, so yours may face another way.
 
 You can also check the order of the passes with RenderDoc (**Chapter 12**). This is the same frame:
 
@@ -2622,11 +2652,11 @@ Compare the list with the flowchart at the start of this chapter:
 | Events | Step |
 |---|---|
 | **Depth-only Pass #1** | `ShadowPass` |
-| 134 to 384 | `RenderPath::Execute()`: ground, pyramid, cube, duck, bottle and sphere |
-| 396, selected | `Skybox::Render()` |
-| 451 | `RenderPath::ExecuteTransparent()`: the glass pane, which is not in the picture yet |
-| 458 to 579 | Bloom: one call finds the bright areas, and ten calls blur them |
-| 606 | Tone mapping, to the screen |
+| 131 to 354 | `RenderPath::Execute()`: ground, pyramid, cube, duck, bottle and sphere |
+| 366, selected | `Skybox::Render()` |
+| 410 | `RenderPath::ExecuteTransparent()`: the glass pane, which is not in the picture yet |
+| 427 to 539 | Bloom: one call finds the bright areas, and ten calls blur them |
+| 566 | Tone mapping, to the screen |
 | **Colour Pass #2** | The offscreen preview |
 
 Your numbers will differ, and your list also has the draw calls of the ImGui panels. The colors look too strong here, because the picture is the HDR framebuffer before tone mapping.
@@ -2733,7 +2763,7 @@ At this point, your engine has:
 
 **Framebuffer MRT support** via `SetDrawBuffers()`, preparing for Deferred rendering (Chapter 47).
 
-**SandboxApp reduced** from ~1490 to ~1190 lines — now focused on scene setup, camera control, and ImGui UI.
+**SandboxApp reduced** from ~1530 to ~1230 lines — now focused on scene setup, camera control, and ImGui UI.
 
 **New file count**: 10 new files (RenderPassData.h, RenderPath.h, ShadowPass.h/cpp, PostProcessPipeline.h/cpp, ForwardRenderPath.h/cpp, SceneRenderer.h/cpp) + 3 modified engine classes (Renderer, Framebuffer, Mesh).
 

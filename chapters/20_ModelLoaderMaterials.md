@@ -360,7 +360,13 @@ Put this function between `LoadMaterials` and `LoadMeshes`:
 +
 +        if (!image.image.empty())
 +        {
-+            // Pixel data already decoded by tinygltf
++            // Pixel data already decoded by tinygltf. Texture expects 8 bits per channel
++            if (image.bits != 8)
++            {
++                VP_CORE_WARN("Skipping a glTF texture with {} bits per channel", image.bits);
++                return nullptr;
++            }
++
 +            tex = std::make_shared<Texture>(
 +                image.image.data(),
 +                image.width,
@@ -480,7 +486,7 @@ cd ../..
 |---|---|
 | ![The duck in white marble, with small bright highlights](../images/19-duck-geometry.png) | ![The same view: the duck is yellow, with an orange beak and a black and white eye](../images/20-duck-material.png) |
 
-The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value. The shape is the same in both pictures. The colors of the body, the beak and the eye all come from one texture.
+The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value. The shape and the camera are the same in both pictures. The colors of the body, the beak and the eye all come from one texture.
 
 ---
 
@@ -490,7 +496,7 @@ The duck renders yellow with its embedded texture and a highlight that follows i
 |---------|-------|-----|
 | No texture on mesh | `BaseColorTexture` is nullptr | Check glTF export — enable texture embedding for `.glb` |
 | Correct shape, wrong color | Scene object color overriding | Apply `mat.BaseColor` to `obj.Color` |
-| All meshes same color | `GetMaterialForMesh` always returning default | Verify materials are assigned in your DCC tool |
+| All meshes same color | `GetMaterialForMesh` always returning default | Verify materials are assigned in your 3D modeling program |
 | External textures not loading | Path resolution failure | Use `.glb`, or ensure texture files sit beside the `.gltf` |
 
 ---
@@ -502,7 +508,7 @@ The duck renders yellow with its embedded texture and a highlight that follows i
 You have:
 - `Material` struct with BaseColor, Roughness, BaseColorTexture
 - `LoadMaterials()` extracting color, roughness (direct from glTF), and base texture
-- `LoadTexture()` with cache — each image uploaded to the GPU once
+- `LoadTexture()` with cache — each glTF texture is loaded once, even if several materials use it
 - `GetMaterialForMesh()` for per-mesh material lookup
 - Models render with their actual colors and textures
 

@@ -585,6 +585,8 @@ int main()
 > [!NOTE]
 > `EntryPoint.h` lives in VizEngine but is included by client applications via `VizEngine.h`. This means clients don't need to write their own `main()`. The entry point creates the application, then `std::move` hands it to `Engine::Run()`, which owns it and destroys it before it shuts down.
 >
+> `Application::Run()` of Chapter 6 returned an `int` as an error code. `Engine::Run()` returns nothing, so `main()` always returns 0. If something fails, the reason is in the log.
+>
 > `main()` is standard C++, so it needs no platform guard. Wrapped in `#ifdef VP_PLATFORM_WINDOWS`, it would vanish from a Linux or macOS build, and the link would fail on an undefined `main`.
 
 ---
@@ -943,7 +945,7 @@ You should see an 800 x 800 window with a dark background and one panel. The pan
 |---|---|
 | ![Dark window with the Engine panel: frame time, Clear Color and a Quit button](../images/23-engine-panel.png) | ![The same panel with new color values, and a blue-green window](../images/23-clear-color.png) |
 
-The panel comes from `OnImGuiRender()`, and the background from `OnRender()`. Both use `m_ClearColor`, so a new color in the panel changes the whole window in the next frame. For the right picture we set the color in the code.
+The panel comes from `OnImGuiRender()`, and the background from `OnRender()`. Both use `m_ClearColor`, so a new color in the panel changes the whole window in the next frame. For the right picture we set the color in the code. The pictures are 960 x 720 like all others in this book, so your window is a little smaller and square.
 
 ---
 
@@ -951,7 +953,7 @@ The panel comes from `OnImGuiRender()`, and the background from `OnRender()`. Bo
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| App crashes immediately | `CreateApplication` returns null | Check factory function returns valid pointer |
+| Program ends immediately, and the log shows `Engine::Run called with null application!` | `CreateApplication` returns null | Check factory function returns valid pointer |
 | `imgui.h` not found | Direct ImGui calls from Sandbox | Use `UIManager` wrappers instead of `ImGui::` |
 | `VP_CORE_ASSERT` failure | Accessing subsystems before `Init()` succeeds | Only access Engine subsystems inside lifecycle methods |
 | Input not working | `Input::Init` not called | `GLFWManager::Init` must call it after it creates the window |

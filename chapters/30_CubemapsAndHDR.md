@@ -239,7 +239,7 @@ Implement HDR loading.
 +        else
 +        {
 +            // Regular LDR loading (delegate to existing logic)
-+            // This path allows Texture(filepath, false) to work like Texture(filepath)
++            // Unlike Texture(filepath): no mipmaps, and clamped at the edges
 +            unsigned char* data = stbi_load(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 4);
 +
 +            if (data)
@@ -270,6 +270,8 @@ Implement HDR loading.
      Texture::~Texture()
      {
 ```
+
+With `isHDR` set to `false`, this constructor loads a normal image, but not with the same settings as `Texture(filepath)`: it creates no mipmaps, and it clamps the texture at its edges. Use `Texture(filepath)` for the surfaces of objects.
 
 As in the other file constructor, the flip flag goes back to 0 at the end. It is global in stb_image, and glTF images must not be flipped.
 
@@ -1044,6 +1046,8 @@ cd ../..
 ![The six cubemap faces in the shape of a cross: sky at the top, four views of the horizon in the middle row, dark blue ground at the bottom](../images/30-cubemap-faces.png)
 
 These are the six faces, in the same order as in the drawing at the start of the chapter. The Sandbox does not show them: a temporary change copies each face to a 2D texture and draws it in a panel. Follow the horizon through the middle row. It continues from one face to the next. The bright area around the sun is spread over the front, the right and the top face.
+
+The five checks above show that the conversion ran, but not that the faces are correct. A wrong view matrix would pass all of them. The real test is the skybox in **Chapter 31**: there you see the sky in all directions, and a wrong face shows at once.
 
 ---
 

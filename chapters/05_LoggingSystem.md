@@ -12,7 +12,7 @@ Replace `std::cout` with a proper logging system. Good logging is essential for 
 |------------------------|----------------------|
 | No log levels | Filter by severity (trace, info, warn, error) |
 | No color | Colored output for quick scanning |
-| Hard to disable | Compile-time or runtime level control |
+| Hard to disable | The level can change while the program runs |
 | No formatting | Type-safe `{}` placeholder formatting |
 | No source separation | Separate engine vs. client logs |
 
@@ -579,11 +579,13 @@ The color shows the level: white for trace, green for info, yellow for warnings.
 VizEngine::Log::SetCoreLogLevel(VizEngine::Log::LogLevel::Warn);
 ```
 
+`LogLevel` also has a `Debug` value, between trace and info. We have no macro for it, because the engine does not write debug lines. As a limit it hides the trace lines and shows all others.
+
 ---
 
 ## Formatting
 
-spdlog uses `{}` placeholders (similar to Python's f-strings):
+spdlog uses `{}` placeholders (similar to Python's `str.format`):
 
 ```cpp
 VP_INFO("Player {} scored {} points", playerName, score);

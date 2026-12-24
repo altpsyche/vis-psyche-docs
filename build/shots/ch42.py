@@ -1,4 +1,4 @@
-from .common import NO_OUTLINE, Shot, State, View
+from .common import NO_OUTLINE, SANDBOX, Shot, State, View
 
 # Fixes the rotation of the objects. The bottle (Chapter 42b) turns its logo and display to the camera
 POSE = """
@@ -22,15 +22,50 @@ for (size_t i = 0; i < m_Scene.Size(); i++)
 }}"""
 
 
-CH42 = State("42", setup=POSE + NO_OUTLINE)
-SPHERE_42 = View((-0.4, 3.0, -8.6), (-0.6, 0.0, -4.0), 38.0)
-OBJECTS = {"Scene Objects": (12, 12, 330, 460)}
+# Temporary: draw spheres with materials from the factory
+DRAW_SCENE = """		SetupDefaultLitShader();
+		RenderSceneObjects();
+"""
+FACTORY = """		// Temporary: draw spheres with materials from the factory
+		auto gold = VizEngine::MaterialFactory::CreateGold();
+		auto chrome = VizEngine::MaterialFactory::CreateChrome();
+		auto plastic = VizEngine::MaterialFactory::CreatePlastic();
+		auto unlit = VizEngine::MaterialFactory::CreateUnlit();
+
+		// The PBR materials share the factory's shader. It needs the camera and the lights as well
+		auto sceneShader = m_DefaultLitShader;
+		m_DefaultLitShader = gold->GetShader();
+		SetupDefaultLitShader();
+
+		float x = -3.6f;
+		for (auto& material : { gold, chrome, plastic })
+		{
+			material->SetIrradianceMap(m_IrradianceMap);
+			material->SetPrefilteredMap(m_PrefilteredMap);
+			material->SetBRDFLUT(m_BRDFLut);
+			material->SetShadowMap(m_ShadowMapDepth);
+			material->SetUseIBL(true);
+			material->Bind();
+
+			glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
+			m_DefaultLitShader->SetMatrix4fv("u_Model", model);
+			m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", glm::mat3(1.0f));
+			renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *m_DefaultLitShader);
+			x += 2.4f;
+		}
+		m_DefaultLitShader = sceneShader;
+
+		// The unlit material needs one matrix and no lights
+		glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
+		unlit->SetColor(glm::vec4(0.8f, 0.2f, 0.2f, 1.0f));
+		unlit->SetMVP(m_Camera.GetProjectionMatrix() * m_Camera.GetViewMatrix() * model);
+		unlit->Bind();
+		renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *unlit->GetShader());
+"""
+CH42 = State("42", setup=POSE + NO_OUTLINE, changes=(
+    (SANDBOX, DRAW_SCENE, DRAW_SCENE + FACTORY),
+))
 
 SHOTS = [
-    Shot("42-plastic", CH42, SPHERE_42, select(
-        "Sphere", "obj.Color = glm::vec4(1.0f, 0.25f, 0.2f, 1.0f); obj.Metallic = 0.0f; obj.Roughness = 0.15f;"), OBJECTS),
-    Shot("42-metal", CH42, SPHERE_42, select(
-        "Sphere", "obj.Color = glm::vec4(1.0f); obj.Metallic = 1.0f; obj.Roughness = 0.1f;"), OBJECTS),
-    Shot("42-rough-metal", CH42, SPHERE_42, select(
-        "Sphere", "obj.Color = glm::vec4(1.0f); obj.Metallic = 1.0f; obj.Roughness = 0.6f;"), OBJECTS),
+    Shot("42-factory", CH42, View((0.0, 5.0, 11.0), (0.0, 3.4, 0.0))),
 ]

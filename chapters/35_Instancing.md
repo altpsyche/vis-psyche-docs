@@ -549,7 +549,8 @@ Both color passes call `RenderSceneObjects()`, so the cubes also appear in the o
  			uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps);
 +		}
 +
-+		if (uiManager.CollapsingHeader("Instancing (Ch 35)"))
++		// No section after the instanced object was deleted
++		if (m_InstancedSceneIndex >= 0 && uiManager.CollapsingHeader("Instancing (Ch 35)"))
 +		{
 +			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
 +			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
@@ -578,6 +579,9 @@ Both color passes call `RenderSceneObjects()`, so the cubes also appear in the o
  				m_SelectedObject = std::min(m_SelectedObject, static_cast<int>(m_Scene.Size()) - 1);
  				if (m_SelectedObject < 0) m_SelectedObject = 0;
 ```
+
+> [!NOTE]
+> Most controls in **Scene Objects** do nothing for **Instanced Cubes**. The instanced shader does not read **Position**, **Rotation**, **Scale** and **Roughness**. `OnUpdate()` overwrites **Active** and **Color** in every frame, so use **Show Instancing Demo** and **Instance Color** instead. **Delete Object** works, and the **Instancing** section disappears with the object. The object also gets no outline when you select it.
 
 ### What Happens on the GPU
 
@@ -625,7 +629,7 @@ The selected line is `glDrawElementsInstanced(36, 100)`: 36 indices for one cube
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| All instances render at the origin | `glVertexAttribDivisor` not set (divisor = 0) | Ensure `LinkInstanceBuffer` calls `glVertexAttribDivisor(attrib, 1)` for each of the 4 mat4 columns |
+| One scrambled, stretched shape instead of a grid | `glVertexAttribDivisor` not set (divisor = 0), so every vertex reads a different matrix | Ensure `LinkInstanceBuffer` calls `glVertexAttribDivisor(attrib, 1)` for each of the 4 mat4 columns |
 | Instances appear garbled/stretched | Attribute locations in shader do not match `startAttribIndex` | Verify shader `layout(location = 6..9)` matches the `startAttribIndex` of 6 passed to `LinkInstanceBuffer` |
 | Cubes missing or garbage geometry | Instance VBO not bound when setting up attributes | `LinkInstanceBuffer` must call `instanceBuffer.Bind()` before `glVertexAttribPointer` |
 | Crash or no rendering | Wrong buffer size | Ensure VBO size is `instanceCount * sizeof(glm::mat4)`, not `instanceCount * sizeof(float)` |

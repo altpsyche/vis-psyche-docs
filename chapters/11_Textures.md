@@ -270,6 +270,8 @@ shader.SetInt("u_Texture2", 1);
 | `GL_LINEAR` | Smooth scaling |
 | `GL_LINEAR_MIPMAP_LINEAR` | Best quality with mipmaps |
 
+**Mipmaps** are smaller copies of the image. Each one has half the width and height of the one before, down to a single pixel. `glGenerateMipmap` makes them when the texture is loaded. When a surface is far away, many texture pixels fall on one screen pixel. Reading only one of them flickers when the camera moves. The GPU then reads a smaller copy instead, where the pixels are already averaged.
+
 ### Wrapping
 
 | Mode | Effect |
@@ -282,22 +284,24 @@ shader.SetInt("u_Texture2", 1);
 
 ## Step 8: Add a Texture File
 
-The Khronos Group publishes a collection of free [sample models](https://github.com/KhronosGroup/glTF-Sample-Assets) for testing renderers. We load whole models from it in Part V. Until then, we borrow their textures. The first one is a wicker weave. Download it from the folder of your project:
+The Khronos Group publishes a collection of free [sample models](https://github.com/KhronosGroup/glTF-Sample-Assets) for testing renderers. We load whole models from it in Part VI. Until then, we borrow their textures. The first one is a wicker weave. Download it from the folder of your project:
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/ClearcoatWicker/glTF/wicker_basecolor.png
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ClearcoatWicker/glTF/wicker_basecolor.png
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/ClearcoatWicker/glTF/wicker_basecolor.png
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ClearcoatWicker/glTF/wicker_basecolor.png
 ```
 
-`--create-dirs` makes the folders that do not exist yet.
+`--create-dirs` makes the folders that do not exist yet. The long number in the address is a fixed version of the collection. It is the version that our Sandbox and all pictures in this book use.
 
 > [!NOTE]
 > Later chapters use more files from this collection, and show the command each time. You can instead add the whole repository as a submodule now, at the same path. Then you already have every file, but it is a very large download:
 >
 > `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
+>
+> `git -C VizEngine/assets/gltf-samples checkout 5109ab2`
 
 The program looks for files next to the executable, so the build must copy the texture there, as it does with the resources.
 
@@ -386,9 +390,19 @@ cd build/bin
 cd ../..
 ```
 
-![A rectangle with the brown strands of the wicker texture, colored red, green, blue and yellow at its corners](../images/11-textured-quad.png)
-
 The quad shows the wicker weave, tinted by the four corner colors. Each corner has its vertex color from Chapter 9, and the strands come from the image.
+
+The strong colors hide most of the texture. To see it alone, set the color of all four vertices in `Application.cpp` to white for a moment. The color is the group of four numbers after the position and the normal:
+
+```cpp
+1.0f, 1.0f, 1.0f, 1.0f,
+```
+
+| Vertex colors from Chapter 9 | White vertex colors |
+|---|---|
+| ![A rectangle with the brown strands of the wicker texture, colored red, green, blue and yellow at its corners](../images/11-textured-quad.png) | ![The same rectangle in the natural brown of the wicker, with the woven strands clearly visible](../images/11-white-quad.png) |
+
+The shader multiplies the texture with the vertex color, and multiplying with white changes nothing. Set the four colors back before you continue.
 
 ---
 

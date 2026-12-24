@@ -2,7 +2,7 @@
 
 # Chapter 40: Bloom Post-Processing
 
-Implement industry-standard bloom effect using physically-based bright-pass filtering and multi-pass Gaussian blur to achieve cinematic glow around bright regions.
+Implement a bloom effect using bright-pass filtering and multi-pass Gaussian blur to achieve cinematic glow around bright regions.
 
 ---
 
@@ -28,7 +28,7 @@ By the end of this chapter, you'll have:
 
 | Feature | Description |
 |---------|-------------|
-| **Bloom Effect** | Physically-based glow around bright regions with soft threshold filtering |
+| **Bloom Effect** | Glow around bright regions with soft threshold filtering |
 | **Gaussian Blur** | Separable 2-pass blur with optimized kernel weights |
 | **Bloom Class** | Reusable post-processing component with ping-pong framebuffers |
 | **HDR Integration** | Bloom composited before tone mapping in HDR space |
@@ -96,7 +96,7 @@ In the real world, when extremely bright light (like the sun or a specular highl
 
 **For the human eye**: A similar effect occurs due to scattering in the cornea and lens. Very bright lights appear to have a glow.
 
-**Bloom simulates this phenomenon** in a physically plausible way, making HDR values visible even after tone mapping.
+**Bloom imitates this phenomenon**, so very bright areas still look bright after tone mapping. It is an artistic approximation: a real lens scatters a little of all light, not only the light above a threshold.
 
 > [!IMPORTANT]
 > Bloom is **not** "make everything glow." Only pixels that are much brighter than the rest of the scene should bloom. We choose them with a **threshold** on the raw HDR values. The threshold is applied **before** exposure, so the **Exposure** slider does not change which pixels bloom.
@@ -1129,14 +1129,14 @@ These are the two textures inside the `Bloom` class for the picture with bloom a
 
 At this point, your engine has **industry-standard bloom**:
 
-**Physically-based bloom** with soft threshold and multi-pass Gaussian blur  
+**Bloom** with soft threshold and multi-pass Gaussian blur  
 **Performance-optimized**: Separable blur, downsampling, ping-pong framebuffers  
 **Complete HDR integration**: Bloom operates in HDR space before tone mapping  
 **Modular architecture**: Bloom is independent and toggle-able  
 **Runtime controls**: ImGui sliders for all bloom parameters  
 
 **Visual comparison**:
-- **Before**: Rendered highlights clamp to white, no glow
+- **Before**: Highlights are tone mapped, but they have no glow
 - **After**: Bright surfaces have natural, soft glow that feels cinematic
 
 ---

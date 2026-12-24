@@ -134,7 +134,7 @@ The factor is a linear color without an upper limit. With a factor above 1, the 
      };
 ```
 
-`Bind()` uploads the plain numbers without a `PBRMaterial`. This is handy for a small tool or a test. The shader type is only declared in the header, so the function goes into its own file:
+`Bind()` uploads the plain numbers without a `PBRMaterial`. This is handy for a small tool or a test. Nothing in this book calls it. It does not touch the textures or the `u_Use...` flags, so set these yourself. The shader type is only declared in the header, so the function goes into its own file:
 
 **Create `VizEngine/src/VizEngine/Core/Material.cpp`:**
 
@@ -601,16 +601,42 @@ It is a drag control and not a color picker, because the values may go above 1. 
 
 ---
 
+### Build and Run
+
+```bash
+# Windows
+cmake --build build --config Debug
+cd build\bin\Debug
+.\Sandbox.exe
+cd ..\..\..
+
+# Linux
+cmake --build build
+cd build/bin
+./Sandbox
+cd ../..
+```
+
+The largest change comes from decoding the color textures:
+
+| Before (Chapter 42) | After this step |
+|---|---|
+| ![The scene with pale colors: a light wicker cube, a nearly white floor and a duck with a pale orange beak](../images/42b-srgb-before.png) | ![The same view with deep colors: a dark brown wicker cube, a yellow duck with an orange beak, and clear veins in the marble](../images/42b-srgb-after.png) |
+
+The pale look that started in Chapter 37 is gone. The camera and the light are the same in both pictures.
+
+---
+
 ## Step 6: Complete the Texture Sets
 
 Our marble, damask, wicker and gold have a third file each, with roughness in G and metalness in B. The red channel is free, so many artists store the occlusion there. Then one file serves as metallic-roughness map and as occlusion map. It is called an **ORM map**. Download the four files:
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
 
 # Linux
-curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
 ```
 
 A set is a material like the ones from a glTF file. So one function loads a set into a `Material`, and `ApplyMaterial()` copies it to an object:
@@ -673,9 +699,11 @@ A set is a material like the ones from a glTF file. So one function loads a set 
  		// Add a transparent glass pane
 ...
 -			newObj.TexturePtr = m_Damask.BaseColorTexture;
+-			newObj.NormalTexturePtr = m_Damask.NormalTexture;
 +			ApplyMaterial(newObj, m_Damask);
 ...
 -			newObj.TexturePtr = m_Wicker.BaseColorTexture;
+-			newObj.NormalTexturePtr = m_Wicker.NormalTexture;
 +			ApplyMaterial(newObj, m_Wicker);
 ...
  	// =========================================================================
@@ -723,10 +751,10 @@ If you added the whole sample repository as a submodule in **Chapter 11**, you a
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/WaterBottle/glTF-Binary/WaterBottle.glb
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/WaterBottle/glTF-Binary/WaterBottle.glb
 ```
 
 The build must copy it too:
@@ -799,7 +827,7 @@ cd ../..
 
 ### The duck
 
-The duck has no extra maps and a metallic factor of 0. Its shape and highlights should not change. Its yellow should be deeper, because the albedo is now decoded.
+The duck has no extra maps and a metallic factor of 0. Its shape and highlights should not change. Its yellow is deeper, because the albedo is now decoded. The pictures after Step 5 show the difference.
 
 ### The Water Bottle
 
@@ -821,11 +849,19 @@ The left bottle has the right colors, but its body looks like plastic. The right
 
 The other three maps hold small details, so the camera is closer to the sleeve:
 
-| Normal map only | Occlusion map only | Emissive map only |
-|---|---|---|
-| ![White sleeve with a frame for the display, a pressed logo at the side and small raised letters at the bottom](../images/42b-only-normal.png) | ![White sleeve without small details, a little darker inside the edges of the window](../images/42b-only-occlusion.png) | ![Black sleeve on which only the blue digits of the display glow](../images/42b-only-emissive.png) |
+| Normal map only | Emissive map only |
+|---|---|
+| ![White sleeve with a frame for the display, a pressed logo at the side and small raised letters at the bottom](../images/42b-only-normal.png) | ![Black sleeve on which only the blue digits of the display glow](../images/42b-only-emissive.png) |
 
-The normal map adds the frame of the display, the small logo and the letters at the bottom. The occlusion map is the weakest one: it only darkens the grooves around the window. For the emissive map, the factor is back at 1 and the color of the bottle is black, so the digits are the only light part.
+The normal map adds the frame of the display, the small logo and the letters at the bottom. For the emissive map, the factor is back at 1 and the color of the bottle is black, so the digits are the only light part.
+
+The occlusion map is the weakest one, so compare it with a picture without any map:
+
+| No maps | Occlusion map only |
+|---|---|
+| ![Plain white sleeve](../images/42b-no-maps.png) | ![The same sleeve, a little darker in the groove at the top and at the edges of the window](../images/42b-only-occlusion.png) |
+
+It only darkens the groove under the upper rim and the edges of the window.
 
 You can also do the opposite. Pass `nullptr` to one setter in `RenderSingleObject()` at a time:
 

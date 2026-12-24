@@ -474,13 +474,7 @@ The camera moves as before, and Escape still closes the window.
 |---|---|
 | ![The cube, the duck and the pyramid, small and far away](../images/21-before-w.png) | ![The same objects from closer: the duck is twice as large](../images/21-after-w.png) |
 
-The camera moves 5 units per second, so holding **W** for one second brings it 5 units closer. For these pictures no key was pressed: we moved the camera with `camera.MoveForward(5.0f)`, which gives the same result.
-
-The log shows a real key press. Here we started the Sandbox and pressed **W** once:
-
-![Terminal with the end of the start-up log, and a few seconds later the line Key pressed: 87](../images/21-log.png)
-
-`Key pressed: 87` comes from `KeyCallback`, and 87 is the value of `KeyCode::W`.
+The camera moves 5 units per second, so holding **W** for one second brings it 5 units closer. For these pictures no key was pressed: we put the camera at (0.2, 2.2, -13) and then called `camera.MoveForward(5.0f)`, which gives the same result.
 
 Chapter 22 adds the scroll wheel and more keys.
 
@@ -501,6 +495,22 @@ Frame 3: Key down    → Pressed:NO  Held:YES Released:NO
 Frame 4: Key up      → Pressed:NO  Held:NO  Released:YES
 Frame 5: Key up      → Pressed:NO  Held:NO  Released:NO
 ```
+
+To see this in the log, add these lines for a moment in `Application.cpp`, after `window.ProcessInput();`:
+
+```cpp
+if (Input::IsKeyPressed(KeyCode::Space))  VP_CORE_INFO("Space: pressed");
+if (Input::IsKeyHeld(KeyCode::Space))     VP_CORE_TRACE("Space: held");
+if (Input::IsKeyReleased(KeyCode::Space)) VP_CORE_INFO("Space: released");
+```
+
+Run the Sandbox and tap the space bar once:
+
+![Terminal with the log: Key pressed 32, then Space pressed once, Space held three times and Space released once](../images/21-log.png)
+
+The key was down for three frames, so there are three `held` lines, but only one `pressed` and one `released`. Hold the key longer, and only the number of `held` lines grows. The line `Key pressed: 32` comes from the `KeyCallback` of Chapter 6, and 32 is the value of `KeyCode::Space`.
+
+Remove the three lines again.
 
 ---
 

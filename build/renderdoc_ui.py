@@ -72,7 +72,7 @@ def show(picture):
         select("glDrawArrays")  # the skybox
         ui.ShowTextureViewer()
     elif picture == "44-light-buffer":
-        select("glDrawElements", 7)  # the first object after the shadow pass
+        select("glDrawElements", 8)  # the first object after the shadow pass
         buffer = ui.CurPipelineState().GetReadWriteResources(rd.ShaderStage.Fragment)[0].descriptor
         view = ui.ViewBuffer(buffer.byteOffset, buffer.byteSize, buffer.resource, LIGHT)
         ui.AddDockWindow(view.Widget(), qrd.DockReference.AddTo, ui.GetTextureViewer().Widget())

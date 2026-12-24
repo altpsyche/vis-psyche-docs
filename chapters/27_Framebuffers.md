@@ -203,7 +203,7 @@ namespace VizEngine
 		int m_Height = 0;
 
 		// Store references to attached textures to keep them alive
-		std::shared_ptr<Texture> m_ColorAttachments[8];  // Up to 8 MRT
+		std::shared_ptr<Texture> m_ColorAttachments[8];  // Slots 0-7; only slot 0 is drawn to until glDrawBuffers selects more
 		std::shared_ptr<Texture> m_DepthAttachment;
 	};
 }
@@ -211,6 +211,9 @@ namespace VizEngine
 
 > [!NOTE]
 > We store `shared_ptr<Texture>` to keep textures alive while attached. If we destroyed an attached texture, the framebuffer would be left without an attachment we can use.
+
+> [!NOTE]
+> The class has room for 8 color textures, but for now only slot 0 receives colors. A new framebuffer draws to `GL_COLOR_ATTACHMENT0` only. To fill several slots in one pass (**multiple render targets**, MRT), OpenGL needs a call to `glDrawBuffers()`. We add it in **Chapter 43**, where we use it for the first time.
 
 ---
 

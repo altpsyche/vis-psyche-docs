@@ -734,7 +734,6 @@ The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. Th
 +			passData.Prepass = prepassOutput.Valid ? &prepassOutput : nullptr;
  			passData.TargetFramebuffer = m_HDRFramebuffer;
  			passData.Material = m_PBRMaterial;
- 			passData.DefaultLitShader = m_DefaultLitShader;
 ...
  		m_HDRFramebuffer->Bind();
 
@@ -893,7 +892,15 @@ The panel shows the same view as the window behind it, but with normals instead 
 |---|---|
 | ![Normals as colors: green ground, a duck that changes from green to blue and red, and a purple cube with the weave of the wicker](../images/45-normals.png) | ![Distance as gray: near objects are dark, the far end of the ground is white, and the background is black](../images/45-depth.png) |
 
-In the left picture, find the weave on the cube: it comes from the normal map. The pane of glass is missing, because transparent objects are skipped. The depth picture needs a temporary change, because the depth buffer cannot be shown directly. Here `depth_normal.shader` writes the distance to the camera into its output instead of the normal. Dark means near, and white means 25 units away. The background is black, because nothing was drawn there.
+In the left picture, find the weave on the cube: it comes from the normal map. The pane of glass is missing, because transparent objects are skipped. The depth picture needs a temporary change, because the depth buffer cannot be shown directly. Here `depth_normal.shader` writes the distance to the camera into its output instead of the normal. Dark means near, and white means 25 units away. The background is black, because nothing was drawn there. To see it in the panel, replace the last line of the fragment shader:
+
+```glsl
+NormalOut = vec4(vec3(1.0 / gl_FragCoord.w / 25.0), 1.0);
+```
+
+`gl_FragCoord.w` is 1 divided by the distance along the view direction, so the first division gives the distance back. Build again, because the build copies the shader next to the program. Change the line back when you have seen the picture.
+
+The panel is small. For the full size, capture a frame with RenderDoc (**Chapter 12**), select the last draw call of the prepass, and look at its output in the **Texture Viewer**.
 
 If you compare the two images pixel by pixel, a few pixels can differ. Where two surfaces have exactly the same depth, `GL_LESS` keeps the one drawn first and `GL_LEQUAL` the one drawn last. You find such pixels where surfaces touch.
 

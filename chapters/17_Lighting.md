@@ -19,6 +19,41 @@ Add realistic lighting with the Blinn-Phong illumination model.
 
 ---
 
+## How Blinn-Phong Works
+
+The shader calculates the three components for each fragment. It needs four directions, all with length 1:
+
+- The **normal** N points straight away from the surface. It comes from the mesh.
+- The **light direction** L points from the fragment to the light.
+- The **view direction** V points from the fragment to the camera.
+- The **half vector** H lies in the middle between L and V. It is `normalize(L + V)`.
+
+The **dot product** of two directions with length 1 is the cosine of the angle between them. It is 1 when they point the same way, 0 at 90 degrees, and negative beyond that.
+
+**Ambient** is a constant. It stands for the light that bounces around in a scene and reaches every side a little.
+
+**Diffuse** is `max(dot(N, L), 0)`. A surface that faces the light gets all of it. When the surface turns away, the same light spreads over a larger area, so each point gets less. At 90 degrees nothing is left, and `max` keeps the sides that face away at 0.
+
+**Specular** is `max(dot(N, H), 0)` raised to a power. A mirror sends the light to the camera only where N lies exactly in the middle between L and V, which means where N and H are the same. The exponent says how exact that must be. The dot product is at most 1, and a high power makes every value below 1 fall quickly: `0.95` to the power of 8 is 0.66, but to the power of 256 it is almost 0. So a high exponent gives a small highlight, and a low one gives a wide highlight. We calculate the exponent from the roughness.
+
+The next pictures show each part alone. They are from the end of this chapter, with the roughness of the cube at 0. To make them yourself, finish the chapter first. Then change the line that adds the parts in `defaultlit.shader`, and build again so that the shader is copied:
+
+```glsl
+vec3 result = ambient;  // or diffuse, or specular
+```
+
+| Ambient | Diffuse |
+|---|---|
+| ![The cube and the floor from above, very dark, with all sides of the cube equally dark](../images/17-ambient.png) | ![The same view: the top of the cube and the floor are bright, and the two visible sides of the cube are black](../images/17-diffuse.png) |
+
+| Specular | All three together |
+|---|---|
+| ![A white spot on the top of the cube and a wider, dimmer glow on the floor around it, everything else black](../images/17-specular.png) | ![The cube with a bright top, a white highlight on it and dark sides, on a bright floor with a glow behind the cube](../images/17-combined.png) |
+
+Ambient has the color of the texture, but no shape. Diffuse shows which sides face the light. The sides we see here face away from it, so they are black, and only the ambient part keeps them visible in the last picture. Specular has the color of the light and not of the texture. The floor has a higher roughness than the cube, so its glow is wider. Set the line back to `ambient + diffuse + specular` when you are done.
+
+---
+
 ## Step 1: Create Light.h
 
 **Create `VizEngine/src/VizEngine/Core/Light.h`:**
@@ -73,6 +108,8 @@ namespace VizEngine
 
 }  // namespace VizEngine
 ```
+
+`PointLight` is a light with a position, such as a lamp. We define it here next to the directional light, but nothing uses it until **Chapter 44**.
 
 ---
 
@@ -288,13 +325,13 @@ cd build/bin
 cd ../..
 ```
 
-The sides of the cube and the pyramid now have different brightness, and it changes as they turn. Move the **Roughness** slider in the Inspector to change the highlight.
+The sides of the cube now have different brightness, and it changes as the cube turns.
 
 | Before (Chapter 16) | After |
 |---|---|
-| ![Cube and pyramid without lighting: all sides of each object are equally bright](../images/17-unlit.png) | ![The same view with lighting: each side of the cube and the pyramid has a different brightness](../images/17-lit.png) |
+| ![Cube and pyramid without lighting: all sides of each object are equally bright](../images/17-unlit.png) | ![The same view with lighting: the top of the cube is bright, one side is darker, and the other is almost black. The black pyramid hardly changes](../images/17-lit.png) |
 
-Both pictures show the same scene from the same place. On the left, all sides of an object have the same brightness. On the right, the top of the cube is the brightest, and the side that faces away from the light is dark.
+Both pictures show the same scene from the same place, a little lower and closer than the start position. Look at the cube: the texture of the pyramid is almost black, so light changes it very little. On the left, all sides of the cube have the same brightness. On the right, its top is the brightest, and the side that faces away from the light is dark.
 
 ---
 
@@ -309,11 +346,13 @@ Both pictures show the same scene from the same place. On the left, all sides of
 
 `SceneObject::Roughness` starts at `0.5f`. Adjust per object for the desired look.
 
+Move the **Roughness** slider in the Inspector to change the highlight of the cube. You cannot see it from the start position, because the light travels away from the camera there. Fly past the cube, turn around, and look down at its top from close by. The camera of these pictures is at about (1.1, 4.9, 1.2):
+
 | Roughness 0.0 | Roughness 0.6 |
 |---|---|
 | ![Top of the cube with a small bright highlight, next to the Inspector with Roughness at 0.000](../images/17-roughness-low.png) | ![The same view with Roughness at 0.600: the highlight covers most of the top of the cube](../images/17-roughness-high.png) |
 
-A smooth cube has a small highlight, and a rough one has a wide highlight. The camera is behind the cube here and looks down, because the light reflects in that direction.
+A smooth cube has a small highlight, and a rough one has a wide highlight. Only the cube changes: the slider belongs to the cube, and the floor keeps its roughness of 0.5. So the glow on the floor around the cube is the same in both pictures.
 
 ---
 

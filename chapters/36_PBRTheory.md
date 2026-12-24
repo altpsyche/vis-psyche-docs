@@ -61,6 +61,8 @@ This looks intimidating, but let's break it down:
 | $\mathbf{n} \cdot \omega_i$ | **Cosine term**—Lambert's law (light at grazing angles is weaker) |
 | $\int_\Omega$ | **Integral over hemisphere**—sum contributions from all directions |
 
+Two words from this table return often. **Radiance** is the light that travels along one direction. It is what one pixel of the camera sees. **Irradiance** is all the light that arrives at one point of the surface, summed over all directions, with the cosine term included.
+
 ### Simplified for Real-Time
 
 For direct lighting (point lights, directional lights), we replace the integral with a sum over discrete light sources:
@@ -76,7 +78,7 @@ The **Bidirectional Reflectance Distribution Function** (BRDF) describes how a s
 - Outgoing view direction $\omega_o$
 - Surface properties (roughness, metallic, etc.)
 
-The BRDF returns the **ratio** of outgoing radiance to incoming irradiance.
+The BRDF returns the **ratio** of the radiance that leaves toward $\omega_o$ to the irradiance that arrives from $\omega_i$.
 
 **Physical constraints on BRDFs**:
 
@@ -123,7 +125,7 @@ For a microfacet to reflect light from direction $\mathbf{l}$ (light) into direc
 
 $$\mathbf{h} = \frac{\mathbf{l} + \mathbf{v}}{|\mathbf{l} + \mathbf{v}|} = \text{normalize}(\mathbf{l} + \mathbf{v})$$
 
-This **halfway vector** is central to microfacet BRDFs. A rough surface has many microfacets with normals deviating from $\mathbf{h}$; a smooth surface has most microfacets aligned with $\mathbf{h}$.
+This **halfway vector** is central to microfacet BRDFs. On a smooth surface, almost all microfacets point along the surface normal $\mathbf{n}$. They reflect the light to the viewer only where $\mathbf{h}$ is close to $\mathbf{n}$, so the highlight is small. On a rough surface, the microfacets spread around $\mathbf{n}$. Some of them still match $\mathbf{h}$ when it is far from $\mathbf{n}$, so the highlight is wide.
 
 ```glsl
 // In shader code:
@@ -345,10 +347,9 @@ Light is either reflected (specular) or refracted (diffuse). The Fresnel term te
 
 $$k_d = 1 - F$$
 
-But this is view-dependent. A simpler approximation uses the metallic parameter:
+This is true for dielectrics. Metals need one more factor. They absorb the light that enters them, so they have no diffuse term at all:
 
 ```glsl
-// Metals have no diffuse (all light is reflected)
 vec3 kD = vec3(1.0) - F;    // Diffuse coefficient
 kD *= (1.0 - metallic);      // Metals have no diffuse
 ```
@@ -406,7 +407,11 @@ To maintain realistic materials:
 
 ## Visual Intuition
 
-Let's visualize how these parameters affect appearance.
+Let's visualize how these parameters affect appearance. Our Blinn-Phong shader cannot show it, so this picture comes from the end of **Chapter 37**, where we build the PBR shader:
+
+![Three rows of five spheres: red plastic and gold with growing roughness, and a pale orange row that changes from plastic to metal](../images/37-materials.png)
+
+The rows are the three tables below: a red dielectric and gold with **Roughness** from 0.05 to 1.0, and a row with **Metallic** from 0.0 to 1.0. Several lamps shine on the spheres, and each lamp makes one highlight. The spheres do not reflect the sky yet, so the smooth gold sphere is almost black between its highlights. The words "mirror" and "environment" in the tables need **Chapter 38**.
 
 ### Roughness Progression (Dielectric, metallic=0)
 
@@ -424,7 +429,7 @@ Gold spheres, albedo = (1.0, 0.76, 0.33):
 | Roughness 0.0 | Roughness 0.25 | Roughness 0.5 | Roughness 0.75 | Roughness 1.0 |
 |---------------|----------------|---------------|----------------|---------------|
 | Perfect gold mirror | Jewelry polish | Brushed metal | Satin finish | Rough gold |
-| Environment visible | Environment blurred | Diffuse reflection | Broad highlight | Tinted diffuse |
+| Environment visible | Environment blurred | Blurred, tinted reflection | Broad, tinted highlight | Very wide, tinted highlight, still no diffuse |
 
 ### Metallic Transition
 

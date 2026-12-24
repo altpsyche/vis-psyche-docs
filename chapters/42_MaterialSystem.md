@@ -28,7 +28,6 @@ m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
 - **Duplication**: Every new kind of object needs its own copy of this code
 - **Error-prone**: Miss one uniform? Silent rendering bugs
 - **Inflexible**: Adding a new material property requires editing multiple places
-- **Not scalable**: 1000 objects = 15,000 uniform calls per frame
 
 **The solution**: A **Material System** that:
 1. Encapsulates shader and material parameters together
@@ -95,7 +94,7 @@ Application Code                     GPU
 |-----------|-------------|
 | **Encapsulation** | Hide shader uniform details from application code |
 | **Composition** | Materials compose shader + parameters + textures |
-| **Type Safety** | Compile-time or runtime checks for parameter types |
+| **Type Safety** | The type is stored with the value and checked at run time |
 | **Extensibility** | Easy to add new material types without modifying core |
 | **Performance** | Minimize state changes, sort by material for batching |
 
@@ -326,7 +325,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> We use `std::variant` (C++17) for type-safe parameter storage. This provides compile-time checking while allowing flexible parameter types.
+> We use `std::variant` (C++17) for type-safe parameter storage. The variant remembers which type it holds, so the engine calls the right `glUniform` function. A wrong name or a wrong type is not a compile error. `GetParameter<T>()` checks the type at run time and returns the default value if it does not match.
 
 ---
 
@@ -886,6 +885,8 @@ namespace VizEngine
         }
         else
         {
+            // Clear the slot too, so the old texture is not bound and kept alive
+            SetTexture("u_AlbedoTexture", nullptr, TextureSlots::Albedo);
             m_HasAlbedoTexture = false;
             SetBool("u_UseAlbedoTexture", false);
         }
@@ -901,6 +902,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_NormalTexture", nullptr, TextureSlots::Normal);
             m_HasNormalTexture = false;
             SetBool("u_UseNormalMap", false);
         }
@@ -915,6 +917,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_MetallicRoughnessTexture", nullptr, TextureSlots::MetallicRoughness);
             SetBool("u_UseMetallicRoughnessTexture", false);
         }
     }
@@ -928,6 +931,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_AOTexture", nullptr, TextureSlots::AO);
             SetBool("u_UseAOTexture", false);
         }
     }
@@ -941,6 +945,7 @@ namespace VizEngine
         }
         else
         {
+            SetTexture("u_EmissiveTexture", nullptr, TextureSlots::Emissive);
             SetBool("u_UseEmissiveTexture", false);
         }
     }
@@ -1749,21 +1754,66 @@ The picture is the same as before. That is the goal of a refactoring.
 2. **Test parameter changes**: Modify material properties in ImGui, verify real-time updates
 3. **Test textures**: Ensure albedo textures still apply correctly
 
-For the second test, set **Rotation Speed** to 0, select **Sphere** in the **Scene Objects** panel, and change its material:
+For the second test, set **Rotation Speed** to 0, select **Sphere** in the **Scene Objects** panel, and move **Roughness** and **Metallic**.
 
-| Red color, Roughness 0.15, Metallic 0 | Roughness 0.1, Metallic 1 | Roughness 0.6, Metallic 1 |
-|---|---|---|
-| ![Scene Objects panel beside a glossy orange-red sphere with a small highlight](../images/42-plastic.png) | ![The same sphere as smooth metal, with the horizon of the sky in it](../images/42-metal.png) | ![The same sphere as rough metal: the reflection is one wide soft spot](../images/42-rough-metal.png) |
+### Try the Factory and the Unlit Material
 
-The object, its texture and its shader are the same in all three pictures. Only the values in the panel are different. The red sphere looks like plastic. The smooth metal reflects the sky, and the rough metal shows only a wide soft light. Outlines are off here, so that the edge of the sphere is easy to see.
+The Sandbox uses one `PBRMaterial` for everything. `MaterialFactory`, `UnlitMaterial` and `SceneObject::MaterialRef` are ready for your own projects, but nothing in our scene uses them. A temporary check shows that they work. Add this to `DrawScene()`, directly after `RenderSceneObjects()`:
+
+```cpp
+		// Temporary: draw spheres with materials from the factory
+		auto gold = VizEngine::MaterialFactory::CreateGold();
+		auto chrome = VizEngine::MaterialFactory::CreateChrome();
+		auto plastic = VizEngine::MaterialFactory::CreatePlastic();
+		auto unlit = VizEngine::MaterialFactory::CreateUnlit();
+
+		// The PBR materials share the factory's shader. It needs the camera and the lights as well
+		auto sceneShader = m_DefaultLitShader;
+		m_DefaultLitShader = gold->GetShader();
+		SetupDefaultLitShader();
+
+		float x = -3.6f;
+		for (auto& material : { gold, chrome, plastic })
+		{
+			material->SetIrradianceMap(m_IrradianceMap);
+			material->SetPrefilteredMap(m_PrefilteredMap);
+			material->SetBRDFLUT(m_BRDFLut);
+			material->SetShadowMap(m_ShadowMapDepth);
+			material->SetUseIBL(true);
+			material->Bind();
+
+			glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
+			m_DefaultLitShader->SetMatrix4fv("u_Model", model);
+			m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", glm::mat3(1.0f));
+			renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *m_DefaultLitShader);
+			x += 2.4f;
+		}
+		m_DefaultLitShader = sceneShader;
+
+		// The unlit material needs one matrix and no lights
+		glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
+		unlit->SetColor(glm::vec4(0.8f, 0.2f, 0.2f, 1.0f));
+		unlit->SetMVP(m_Camera.GetProjectionMatrix() * m_Camera.GetViewMatrix() * model);
+		unlit->Bind();
+		renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *unlit->GetShader());
+```
+
+![Four spheres in a row above the scene: gold, chrome that mirrors the sky, shaded red plastic, and a flat red disk](../images/42-factory.png)
+
+From left to right: gold, chrome, plastic, unlit. The last two have the same color. The plastic sphere has a lit side, a dark side and a highlight. The unlit sphere looks like a flat disk, because its shader does not calculate any light. That is useful for debug shapes and light markers.
+
+The check creates its materials in every frame, which is fine for a test. A real project creates them once. Remove the code before you continue.
 
 ### Performance Comparison
 
 | Metric | Before (Manual) | After (Material) |
 |--------|-----------------|------------------|
-| **Uniform calls/object** | ~15 | ~15 (same, but encapsulated) |
+| **Uniform calls/object** | 11 | 18 |
+| **Texture binds/object** | 2 | 6 |
 | **Shader calls in our code** | One per uniform | One `Bind()` |
 | **Texture units** | Chosen at every call | Fixed in the material |
+
+The numbers are for an object with a color texture and a normal map. They are higher now, because `Bind()` also sends the environment maps, the shadow map and the ground color for every object. Before, we set these once per frame. For our small scene the cost does not matter. An engine with thousands of objects sets such shared values once per pass.
 
 > [!NOTE]
 > The Material System doesn't immediately improve GPU performance—it's an **architectural improvement** that enables future optimizations like material sorting and instancing.
@@ -1806,7 +1856,7 @@ The object, its texture and its shader are the same in all three pictures. Only 
 
 ### Callbacks to Previous Chapters
 
-> In **Chapter 37**, we implemented the Cook-Torrance BRDF with manual uniform setup. The Material System now encapsulates all those uniforms (`u_Albedo`, `u_Metallic`, `u_Roughness`, `u_AO`) in a type-safe interface.
+> In **Chapter 37**, we implemented the Cook-Torrance BRDF with manual uniform setup. The Material System now encapsulates all those uniforms (`u_Albedo`, `u_Metallic`, `u_Roughness`, `u_AO`) behind setters with fixed types.
 
 > In **Chapter 38**, we added IBL with irradiance and prefiltered maps. The `PBRMaterial` class provides `SetIrradianceMap()` and `SetPrefilteredMap()` methods that handle cubemap binding. The lower hemisphere fallback (`SetLowerHemisphereColor()`, `SetLowerHemisphereIntensity()`) prevents black reflections on flat metallic surfaces by blending in a color where the environment is darker.
 
@@ -1833,7 +1883,7 @@ The object, its texture and its shader are the same in all three pictures. Only 
 At this point, your engine has:
 
 **Material abstraction** that encapsulates shader + parameters + textures
-**Type-safe parameters** using C++17 `std::variant` for compile-time safety
+**Type-safe parameters** using C++17 `std::variant`, checked at run time
 **PBRMaterial class** pre-configured for metallic-roughness workflow
 **UnlitMaterial class** for debug rendering
 **MaterialFactory** with convenient presets (Gold, Chrome, Plastic)

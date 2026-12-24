@@ -67,8 +67,8 @@ The blend equation controls the **operation** applied between the source and des
 | Equation | Formula | Use Case |
 |----------|---------|----------|
 | `GL_FUNC_ADD` | `Src * SrcFactor + Dst * DstFactor` | Standard blending (default) |
-| `GL_FUNC_SUBTRACT` | `Src * SrcFactor - Dst * DstFactor` | Darkening effects |
-| `GL_FUNC_REVERSE_SUBTRACT` | `Dst * DstFactor - Src * SrcFactor` | Inversion effects |
+| `GL_FUNC_SUBTRACT` | `Src * SrcFactor - Dst * DstFactor` | Inversion effects (white source) |
+| `GL_FUNC_REVERSE_SUBTRACT` | `Dst * DstFactor - Src * SrcFactor` | Darkening effects |
 | `GL_MIN` | `min(Src, Dst)` | Shadow/depth compositing |
 | `GL_MAX` | `max(Src, Dst)` | Light compositing |
 
@@ -89,6 +89,8 @@ If you draw Glass A first, it blends with the (empty) framebuffer. Then Glass B 
 
 This is exactly what we implement in this chapter.
 
+There is one more detail. Even a thin glass pane is a closed box with a front and a back. Nothing hides the back face, because the glass does not write depth. Both faces would blend, one over the other, and glass with an alpha of 0.4 would cover 64% of the background. We therefore draw only the faces that point toward the camera, with the **face culling** from Chapter 32.
+
 > [!NOTE]
 > Order-independent transparency (OIT) techniques exist (weighted blended OIT, depth peeling, linked lists), but they add significant complexity. The painter's algorithm (back-to-front sorting) is the standard approach used by most real-time engines and is what we implement here.
 
@@ -104,6 +106,7 @@ Blending and transparency in VizPsyche spans three layers:
    +-- SetBlendFunc(src, dst)
    +-- SetBlendEquation(mode)
    +-- SetDepthMask(bool)            (from Chapter 32)
+   +-- EnableFaceCulling()           (from Chapter 32)
 
 2. Shader (fragment output)
    +-- FragColor = vec4(result, texColor.a * u_ObjectColor.a)
@@ -320,11 +323,13 @@ Chapter 32 gave us `RenderSceneObjects()`, which draws every object. Let it skip
 +		renderer.EnableBlending();
 +		renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 +		renderer.SetDepthMask(false);  // Test depth, but do not write it
++		renderer.EnableFaceCulling();  // One layer per object: skip the faces on the far side
 +
 +		for (size_t idx : transparentIndices)
 +			RenderSingleObject(m_Scene[idx], renderer);
 +
 +		// Restore default state
++		renderer.DisableFaceCulling();
 +		renderer.SetDepthMask(true);
 +		renderer.DisableBlending();
  	}
@@ -440,19 +445,24 @@ Transparent objects are sorted by their **distance from the camera**. The compar
 renderer.EnableBlending();
 renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 renderer.SetDepthMask(false);  // Don't write to depth buffer
+renderer.EnableFaceCulling();  // Draw only the faces that point toward the camera
 ```
 
-Three state changes are critical here:
+Four state changes are critical here:
 
 1. **`EnableBlending()`** turns on the blend stage so fragments mix with the background
 2. **`SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)`** configures standard alpha blending
 3. **`SetDepthMask(false)`** disables depth **writing** (but depth **testing** stays on)
+4. **`EnableFaceCulling()`** skips the back faces, so each object covers the background only once
 
 The depth mask is the subtle but crucial part. Depth testing remains enabled so that transparent objects are correctly occluded by opaque objects in front of them. But depth writing is disabled so that transparent objects do not occlude each other -- if Glass A is at depth 5 and Glass B is at depth 10, we want both to be visible, not have Glass A's depth reject Glass B.
+
+A flat mesh with only one side, such as `Mesh::CreatePlane()`, is invisible from below while it is transparent. Use a thin box instead, as we do for the glass pane.
 
 ### 5. State Restoration
 
 ```cpp
+renderer.DisableFaceCulling();
 renderer.SetDepthMask(true);
 renderer.DisableBlending();
 ```
@@ -489,6 +499,24 @@ cd ../..
 
 The right picture shows this chapter. The left one needs a temporary change: `RenderTransparentObjects()` runs before `RenderSceneObjects()`, and the glass writes depth. The glass then blends with the clear color, because nothing else is there yet. After that, the depth test rejects everything behind the pane. The outline is turned off in both pictures.
 
+With one pane, the sort has nothing to do. To test it, add a second pane for a moment, below the line that sets `glass.TexturePtr` in `OnCreate()`:
+
+```cpp
+// The name keeps this pane still too. Copy the texture first: Add() can move the first pane in memory
+auto whiteTexture = glass.TexturePtr;
+auto& redPane = m_Scene.Add(m_CubeMesh, "Glass Pane");
+redPane.ObjectTransform.Position = glm::vec3(1.5f, 3.0f, -4.0f);
+redPane.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
+redPane.Color = glm::vec4(0.9f, 0.2f, 0.2f, 0.7f);
+redPane.TexturePtr = whiteTexture;
+```
+
+| Wrong: nearest first | Right: farthest first |
+|---|---|
+| ![A red and a blue pane overlap. The overlap is gray and purple, as if the blue pane were in front](../images/33-near-first.png) | ![The same panes. The overlap is dark red, because the red pane is in front](../images/33-far-first.png) |
+
+The red pane stands in front of the blue one. Look at the area where they overlap, around the duck. On the right it is mostly red, as it should be. For the left picture, the comparison in `RenderTransparentObjects()` is `distA < distB`. The blue pane is then drawn over the red one and looks as if it were in front. Remove the second pane and change the comparison back.
+
 > [!NOTE]
 > In the offscreen preview the glass can look slightly different. Blending also changes the alpha stored in the framebuffer texture, and ImGui uses that alpha when it draws the image.
 
@@ -500,6 +528,7 @@ The right picture shows this chapter. The left one needs a temporary change: `Re
 |---------|-------|----------|
 | **Transparent objects invisible** | Blending not enabled | Ensure `EnableBlending()` is called before drawing transparent objects |
 | **Transparent objects hide each other** | Depth writing enabled during blend pass | Call `SetDepthMask(false)` before the transparent pass |
+| **Glass is much less clear than its alpha says** | Front and back faces both blend | Call `EnableFaceCulling()` before the transparent pass |
 | **Overlapping glass has wrong colors** | Wrong sort order | Sort back-to-front (`distA > distB`, not `<`) |
 | **Transparent objects not occluded by opaque** | Depth testing disabled | Keep `glDepthFunc(GL_LESS)` active; only disable depth *writing* |
 | **Opaque objects drawn with blending** | Forgot to classify or disable blending | Ensure opaque pass runs with blending off; transparent pass re-enables it |
@@ -528,6 +557,7 @@ Disabling depth testing entirely (`glDisable(GL_DEPTH_TEST)`) during the transpa
 Always clean up after the transparent pass:
 
 ```cpp
+renderer.DisableFaceCulling();
 renderer.SetDepthMask(true);
 renderer.DisableBlending();
 ```
@@ -574,6 +604,7 @@ You have:
 - Understood that `defaultlit.shader` already supports alpha via `u_ObjectColor.a` — no shader changes needed
 - Split the scene drawing into two passes: opaque first, then, after the skybox, transparent back-to-front
 - Added back-to-front sorting for transparent objects using the painter's algorithm
+- Used face culling, so that every transparent object covers the background only once
 - Properly managed depth mask state to avoid transparent-on-transparent occlusion errors
 
 Any object in the scene can now be made transparent by setting its `Color.a` below 1.0, either through the ImGui color editor or programmatically.

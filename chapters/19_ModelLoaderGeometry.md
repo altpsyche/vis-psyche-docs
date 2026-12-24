@@ -668,7 +668,7 @@ cd ../..
 
 ![A duck of white marble on the floor, with the wicker cube and the black pyramid behind it](../images/19-duck-geometry.png)
 
-The duck stands between the camera and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is made of marble, because it has no texture of its own yet. Chapter 20 will replace that with the glTF material.
+The camera of this picture is lower and closer than the start position, at (0, 2.3, -8.3). The duck stands between it and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is made of marble, because it has no texture of its own yet. Chapter 20 will replace that with the glTF material.
 
 ---
 
@@ -687,7 +687,7 @@ The loader covers what this book needs, not the whole glTF specification. Three 
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Returns `nullptr` | File not found | Path is relative to the executable, not the project root |
-| Correct shape, flat shading | glTF file missing NORMAL | Regenerate normals in your DCC tool and re-export |
+| Correct shape, flat shading | glTF file missing NORMAL | Regenerate normals in your 3D modeling program (such as Blender or Maya) and export again |
 | Correct shape, all same UV | glTF file missing TEXCOORD_0 | Check export settings in Blender/Maya — enable UV export |
 | Wrong scale | The loader ignores the scale in glTF nodes | Set `ObjectTransform.Scale` (0.01 for centimeter-scale assets) |
 | Load succeeds but `GetMeshCount()` is 0 | All primitives were non-triangle, or their buffers are interleaved | Read the log. Check export: ensure triangulate is enabled |

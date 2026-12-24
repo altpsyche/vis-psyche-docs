@@ -378,11 +378,26 @@ Test the event flow:
 |---|---|
 | ![Sandbox with the panels Engine Stats and Scene Controls. The last line of Engine Stats reads WantCaptureKeyboard: false](../images/26-field-idle.png) | ![The same view with the first Camera Pos number selected for typing. The line now reads WantCaptureKeyboard: true](../images/26-field-typing.png) |
 
-The pictures show why step 3 works. For them, a temporary line in Engine Stats prints `io.WantCaptureKeyboard`. On the left, no field is active, the flag is false, and **F1** reaches the Sandbox. On the right, the first **Camera Pos** number is open for typing. The flag is true, so `UIManager::OnEvent()` marks the key event as `Handled`.
+The pictures show why step 3 works. On the left, no field is active, the flag is false, and **F1** reaches the Sandbox. On the right, the first **Camera Pos** number is open for typing. The flag is true, so `UIManager::OnEvent()` marks the key event as `Handled`.
+
+The last line of the panel is a temporary change. The Sandbox cannot read the flag itself, because only the engine can call ImGui. To see it in your program, declare `bool WantsKeyboard();` in `UIManager.h` and add this to `UIManager.cpp`:
+
+```cpp
+bool UIManager::WantsKeyboard()
+{
+    return ImGui::GetIO().WantCaptureKeyboard;
+}
+```
+
+Then print it in the Engine Stats panel:
+
+```cpp
+uiManager.Text("WantCaptureKeyboard: %s", uiManager.WantsKeyboard() ? "true" : "false");
+```
+
+Remove all three again after the test.
 
 ### Result
-
-![Sandbox with the Engine Stats panel in the top left corner: FPS, delta time, frame number and window size](../images/26-engine-stats.png)
 
 The Engine Stats panel provides visual proof that Part VIII is working:
 
@@ -391,7 +406,7 @@ The Engine Stats panel provides visual proof that Part VIII is working:
 - **Window dimensions**: Real-time event updates on resize
 - **F1 toggle**: Event-driven input without polling
 
-The picture is taken a moment after the start with a fixed time step, so the frame number is small and the frame rate is exactly 60.
+The pictures above are taken a moment after the start with a fixed time step, so the frame number is small and the frame rate is exactly 60.
 
 ---
 

@@ -1069,9 +1069,9 @@ Both pictures use an **IBL Intensity** of 1.0 instead of 0.3, so that the effect
 
 | Blur off | Blur on |
 |---|---|
-| ![Close view of the occlusion texture under the duck, with a pattern of fine dots in the dark area](../images/48-raw.png) | ![The same texture after the blur: the dots are gone, and the edge of the duck is still sharp](../images/48-blurred.png) |
+| ![Enlarged part of the occlusion texture at the foot of the duck: a regular pattern of dark pixels on red](../images/48-raw.png) | ![The same part after the blur: the dots are gone, and the edge of the duck is still sharp](../images/48-blurred.png) |
 
-This is the occlusion texture at the lower edge of the duck, seen from very close. **Samples** is set to 4 here, because the pattern is hard to see with 16. The blur removes the dots, but the edge of the duck stays sharp.
+This is a small part of the occlusion texture, at the foot of the duck in the pictures above. It is 160x120 pixels, enlarged six times without smoothing, so every square is one pixel of the texture. For the same view, open the occlusion texture in the **Texture Viewer** of RenderDoc (**Chapter 12**) and zoom in. **Samples** is set to 4 here, because the pattern is hard to see with 16. The blur removes the dots, but the edge of the duck stays sharp.
 
 ### What does it cost?
 

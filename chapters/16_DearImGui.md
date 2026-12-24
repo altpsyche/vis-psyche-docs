@@ -2,7 +2,7 @@
 
 # Chapter 16: Dear ImGui
 
-Add **Dear ImGui** for debug UI. ImGui is an immediate-mode GUI library.
+Add **Dear ImGui** for debug UI. ImGui is an **immediate-mode** GUI library: our code describes the whole UI again in every frame. We do not create button or slider objects and keep them. A call such as `ImGui::Button("Reset")` draws the button, and returns `true` in the frame when it is clicked.
 
 ---
 

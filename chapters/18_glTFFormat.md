@@ -6,6 +6,56 @@ Add **tinygltf** to load 3D models in the glTF format. This chapter covers the f
 
 ---
 
+## Understanding glTF
+
+glTF (GL Transmission Format) is an open standard for 3D models.
+
+### File Types
+
+| Extension | Description |
+|-----------|-------------|
+| `.gltf` | JSON text + external binary/textures |
+| `.glb` | Single binary file (embedded data) |
+
+### Structure
+
+```
+glTF Document
+├── scenes[]         ← Scene hierarchy
+├── nodes[]          ← Transform nodes
+├── meshes[]         ← Geometry data
+│   └── primitives[] ← Draw calls
+├── materials[]      ← Material definitions
+├── textures[]       ← Texture references
+├── images[]         ← Image data
+├── accessors[]      ← Data layout descriptions
+├── bufferViews[]    ← Buffer chunks
+└── buffers[]        ← Raw binary data
+```
+
+### Key Concepts
+
+**Accessor** — Describes how to read data:
+- Type (SCALAR, VEC2, VEC3, VEC4)
+- Component type (FLOAT, UNSIGNED_INT, etc.)
+- Count
+- Byte offset
+
+**BufferView** — Points to a range within a buffer
+
+**Primitive** — A single draw call with:
+- Vertex attributes (POSITION, NORMAL, TEXCOORD_0)
+- Index accessor
+- Material index
+
+The Khronos sample repository, where our textures come from, has models too. One of them is a duck. Its `.gltf` file is [Models/Duck/glTF/Duck.gltf](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/Duck/glTF/Duck.gltf). It is JSON text, so you can read it in an editor:
+
+![Editor with Duck.gltf open at the meshes and accessors, beside the files Duck0.bin and DuckCM.png](../images/18-gltf.png)
+
+The one primitive names an accessor for each vertex attribute, and `"indices": 0` points to the first accessor. That accessor describes 12636 indices, and `"bufferView": 0` says where they are in `Duck0.bin`. Component type 5123 is `UNSIGNED_SHORT`. The texture is a separate file, `DuckCM.png`.
+
+---
+
 ## Adding tinygltf
 
 ### Step 1: Add Submodule
@@ -64,14 +114,14 @@ tinygltf is header-only but needs implementation defines in one file.
 
 ### Step 4: Get a Sample Model
 
-The next chapters load `Duck.glb`, a textured model from the Khronos glTF sample repository, where our textures come from. If you added that repository as a submodule in **Chapter 11**, you already have it. Otherwise download it:
+The next chapters load the same duck from `Duck.glb`, the version with everything in one file. If you added that repository as a submodule in **Chapter 11**, you already have it. Otherwise download it:
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/Duck/glTF-Binary/Duck.glb
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/Duck/glTF-Binary/Duck.glb
 ```
 
 Good starter models, each with a single mesh:
@@ -105,56 +155,6 @@ cmake --build build
 ```
 
 The program looks the same as before. After the build, `Duck.glb` is in the `assets` folder next to the executable.
-
----
-
-## Understanding glTF
-
-glTF (GL Transmission Format) is an open standard for 3D models.
-
-### File Types
-
-| Extension | Description |
-|-----------|-------------|
-| `.gltf` | JSON text + external binary/textures |
-| `.glb` | Single binary file (embedded data) |
-
-### Structure
-
-```
-glTF Document
-├── scenes[]         ← Scene hierarchy
-├── nodes[]          ← Transform nodes
-├── meshes[]         ← Geometry data
-│   └── primitives[] ← Draw calls
-├── materials[]      ← Material definitions
-├── textures[]       ← Texture references
-├── images[]         ← Image data
-├── accessors[]      ← Data layout descriptions
-├── bufferViews[]    ← Buffer chunks
-└── buffers[]        ← Raw binary data
-```
-
-### Key Concepts
-
-**Accessor** — Describes how to read data:
-- Type (SCALAR, VEC2, VEC3, VEC4)
-- Component type (FLOAT, UNSIGNED_INT, etc.)
-- Count
-- Byte offset
-
-**BufferView** — Points to a range within a buffer
-
-**Primitive** — A single draw call with:
-- Vertex attributes (POSITION, NORMAL, TEXCOORD_0)
-- Index accessor
-- Material index
-
-The sample repository also has the duck as a `.gltf` file, in `Models/Duck/glTF/`. It is JSON text, so you can read it in an editor:
-
-![Editor with Duck.gltf open at the meshes and accessors, beside the files Duck0.bin and DuckCM.png](../images/18-gltf.png)
-
-The one primitive names an accessor for each vertex attribute, and `"indices": 0` points to the first accessor. That accessor describes 12636 indices, and `"bufferView": 0` says where they are in `Duck0.bin`. Component type 5123 is `UNSIGNED_SHORT`. The texture is a separate file, `DuckCM.png`.
 
 ---
 

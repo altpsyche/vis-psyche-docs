@@ -30,7 +30,7 @@ FRAMES = {
     "12-draw-call": ("12-clear-color", 1200, 800),
     "35-instanced-call": ("35-instancing", 1200, 800),
     "43-passes": ("43-scene-renderer", 1200, 960),
-    "44-light-buffer": ("44-point-lights-on", 1200, 640),
+    "44-light-buffer": ("44-cubes-after", 1200, 640),
 }
 
 

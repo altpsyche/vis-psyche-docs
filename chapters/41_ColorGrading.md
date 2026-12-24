@@ -17,7 +17,7 @@ In **Chapter 40**, we implemented the bloom effect, adding realistic glow to bri
 This chapter completes our post-processing pipeline by adding:
 - **3D LUT (Look-Up Table)** support for pre-baked color transformations
 - **Parametric controls** for real-time color adjustments (saturation, contrast, brightness)
-- **Artist-friendly workflow** using familiar tools like Photoshop or DaVinci Resolve
+- **A format that artists know**: Photoshop and DaVinci Resolve can also work with LUTs. We build our LUTs in code and do not write a file loader
 
 ### What We're Building
 
@@ -102,7 +102,7 @@ LUT[r][g][b] = vec3(red, green, blue);  // Identity mapping
 2. **Load into Photoshop/DaVinci Resolve**
 3. **Apply color adjustments**: Curves, levels, saturation, hue shifts
 4. **Export modified LUT**
-5. **Import into engine**
+5. **Import into engine**: this needs a loader for the file, which this book does not build. Our LUTs come from code
 
 **Advantage**: Artists use familiar color grading tools (Photoshop, DaVinci Resolve) instead of programming shader code.
 
@@ -561,11 +561,62 @@ These controls are applied **before** the LUT, allowing artists to quickly exper
  		m_HDREnabled = CreateHDRFramebuffer(m_WindowWidth, m_WindowHeight);
  		CreateBloom();
 +
-+		// Neutral color grading LUT (16x16x16)
-+		m_ColorGradingLUT = VizEngine::Texture3D::CreateNeutralLUT(16);
++		// Color grading LUT
++		m_ColorGradingLUT = CreateTealOrangeLUT();
 
  		// =========================================================================
 ```
+
+### The LUT Itself
+
+A neutral LUT returns every color unchanged, so it cannot show us that the lookup works. We fill a LUT with our own colors instead. This one gives dark colors a teal tint and bright colors an orange tint, a look that many films use:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			std::max(m_WindowHeight / 2, 1)
+ 		);
+ 	}
+
++	// A small color grading LUT: dark colors turn toward teal, bright colors toward orange
++	static std::unique_ptr<VizEngine::Texture3D> CreateTealOrangeLUT()
++	{
++		const int size = 16;
++		const glm::vec3 shadowTint(0.50f, 1.05f, 1.25f);
++		const glm::vec3 lightTint(1.20f, 1.00f, 0.75f);
++
++		std::vector<float> data;
++		data.reserve(size * size * size * 3);
++
++		// Same order as CreateNeutralLUT(): red changes fastest, then green, then blue
++		for (int b = 0; b < size; ++b)
++		{
++			for (int g = 0; g < size; ++g)
++			{
++				for (int r = 0; r < size; ++r)
++				{
++					glm::vec3 color = glm::vec3(r, g, b) / static_cast<float>(size - 1);
++					float luminance = glm::dot(color, glm::vec3(0.2126f, 0.7152f, 0.0722f));
++
++					// sqrt: the LUT works on linear colors, where most of the picture is below 0.3
++					color *= glm::mix(shadowTint, lightTint, std::sqrt(luminance));
++					color = glm::clamp(color, 0.0f, 1.0f);
++
++					data.push_back(color.r);
++					data.push_back(color.g);
++					data.push_back(color.b);
++				}
++			}
++		}
++
++		return std::make_unique<VizEngine::Texture3D>(size, size, size, data.data());
++	}
++
+ 	// Create a grid of instanced cubes
+ 	void SetupInstancingDemo()
+```
+
+Each entry starts as the neutral color, then the tint changes it. An artist does the same in Photoshop or DaVinci Resolve and exports the result as a file. Our engine has no loader for such files, so we compute the table in code.
 
 ### OnRender(): Set the Color Grading Uniforms
 
@@ -689,9 +740,14 @@ Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic
 Each picture changes one slider, and the others keep their default values. Compare them with the picture with default values in Step 5. Contrast makes the dark sides of the cube nearly black. Brightness adds the same amount everywhere, so black becomes gray.
 
 **LUT verification**:
-1. **Disable LUT** (`m_EnableColorGrading = false`): Should see only parametric effects
-2. **Enable LUT with neutral** (`m_EnableColorGrading = true`): No visible change (identity mapping)
-3. **LUT Contribution = 0.5**: Should blend 50% between original and LUT
+1. **Enable Color Grading** off: only the parametric sliders have an effect
+2. **Enable Color Grading** on: the sunlit floor turns to a warm cream color, while the shadows and the dark parts of the sky turn colder and bluer
+3. **LUT Contribution** 0.5: half of the effect
+4. **Neutral LUT**: replace `CreateTealOrangeLUT()` with `VizEngine::Texture3D::CreateNeutralLUT(16)` for a moment. Now the checkbox must not change the picture. If it does, the texture coordinates in the shader are wrong.
+
+| LUT off | LUT on |
+|---|---|
+| ![The scene with its normal colors](../images/41-before.png) | ![The same view with the LUT: the sunlit floor is cream-colored, and the shadows, the glass and the dark clouds are bluer](../images/41-lut.png) |
 
 ---
 
@@ -715,7 +771,7 @@ Each picture changes one slider, and the others keep their default values. Compa
 | **Color grading too strong** | LUT contribution = 1.0 with extreme LUT | Lower `u_LUTContribution` (try 0.5-0.8) |
 | **Washed out colors** | Contrast too low or saturation = 0 | Reset parametric controls to neutral |
 | **No effect visible** | Applied before tone mapping | Ensure color grading is after tone mapping |
-| **LUT not loading** | Wrong texture format or binding | Check `glTexImage3D` parameters |
+| **LUT has no effect or wrong colors** | Wrong texture format or binding | Check `glTexImage3D` parameters |
 
 ---
 
@@ -749,7 +805,7 @@ Each picture changes one slider, and the others keep their default values. Compa
 ### Color Grading Configuration
 
 1. **LDR space only**: Apply after tone mapping, never before.
-2. **Artist workflow**: Export neutral LUT, grade in Photoshop/DaVinci, import result.
+2. **Artist workflow**: Export neutral LUT, grade in Photoshop/DaVinci, import result. The import needs a file loader, which this book does not build.
 3. **Blend factor**: Allow artists to dial down LUT intensity (`u_LUTContribution < 1.0`).
 4. **Multiple LUTs**: Load different LUTs for different scenes/moods, crossfade between them.
 5. **Parametric as preview**: Use parametric controls for quick iteration, bake into LUT for final quality.
@@ -773,7 +829,7 @@ At this point, your engine has **complete post-processing**:
 **Parametric color controls** (saturation, contrast, brightness)  
 **Complete post-processing pipeline**: Scene → HDR → Bloom → Tone Map → Color Grade → sRGB  
 **Modular architecture**: Each effect is independent and toggle-able  
-**Artist-friendly workflow**: Use Photoshop/DaVinci for LUT creation  
+**Your own LUTs**: Computed in code. Files from Photoshop or DaVinci Resolve need a loader, which we did not build  
 
 Combined with Chapter 40's bloom implementation, you now have:
 

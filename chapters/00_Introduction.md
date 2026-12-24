@@ -15,7 +15,7 @@ This book takes you from an empty folder to a working engine capable of:
 - Interactive camera controls
 - Real-time debug UI
 
-![The finished scene: a yellow duck behind a wicker cube, a black pyramid with a copper pattern, a gold sphere and a metal water bottle on a marble floor, with a blue glass pane above them](../images/00-finished-scene.png)
+![The finished scene: a yellow duck behind a wicker cube, a black pyramid with a copper pattern, a gold sphere and a metal water bottle on a marble floor, with a tall blue glass pane in front of the pyramid](../images/00-finished-scene.png)
 
 This is the scene after Chapter 48, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, and the transparent glass.
 
@@ -111,8 +111,9 @@ If you're missing any of these, **Chapter 1** walks through installation.
 Each chapter:
 1. Explains the **concepts**
 2. Shows **complete, copy-paste ready** code
-3. Ends with a **milestone** you can verify
-4. Lists **common pitfalls** and solutions
+3. Ends with a program that you can build and run
+
+Most chapters also have a list of **common issues** with their solutions, and a **milestone** that sums up what you have.
 
 **Build and test after every chapter.** Don't skip ahead—each chapter builds on the previous.
 
@@ -315,6 +316,10 @@ cmake --build build --config Debug
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ```
+
+### Pictures
+
+The pictures come from the program as it is at the end of the chapter, or from a small change that the text shows. They are taken in a window of 960 x 720 pixels. Your window has a different shape, so you see more or less at the sides. Some pictures also move the camera closer to the topic of the chapter.
 
 ### Callouts
 

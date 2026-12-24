@@ -17,7 +17,7 @@ Until now, we have relied on OpenGL's default depth function (`GL_LESS`). `glEna
 - **Object outlines** require the stencil buffer to mask where a selected object was drawn.
 - **Double-sided geometry** (foliage, cloth) needs face culling disabled selectively.
 
-In this chapter, you will add depth function control, stencil buffer operations, and face culling to the `Renderer` class. Then you will combine them to implement **stencil-based object outlines** -- a technique used in almost every 3D editor and many games for selection highlighting.
+In this chapter, you will add depth function control, stencil buffer operations, and face culling to the `Renderer` class. Then you will use the depth and stencil methods to implement **stencil-based object outlines** -- a technique used in almost every 3D editor and many games for selection highlighting.
 
 ### What You Will Learn
 
@@ -28,7 +28,7 @@ In this chapter, you will add depth function control, stencil buffer operations,
 | **Stencil buffer** | Per-pixel integer mask for advanced fragment tests |
 | **Stencil function & operations** | Define how the stencil test passes and what happens to the buffer |
 | **Face culling** | Skip invisible back-facing triangles for performance |
-| **Stencil outlines** | Practical technique combining all of the above |
+| **Stencil outlines** | Practical technique that combines depth and stencil state |
 
 ---
 
@@ -157,7 +157,7 @@ Front face (CCW):        Back face (CW):
 > Disable face culling for thin geometry like leaves, cloth, or decals that are visible from both sides. Enable it for solid meshes (cubes, characters, buildings) to improve performance.
 
 > [!NOTE]
-> Culling is off by default, and we leave it off in the Sandbox. It only works if every mesh has the correct winding. All our own meshes are counter-clockwise when seen from outside, but a loaded model may not be.
+> Culling is off by default, and nothing in this chapter turns it on. It only works if every mesh has the correct winding. All our own meshes are counter-clockwise when seen from outside, but a loaded model may not be. Chapter 33 uses culling for transparent objects, where drawing the back faces gives a wrong result.
 
 ---
 
@@ -477,7 +477,7 @@ A few things to note about this shader:
 
 ## Step 4: SandboxApp Integration -- Stencil Outline Algorithm
 
-Now we combine everything into a practical rendering technique. The **stencil outline algorithm** highlights a selected object by drawing a colored border around it. It works in two passes:
+Now we combine the depth and stencil methods into a practical rendering technique. The **stencil outline algorithm** highlights a selected object by drawing a colored border around it. It works in two passes:
 
 ### The Algorithm
 

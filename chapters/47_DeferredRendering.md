@@ -75,7 +75,7 @@ vec4 worldPos = u_InvViewProjection * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
 worldPos /= worldPos.w;
 ```
 
-`uv` and `depth` are in the range 0 to 1, and `* 2.0 - 1.0` brings them to clip space. The division by `w` undoes the perspective.
+`uv` and `depth` are in the range 0 to 1, and `* 2.0 - 1.0` brings them to normalized device coordinates, the range from -1 to 1 (**Chapter 7**). The division by `w` undoes the perspective.
 
 ### Reading depth without a feedback loop
 
@@ -2114,7 +2114,6 @@ namespace VizEngine
 +			passData.TargetColor = m_HDRColorTexture;
 +			passData.TargetDepthStencil = m_HDRDepthTexture;
  			passData.Material = m_PBRMaterial;
- 			passData.DefaultLitShader = m_DefaultLitShader;
  			passData.InstancedShader = m_InstancedShader;
 ...
  			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
@@ -2212,7 +2211,7 @@ cd ../..
 6. **Select an object.** The outline is still there, because the geometry pass writes the shared depth buffer.
 7. **Resize the window.** The scene and the G-Buffer panel follow.
 
-The panel shows the four textures in a small size. Here they are in full size:
+The panel shows the four textures in a small size. RenderDoc (**Chapter 12**) shows them in full size: capture a frame, select the lighting pass, and open its inputs in the **Texture Viewer**. Here they are:
 
 | Albedo | World normals |
 |---|---|
@@ -2222,7 +2221,7 @@ The panel shows the four textures in a small size. Here they are in full size:
 |---|---|
 | ![The same view in strong colors: green ground, yellow duck, turquoise sphere and bottle](../images/47-material.png) | ![Black picture with small blue digits: 2:10 pm and 61 degrees](../images/47-emissive.png) |
 
-The glass pane is in none of them. In the material texture, metal is turquoise, because its blue channel is full: the sphere, the body of the bottle and the pattern on the pyramid. The duck is yellow, which means rough, open and not metal. The emissive picture uses another camera, close to the display of the Water Bottle. From the first camera, the digits would be only a few pixels wide.
+The glass pane is in none of them. In the material texture, metal is turquoise, because its blue channel is full: the sphere, the body of the bottle and the pattern on the pyramid. The duck is yellow, which means rough, open and not metal. The emissive picture uses another camera, close to the display of the Water Bottle, and the bottle is turned to another angle. From the first camera, the digits would be only a few pixels wide.
 
 ![The finished picture from Deferred: the same scene with light, shadows, reflections, the sky and the glass pane](../images/47-final.png)
 

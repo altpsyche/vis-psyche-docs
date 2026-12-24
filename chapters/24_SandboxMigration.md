@@ -22,6 +22,16 @@ The key changes:
 
 ## Step 1: Update SandboxApp.cpp
 
+This is one long file, but most of it is the code of Chapter 22 in a new place. Read it hook by hook:
+
+| Part | From Chapter 22 | New |
+|------|-----------------|-----|
+| `OnCreate()` | Meshes, textures, scene, duck, light, camera, shader | The duck's mesh and material are kept, so that a button can add more ducks |
+| `OnUpdate()` | Camera controller and rotation | The rotation speed is a variable, for the slider |
+| `OnRender()` | Light uniforms and `Scene::Render()` | Nothing |
+| `OnImGuiRender()` | The controls of the **Inspector** and the camera position | A list of all objects, buttons to add and delete them, and the panels **Lighting** and **Scene Controls** |
+| Members | The local variables of `Run()` | `m_SelectedObject` and `m_NextObjectID` |
+
 **Replace `Sandbox/src/SandboxApp.cpp`:**
 
 ```cpp
@@ -382,10 +392,13 @@ std::unique_ptr<VizEngine::Application> VizEngine::CreateApplication(VizEngine::
 }
 ```
 
-Two details to know:
+Some details to know:
 
 - **The camera has moved back.** It stands at (0, 6, -15) and looks along +Z, slightly down. The duck is now twice as large and stands behind the pyramid and the cube.
 - **New objects get a number that is never used again.** ImGui identifies a `Selectable` by its label, so two objects with the same name would react as one.
+- **The mesh functions return a `unique_ptr`.** `release()` takes the mesh out of it, and the `shared_ptr` becomes the new owner. The direct assignment from Chapter 22 does the same.
+- **`m_Marble`, `m_Damask` and `m_Wicker` are `Material` objects from Chapter 20.** Each one holds a single texture for now. Later chapters add more maps of the same surface.
+- **The ground must stay at index 0.** `OnUpdate()` skips this index. If you delete the ground, the pyramid moves to index 0 and stops turning.
 
 ---
 
@@ -464,7 +477,7 @@ float dt = engine.GetDeltaTime();
 |---------|-------|----------|
 | Crash in constructor | Accessing Engine before init | Move code to `OnCreate()` |
 | `imgui.h` not found | Direct `ImGui::` calls | Use `UIManager` wrappers |
-| Missing textures | Path relative to working dir | Use `resources/` paths |
+| Missing textures | Wrong path or working directory | Start the program from its own folder. Textures are in `assets/`, shaders in `resources/` |
 | Objects not rotating | Wrong index in loop | Skip ground plane at index 0 |
 
 ---

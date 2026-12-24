@@ -23,7 +23,6 @@ CH26_TYPING = State("26", changes=(FLAGS, SHOW_FLAGS, DECLARE, TYPE), setup=CH26
 PANELS = {"Engine Stats": (12, 12, 250, 150), "Scene Controls": (12, 540, 330, 165)}
 
 SHOTS = [
-    Shot("26-engine-stats", CH26, SCENE_26, "", {"Engine Stats": (12, 12, 250, 135)}),
     Shot("26-field-idle", CH26_IDLE, SCENE_26, "", PANELS),
     Shot("26-field-typing", CH26_TYPING, SCENE_26, "", PANELS),
 ]

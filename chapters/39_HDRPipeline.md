@@ -366,6 +366,8 @@ vec3 Uncharted2ToneMapping(vec3 color)
 
 **Source**: John Hable, "Filmic Tonemapping Operators" (GDC 2010)
 
+Hable's published code also multiplies the color by an exposure bias of 2.0 before the curve. We leave it out, because we have our own **Exposure** setting. So this operator gives a darker picture than the others at the same exposure. Set **Exposure** to 2.0 to get his result.
+
 ---
 
 ### Operator Comparison
@@ -1313,7 +1315,7 @@ Test each operator with the same scene:
 
 ![Uncharted 2: the darkest picture, with a strong orange and pink sky](../images/39-uncharted2.png)
 
-The last picture is Uncharted 2. All five use the default settings: **Exposure** 1.0, **White Point** 4.0 and **Gamma** 2.2. Compare the sky and the dark sides of the objects. Reinhard Extended and Exposure turn the brightest part of the sky white. ACES has the darkest shadow sides, and its bright colors are pale. Uncharted 2 keeps the most color in the sky, but the whole picture is darker.
+The last picture is Uncharted 2. All five use the default settings: **Exposure** 1.0, **White Point** 4.0 and **Gamma** 2.2. Compare the sky and the dark sides of the objects. Reinhard Extended and Exposure turn the brightest part of the sky white. ACES has the darkest shadow sides, and its bright colors are pale. Uncharted 2 keeps the most color in the sky, but the whole picture is darker, because we left out Hable's exposure bias of 2.0.
 
 **Exposure Sweep**:
 
@@ -1337,7 +1339,13 @@ All three pictures use ACES. With 0.5, the sky shows the most color, but the dar
 
 **Resize Check**: Resize the window. The picture must stay sharp and fill the window, and the log shows the new framebuffer size.
 
-**Performance Check**: Compare the frame time in the **Engine Stats** panel before and after this chapter. The tone mapping pass should add less than 1 ms.
+**Performance Check**: With VSync, the frame time only shows the refresh rate of your display. For this test, turn VSync off in `CreateApplication()` in `SandboxApp.cpp`:
+
+```cpp
+config.VSync = false;
+```
+
+Compare the frame time in the **Engine Stats** panel before and after this chapter, in a build with the same settings. The tone mapping pass should add less than 1 ms. Remove the line afterwards.
 
 **Memory Usage**: The panel shows the size of the color buffer. For 1920×1080 it is about 12 MB.
 

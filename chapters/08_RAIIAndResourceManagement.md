@@ -58,7 +58,7 @@ private:
 };
 ```
 
-When the object goes out of scope, the destructor runs automatically—even if an exception is thrown.
+When the object goes out of scope, the destructor runs automatically. This also happens when an exception leaves the scope, as long as something catches the exception further up.
 
 ---
 
@@ -276,7 +276,7 @@ void RenderScene()
 }  // vbo and ibo automatically deleted here
 ```
 
-Even if an exception is thrown, destructors run and resources are freed.
+If an exception is thrown here, the destructors of `vbo` and `ibo` run on the way to the `catch` block that handles it. If nothing catches the exception, the program ends at once, and C++ does not promise that any destructor runs.
 
 ---
 

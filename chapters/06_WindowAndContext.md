@@ -2,7 +2,7 @@
 
 # Chapter 6: Window & Context
 
-Refactor the OpenGL window setup from `Application.cpp` into a dedicated `GLFWManager` class. This separation makes the code cleaner and prepares for future features like resize callbacks.
+Refactor the OpenGL window setup from `Application.cpp` into a dedicated `GLFWManager` class. This separation makes the code cleaner and gives the callbacks for keys and window size a place of their own.
 
 ---
 
@@ -398,6 +398,9 @@ namespace VizEngine
 ```
 
 > [!NOTE]
+> `glEnable(GL_DEPTH_TEST)` tells OpenGL to keep the nearest surface where several overlap. The window is still empty, so it changes nothing yet. **Chapter 13** draws the first solid object and shows what the depth test does.
+
+> [!NOTE]
 > `Application::Run` returns `int` to allow error codes. The constructor of `GLFWManager` handles all initialization—no separate `Init()` call needed.
 
 > [!NOTE]
@@ -430,15 +433,27 @@ cmake --build build
 [HH:MM:SS] [VizPsyche] [trace] OpenGL debug output enabled
 ```
 
-Window displays. Press Escape to close.
-
-![Empty dark blue window with the title VizPsyche Engine](../images/06-window.png)
-
-The window is still empty, but its title is now `VizPsyche Engine`.
+An empty dark blue window with the title `VizPsyche Engine` opens. Press Escape to close it.
 
 ![Terminal with the log: the created window, the OpenGL version, a pressed key and the shutdown](../images/06-log.png)
 
 The log shows the OpenGL version of your driver. The line `Key pressed: 256` comes from the new `KeyCallback`: 256 is the GLFW number of the Escape key.
+
+### Test the Error Output
+
+A correct program gives no OpenGL errors, so make one on purpose. Add this line for a moment, after `ErrorHandling::HandleErrors();`:
+
+```cpp
+glEnable(GL_TRIANGLES);  // Wrong: GL_TRIANGLES is not a feature
+```
+
+Build and run again:
+
+![Terminal with the line OpenGL debug output enabled, and a red error line about GL_INVALID_ENUM below it](../images/06-gl-error.png)
+
+The call itself returns nothing, and the program goes on. Only the debug callback tells us about the mistake. The numbers are the arguments of `GLDebugCallback`: 33356 is `GL_DEBUG_TYPE_ERROR`, and 1280 is `GL_INVALID_ENUM`. The rest is the message of the driver, so yours can use other words.
+
+Remove the line again before you continue.
 
 ---
 

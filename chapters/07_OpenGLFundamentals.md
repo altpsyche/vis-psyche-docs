@@ -184,7 +184,7 @@ void main()
 
 ### Fragment Shader
 
-Runs once per pixel. Main job: determine the final color.
+Runs once per fragment. Main job: determine the color of that fragment. Where triangles overlap, one pixel gets several fragments.
 
 ```glsl
 #version 460 core
@@ -270,6 +270,15 @@ flowchart TB
     ndc -->|"Viewport transform (done by the GPU)"| screen
 ```
 
+### The Fourth Component: w
+
+A position has three coordinates, but the shader writes four: `vec4(aPos, 1.0)`. The fourth one is called **w**, and a position with a w is in **homogeneous coordinates**. It is there for two reasons:
+
+- A 4x4 matrix can move a point only if the point has a w of 1. With a w of 0 the matrix rotates and scales, but does not move. That is right for directions.
+- The projection matrix writes the distance in front of the camera into w. The GPU then divides x, y and z by w. A point that is twice as far away lands at half the distance from the center of the screen, so far objects look smaller.
+
+### The MVP Matrix
+
 The **MVP matrix** combines all three transformations:
 
 ```cpp
@@ -279,6 +288,8 @@ glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0
 
 glm::mat4 MVP = projection * view * model;  // Order matters!
 ```
+
+The last two values of `glm::perspective` are the **near plane** and the **far plane**. The camera sees only what is between these two distances, here from 0.1 to 100 units. OpenGL cuts away everything closer or farther.
 
 ---
 

@@ -469,7 +469,7 @@ The pattern is the same for every factory method: define geometry as before, cal
 
 ## Step 5: Update the glTF Loader
 
-The glTF format supports an optional `TANGENT` attribute. When present, it is stored as a **vec4** where `xyz` is the tangent direction and `w` is the handedness sign (+1 or -1) used to reconstruct the bitangent. When absent, we compute tangents ourselves using the same algorithm as the factory methods.
+The glTF format supports an optional `TANGENT` attribute. When present, it is stored as a **vec4** where `xyz` is the tangent direction and `w` is the handedness sign (+1 or -1) used to reconstruct the bitangent. When absent, we compute tangents ourselves, almost as in the factory methods.
 
 ### Loading the TANGENT Attribute
 
@@ -526,7 +526,7 @@ When tangent data is available from glTF, the bitangent is reconstructed from th
 
 ### Fallback: Compute Tangents When Not Provided
 
-Many glTF files do not include pre-computed tangent data. In that case, we apply the same edge/deltaUV algorithm used by the factory methods:
+Many glTF files do not include pre-computed tangent data. In that case, we use the edge/deltaUV method of the factory methods, but without the handedness test:
 
 **Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
@@ -592,7 +592,9 @@ Many glTF files do not include pre-computed tangent data. In that case, we apply
 ```
 
 > [!TIP]
-> The fallback tangent computation in the glTF loader only computes tangents (not bitangents) during the per-triangle pass. The bitangent is `cross(N, T)`, as if the handedness were +1. This is right for the usual, not mirrored UV mapping. A model with mirrored UVs and a normal map should bring its own `TANGENT` data.
+> **Do not call `ComputeTangents()` here.** The texture constructor for files flips the image, so on our own meshes V points up. The images inside a glTF file are not flipped, so on a model V points down. `ComputeTangents()` compares the bitangent with the direction of V. On a model it would see every normal UV mapping as mirrored, turn the bitangent around, and all bumps would look like dents.
+>
+> The green channel of a normal map means "up in the image", and `cross(N, T)` points up in the image if the mapping is not mirrored. So the loader takes `cross(N, T)` as it is. A model with mirrored UVs and a normal map should bring its own `TANGENT` data.
 
 ---
 
@@ -804,10 +806,10 @@ Download the normal maps of the marble, the damask and the wicker. We also take 
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
 
 # Linux
-curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
 ```
 
 The build copies the folders of the first three sets already. Add the fourth:
@@ -880,6 +882,20 @@ Create the sphere mesh and load the maps in `OnCreate()`. Then give each object 
  	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
 ```
 
+The buttons that add objects use the same textures, so they need the normal maps too:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
+ 			newObj.TexturePtr = m_Damask.BaseColorTexture;
++			newObj.NormalTexturePtr = m_Damask.NormalTexture;
+...
+ 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
+ 			newObj.TexturePtr = m_Wicker.BaseColorTexture;
++			newObj.NormalTexturePtr = m_Wicker.NormalTexture;
+```
+
 A checkbox in the **OpenGL Essentials** panel lets us compare:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
@@ -924,6 +940,12 @@ cd ../..
 | ![Wicker cube with flat sides, like a printed photo](../images/34-normal-maps-off.png) | ![The same cube with round strands, each with its own highlight and shadow side](../images/34-normal-maps-on.png) |
 
 Both pictures use the same meshes and the same light. Only the **Enable Normal Maps** checkbox is different. **Enable Outlines** is off in both, so that the outline of the ground does not cross the picture.
+
+| Normal maps off | Normal maps on |
+|---|---|
+| ![Gold sphere from close by: it is smooth, and its highlight is a round white spot](../images/34-sphere-off.png) | ![The same sphere with fine creases: the edge of the highlight is torn, and thin lines catch the light](../images/34-sphere-on.png) |
+
+This is the gold sphere, seen from above and very close. On a sphere, the tangent frame is different at every vertex. The creases catch the light on the same side everywhere, and no triangle edges are visible, so the frames are correct.
 
 ---
 

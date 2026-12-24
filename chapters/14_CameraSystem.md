@@ -19,7 +19,7 @@ Transforms world space → camera space. Created using:
 Transforms camera space → clip space. We use **perspective projection**:
 - Field of view (FOV)
 - Aspect ratio
-- Near/far planes
+- Near/far planes: the camera sees only what is between these two distances (**Chapter 7**). A near plane that is very close to 0 makes the depth test less exact for far objects, so we use `0.1f` and `100.0f`
 
 ---
 
@@ -381,7 +381,7 @@ float degrees = glm::degrees(radians);
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| Nothing visible | Camera inside or in front of the object | Move camera back (decrease Z) |
+| Nothing visible | Camera inside the object or past it | Move camera back (decrease Z) |
 | Camera flips | Pitch > ~89° | Clamp pitch to ±1.5 radians |
 | Movement too fast | Not using deltaTime | Multiply speed by deltaTime |
 

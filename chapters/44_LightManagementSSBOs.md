@@ -1002,13 +1002,13 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
      };
 ```
 
-With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color))` adds one light in one line. Note that it stores 80% of the color as `Diffuse`. The Sandbox sets `Diffuse` directly, because it wants the exact value.
+With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color))` adds one light in one line. This constructor is optional. It stores 80% of the color as `Diffuse`, and the Sandbox sets `Diffuse` directly, because it wants the exact value. Only the check in **Step 9** uses it.
 
-| Point lights at intensity 0 | Point lights at intensity 3 |
+| Sun off, point lights at intensity 0 | Sun off, point lights at intensity 10 |
 |---|---|
-| ![The scene from behind: the ground in the shadow and the dark sides of the objects have a blue-gray color](../images/44-point-lights-off.png) | ![The same view with point lights: the shadows are lighter, and the pattern of the pyramid is easy to see](../images/44-point-lights-on.png) |
+| ![The scene from behind without sun and point lights: the ground, the duck and the cube are dark and evenly lit](../images/44-point-lights-off.png) | ![The same view with point lights: the marble is almost white, and the duck and the cube are much brighter](../images/44-point-lights-on.png) |
 
-You can take the same pictures after **Step 9**, when the project builds again. The camera is behind the scene, where the point lights are. The sun makes the shadows, and the four point lights make them lighter. Look at the shadow of the duck and at the pattern on the pyramid.
+You can take the same pictures after **Step 9**, when the project builds again. Set **Sun Intensity** to 0 in the **Lighting** panel, and then change **Intensity** from 0 to 10. With the sun at its normal brightness, the four lights are hard to see. Without it, only the light from the sky is left, as in the left picture. There are no shadows in either picture, because only the sun casts them. The camera is behind the scene, where the point lights are.
 
 RenderDoc (**Chapter 12**) can show the buffer itself:
 
@@ -1255,6 +1255,19 @@ Without the shadows, it is hard to say how high the cubes are. With them, each c
 Only the directional light casts shadows; the point lights and the IBL fill them with some light. For darker shadows, raise **Sun Intensity** in the Lighting panel. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
 
 The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
+
+Now check the main feature of this chapter: the number of lights is no longer fixed. Add a fifth light with a temporary line in `OnCreate()`, after the loop with the four `AddPointLight` calls:
+
+```cpp
+m_SceneRenderer->AddPointLight(VizEngine::PointLight(
+    glm::vec3(-1.5f, 0.0f, 4.5f), glm::vec3(10.0f, 0.0f, 0.0f)));
+```
+
+![The scene from behind in sunlight, with red light on the back of the duck, on one side of the cube and on the marble](../images/44-fifth-light.png)
+
+Turn **Show Instancing Demo** off again and fly behind the scene. The red light shines on the duck, the cube and the marble next to them. You did not change a shader or an array size: `LightManager` made the buffer larger, and `u_PointLightCount` tells the shader how many lights are in it.
+
+Do not move **Intensity** or **Point Color** during this check. They build the list again with only the four lights of the Sandbox, and the red light disappears. Remove the temporary line when you are done.
 
 ---
 

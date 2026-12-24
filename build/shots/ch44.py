@@ -1,5 +1,5 @@
 from .ch42 import POSE
-from .common import NO_OUTLINE, Shot, State, View
+from .common import NO_OUTLINE, SANDBOX, Shot, State, View
 
 
 def point_lights(color, intensity):
@@ -28,9 +28,17 @@ CH44 = State("44", setup=POSE + NO_OUTLINE)
 BACK_44 = View((4.5, 3.0, 11.5), (0.0, 0.2, 0.5), 40.0)
 GRID_44 = View((8.5, 3.6, -14.0), (0.0, 1.6, 0.0), 50.0)
 GRID = "m_ShowInstancingDemo = true;"
+NO_SUN = "m_Light.Diffuse = glm::vec3(0.0f); m_SceneRenderer->SetDirectionalLight(m_Light);"
+# The temporary fifth light of the check in Step 9
+FIFTH_44 = State("44", setup=POSE + NO_OUTLINE, changes=(
+    (SANDBOX, "\t\tm_SceneRenderer->SetSkybox(m_Skybox.get());\n",
+     "\t\tm_SceneRenderer->AddPointLight(VizEngine::PointLight(\n"
+     "\t\t\tglm::vec3(-1.5f, 0.0f, 4.5f), glm::vec3(10.0f, 0.0f, 0.0f)));\n"
+     "\t\tm_SceneRenderer->SetSkybox(m_Skybox.get());\n"),))
 SHOTS = [
-    Shot("44-point-lights-off", CH44, BACK_44, point_lights("glm::vec3(1.0f)", "0.0f")),
-    Shot("44-point-lights-on", CH44, BACK_44, point_lights("glm::vec3(1.0f)", "3.0f")),
+    Shot("44-point-lights-off", CH44, BACK_44, NO_SUN + point_lights("glm::vec3(1.0f)", "0.0f")),
+    Shot("44-point-lights-on", CH44, BACK_44, NO_SUN + point_lights("glm::vec3(1.0f)", "10.0f")),
+    Shot("44-fifth-light", FIFTH_44, BACK_44),
     Shot("44-cubes-before", BEFORE_44, GRID_44, GRID),
     Shot("44-cubes-after", CH44, GRID_44, GRID),
 ]

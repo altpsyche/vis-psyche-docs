@@ -592,9 +592,9 @@ Build and run now to see the first shadows. Each object darkens the ground next 
 
 ---
 
-## Step 6: Fix Shadow Acne with Polygon Offset
+## Step 6: Add a Safety Margin with Polygon Offset
 
-For better quality, use OpenGL's built-in polygon offset during the depth pass.
+The bias in `CalculateShadow()` already removes the acne in our scene, so do not expect a visible change in this step. The bias is a fixed guess, though. A larger `orthoSize` or a smaller shadow map makes each texel cover more surface, and the guess can become too small. OpenGL's polygon offset moves the depth values in the shadow map itself. It takes the slope from the real triangle, so it is a good second protection.
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -625,7 +625,7 @@ For better quality, use OpenGL's built-in polygon offset during the depth pass.
 |---|---|
 | ![Shadow acne: the duck, the cube and the ground are covered with dark lines and dots](../images/29-acne.png) | ![The same view without acne: all lit surfaces are clean](../images/29-acne-fixed.png) |
 
-The left picture shows shadow acne on every surface that the light reaches. It needs a temporary change: `bias` set to `0.0` in `CalculateShadow()`, and no polygon offset. The right picture shows this step, with the slope-scaled bias and the polygon offset.
+The left picture shows shadow acne on every surface that the light reaches. It needs a temporary change: `bias` set to `0.0` in `CalculateShadow()`, and no polygon offset. The right picture shows this step, with the slope-scaled bias and the polygon offset. It looks the same without the offset.
 
 ---
 
@@ -738,9 +738,9 @@ Add an F3 toggle to the key handler in `OnEvent()`.
 > [!TIP]
 > The preview is red, because a depth texture has only one channel and ImGui shows it as red. Dark areas are near the light, bright areas are far from it, and full red (1.0) means nothing was drawn there. This visualization helps debug shadow coverage and resolution issues.
 
-![Sandbox with the Shadow Map Debug panel: a dark red square with three small shapes on a bright red background](../images/29-shadow-map.png)
+![Sandbox with the Shadow Map Debug panel: a dark red square with three darker shapes on a bright red background](../images/29-shadow-map.png)
 
-The panel shows the scene as the light sees it. The large dark square is the ground, and the three small shapes on it are the cube, the duck and the pyramid. The bright red area around it is empty.
+The panel shows the scene as the light sees it. The large dark square is the ground, and the three small shapes on it are the cube, the duck and the pyramid. The bright red area around it is empty. The preview in the picture is larger than yours: `displaySize` is temporarily `600.0f`.
 
 ---
 

@@ -12,7 +12,7 @@ folder called /home/reader, and it cannot see your own windows or files in /home
     python build/terminal.py --copy                 # copy them to images/ once you like them
 
 This works only on Linux, with bwrap, kwin_wayland, Xwayland, kitty, code-oss and
-ImageMagick, and with the system's Python packages Pillow, python-xlib and dbus-python.
+ImageMagick, and with the system's Python packages Pillow and python-xlib.
 """
 import argparse
 import atexit
@@ -27,7 +27,7 @@ from pathlib import Path
 
 import replay
 from capture import Copy, readers_tree
-from shots.common import SANDBOX, State
+from shots.common import APPLICATION, SANDBOX, State
 
 TOOL = Path(__file__).resolve().parent
 PROJECT = "dev/VizPsyche"      # the project root of Chapter 1, in the home folder
@@ -99,22 +99,6 @@ class Desktop:
     def save(self, window, name):
         subprocess.run(["import", "-window", str(window.id), f"{self.out}/{name}.png"], check=True)
 
-    def save_with_frame(self, window, name):
-        """The window with its title bar, which only the window manager can see."""
-        import dbus
-        from PIL import Image
-        self.focus(window)
-        kwin = dbus.SessionBus().get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2")
-        with tempfile.TemporaryFile() as file:
-            info = kwin.CaptureActiveWindow(
-                {"include-decoration": True, "include-cursor": False, "include-shadow": False},
-                dbus.types.UnixFd(file), dbus_interface="org.kde.KWin.ScreenShot2")
-            size = int(info["width"]), int(info["height"])
-            time.sleep(1)  # KWin writes the pixels after its answer
-            file.seek(0)
-            Image.frombuffer("RGBA", size, file.read(), "raw", "RGBA", int(info["stride"]), 1
-                             ).save(f"{self.out}/{name}.png")
-
     def editor(self, folder, file, width, height, **settings):
         """Open a folder and a file in a new, clean editor."""
         user = Path("/tmp/editor/User")
@@ -183,10 +167,12 @@ class Terminal:
 
     def save(self, name, first="", last=""):
         """Save the rows between the ones that contain these texts, or all rows in use.
-        The window must be wide enough for the longest line."""
+        A line that is longer than the window goes on in the next row."""
         from PIL import Image, ImageChops
         time.sleep(0.3)
-        lines = self.lines()
+        # A long line takes more than one row: kitty marks its breaks with \\r
+        text = self.remote("get-text", "--add-wrap-markers").rstrip("\n")
+        lines = re.split(r"\r\n|\r|\n", text)
         print("\n".join(lines))
         top = next(i for i, line in enumerate(lines) if first in line)
         end = next(i for i, line in enumerate(lines) if last in line) if last else len(lines) - 1
@@ -238,18 +224,16 @@ def ch04(desk, project):
     terminal.save("04-run")
 
 
-def sandbox_log(desk, project, name, title, frame=""):
+def sandbox_log(desk, project, name, title, **rows):
     terminal = Terminal(desk, 88, 34, project)
     terminal.run("cmake -B build -DCMAKE_BUILD_TYPE=Debug", "cmake --build build -j4", "clear")
     terminal.type("./build/bin/Sandbox")
     window = desk.find(title)
     time.sleep(1)
-    if frame:
-        desk.save_with_frame(window, frame)
     desk.focus(window)
     desk.press("Escape")
     terminal.wait()
-    terminal.save(name)
+    terminal.save(name, **rows)
 
 
 def ch05(desk, project):
@@ -257,7 +241,11 @@ def ch05(desk, project):
 
 
 def ch06(desk, project):
-    sandbox_log(desk, project, "06-log", "VizPsyche Engine", "06-window")
+    sandbox_log(desk, project, "06-log", "VizPsyche Engine")
+
+
+def ch06_error(desk, project):
+    sandbox_log(desk, project, "06-gl-error", "VizPsyche Engine", first="debug output", last="others)")
 
 
 def ch08(desk, project):
@@ -293,8 +281,8 @@ def ch21(desk, project):
     window = desk.find("VizPsyche Engine")
     time.sleep(2)
     desk.focus(window)
-    desk.press("w")
-    terminal.save("21-log", first="Camera created")
+    desk.press("space")
+    terminal.save("21-log", first="ImGui initialized")
 
 
 def ch25(desk, project):
@@ -317,11 +305,18 @@ SESSIONS = [
     (["03-submodules", "03-folders"], "3", (), ch03),
     (["04-configure", "04-run"], "4", (), ch04),
     (["05-log"], "5", (), ch05),
-    (["06-log", "06-window"], "6", (), ch06),
+    (["06-log"], "6", (), ch06),
+    (["06-gl-error"], "6", (
+        (APPLICATION, "        // Main loop\n", "        glEnable(GL_TRIANGLES);\n\n        // Main loop\n"),), ch06_error),
     (["08-copy"], "8", (), ch08),
     (["09-log"], "9", (), ch09),
     (["18-gltf"], "18", (), ch18),
-    (["21-log"], "21", (), ch21),
+    (["21-log"], "21", (
+        (APPLICATION, "window.ProcessInput();\n", """window.ProcessInput();
+            if (Input::IsKeyPressed(KeyCode::Space)) VP_CORE_INFO("Space: pressed");
+            if (Input::IsKeyHeld(KeyCode::Space)) VP_CORE_TRACE("Space: held");
+            if (Input::IsKeyReleased(KeyCode::Space)) VP_CORE_INFO("Space: released");
+"""),), ch21),
     (["25-log"], "25", (
         (SANDBOX, "VizEngine::EventDispatcher dispatcher(e);",
          'VP_TRACE("{}", e.ToString());\n\t\tVizEngine::EventDispatcher dispatcher(e);'),), ch25),
@@ -387,7 +382,7 @@ def open_desktop(names, home, out, project, engine, script="terminal.py", binds=
     kwin.parent.mkdir(parents=True, exist_ok=True)
     kwin.write_text("[Xwayland]\nXwaylandEisNoPrompt=true\n", encoding="utf-8")  # allow the key presses
     environment = {"PATH": "/usr/bin", "HOME": "/home/reader", "USER": "reader", "LANG": "C.UTF-8",
-                   "XDG_RUNTIME_DIR": runtime, "KWIN_SCREENSHOT_NO_PERMISSION_CHECKS": "1"}
+                   "XDG_RUNTIME_DIR": runtime}
     inside = (f"/usr/bin/env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 /usr/bin/python3 -B "
               f"/home/tool/{script} --inside {names[0]} --out {out} --project {project}")
     command = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/home", "--tmpfs", "/tmp",

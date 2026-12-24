@@ -481,6 +481,9 @@ void main()
 > **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. Chapter 39 (HDR Pipeline) will move these to a post-processing pass for more control. Until then, the skybox and the instanced cubes write their colors directly, so they do not match the other objects exactly.
 
 > [!NOTE]
+> **Pale textures**: Color textures are stored gamma-encoded, but this shader uses their values as if they were linear. The gamma correction at the end then brightens them a second time. So textured objects look too pale for now. Chapter 42b decodes the color textures and fixes this.
+
+> [!NOTE]
 > **What is gone**: The vertex color `aColor` is no longer part of the base color, and the alpha of the texture is no longer read. An object is transparent only if its own color has an alpha below 1.
 
 ---
@@ -759,11 +762,16 @@ cd build/bin
 cd ../..
 ```
 
-The scene shows the same objects as before. It is darker, because the ambient term is only 3% of the base color. **Chapter 38** replaces it with light from the environment. Shadows, bumps, the glass pane, the outline and the offscreen preview work as before.
+The scene shows the same objects as before. The brightness changes in two directions:
+
+- **Sunlit areas are darker.** The diffuse light is now divided by pi, and Reinhard tone mapping compresses bright values.
+- **Shadows and dark sides are brighter.** The ambient term is only 3% of the base color, but the gamma correction at the end lifts dark values.
+
+**Chapter 38** replaces the constant ambient term with light from the environment. Shadows, bumps, the glass pane, the outline and the offscreen preview work as before.
 
 | Before (Chapter 36) | After this step |
 |---|---|
-| ![Duck, cube and pyramid with Blinn-Phong lighting: bright marble floor and strong highlights on the duck](../images/37-before.png) | ![The same view with the PBR shader: the floor is gray, and the duck and the cube are darker with soft highlights](../images/37-after.png) |
+| ![Duck, cube and pyramid with Blinn-Phong lighting: bright marble floor and strong highlights on the duck](../images/37-before.png) | ![The same view with the PBR shader: the sunlit floor is gray, the dark sides are brighter, and the highlights are soft](../images/37-after.png) |
 
 Both pictures use the same objects, the same camera and the same sun. The sky does not change, because the skybox has its own shader.
 
@@ -870,6 +878,7 @@ The **Lighting** panel allows you to:
 | Clipped whites everywhere | No tone mapping | Add `color / (color + 1.0)` |
 | | Light intensity too high | Reduce light colors |
 | | Gamma correction applied twice | Apply `pow(color, vec3(1.0/2.2))` only once, at the end |
+| Only textured objects look pale | Color textures are not decoded yet | Expected here. Chapter 42b fixes it |
 
 ### Issue: No Specular Highlights
 
@@ -941,7 +950,7 @@ Validate your results against known-good PBR renderers:
 
 ### LearnOpenGL PBR Demo
 - **Reference**: [learnopengl.com/PBR/Lighting](https://learnopengl.com/PBR/Lighting)
-- **Expected match**: Roughness and metallic sweeps should look identical
+- **Expected match**: Roughness and metallic sweeps on spheres without textures should look very similar. The exact picture depends on the lights and the camera
 
 ### glTF Sample Viewer
 - **Reference**: [github.khronos.org/glTF-Sample-Viewer](https://github.khronos.org/glTF-Sample-Viewer)
@@ -951,6 +960,7 @@ Validate your results against known-good PBR renderers:
 - **Ambient**: Our simple `0.03 * albedo * AO` differs from IBL (Chapter 38)
 - **Tone mapping**: Reinhard vs ACES vs other operators
 - **Gamma**: Ensure both you and reference use sRGB output
+- **Textures**: Ours look paler than in the reference until Chapter 42b
 
 ---
 

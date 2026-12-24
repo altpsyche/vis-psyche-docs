@@ -554,13 +554,16 @@ class Replay:
             self.checkout(at, words[2], words[4])
         elif name == "curl" and "-o" in words:
             url = next((w for w in words if w.startswith("http")), "")
-            github = re.match(r"https://github\.com/[^/]+/([^/]+)/raw/[^/]+/(.+)", url)
+            github = re.match(r"https://github\.com/[^/]+/([^/]+)/raw/([^/]+)/(.+)", url)
             path = words[words.index("-o") + 1]
             if github and github[1] in OFFLINE_REPOS:
+                # The engine and the book must use the same version of the files
+                if OFFLINE_REPOS[github[1]]:
+                    self.checkout(at, OFFLINE_REPOS[github[1]], github[2])
                 # {a,b} in the URL means one download each, and #1 in the path is that part
-                braces = re.search(r"\{(.*)\}", github[2])
+                braces = re.search(r"\{(.*)\}", github[3])
                 for part in braces[1].split(",") if braces else [""]:
-                    source = github[2].replace(braces[0], part) if braces else github[2]
+                    source = github[3].replace(braces[0], part) if braces else github[3]
                     self.take(at, path.replace("#1", part),
                               Path(OFFLINE_REPOS[github[1]]) / source)
             else:

@@ -193,7 +193,9 @@ namespace VizEngine
 ```
 
 > [!IMPORTANT]
-> The Shader constructor throws `std::runtime_error` if parsing or compilation fails. This follows the RAII principle: an object should be valid if construction succeeds. Callers should use try-catch or let the exception propagate.
+> The Shader constructor throws `std::runtime_error` if parsing or compilation fails. This follows the RAII principle: an object should be valid if construction succeeds. Callers can use try-catch or let the exception propagate.
+>
+> Nothing in our program catches it yet. If a shader has an error, the log shows the reason and the program ends at once, on Linux with a message such as `terminate called after throwing an instance of 'std::runtime_error'`. The `Engine` class of **Chapter 23** catches exceptions and shuts down in order.
 
 **Continue `VizEngine/src/VizEngine/OpenGL/Shader.cpp`:**
 

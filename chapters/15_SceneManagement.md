@@ -266,10 +266,10 @@ A ground plane, a pyramid, and a cube replace the single cube. Each of them gets
 
 ```bash
 # Windows (PowerShell)
-curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
 
 # Linux
-curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
 ```
 
 `curl` downloads each file in the braces and puts its name in place of `#1`.
