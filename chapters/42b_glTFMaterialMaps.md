@@ -2,32 +2,23 @@
 
 # Chapter 42b: glTF Material Maps
 
-Bind a glTF material's normal, metallic-roughness, occlusion and emissive maps per object, and decode color textures from sRGB.
+Load the metallic-roughness, occlusion and emissive maps of a glTF material, and use them for each object next to its color texture and its normal map.
 
 ---
 
 ## Introduction
 
-In **Chapter 42**, `PBRMaterial` gained setters for every map in the metallic-roughness workflow:
+In **Chapter 42**, `PBRMaterial` took over the surface of an object. It has setters for two maps, the color texture and the normal map. Metallic and roughness are single numbers for the whole object, and nothing in our scene gives off light itself.
 
-```cpp
-void SetNormalTexture(std::shared_ptr<Texture> texture);
-void SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture);
-void SetAOTexture(std::shared_ptr<Texture> texture);
-void SetEmissiveTexture(std::shared_ptr<Texture> texture);
-```
-
-Nothing calls the last three yet. The render loop passes only the albedo texture and the normal map, and `defaultlit.shader` has no samplers for the other three maps.
+Our models have more maps than we use. A glTF material can have three others: one with the metalness and roughness of each point, one for occlusion and one for emissive light. We neither load them nor have a place for them.
 
 The duck hides this, because its material has one texture and a metallic factor of 0. Most glTF models are not like that. The Khronos **Water Bottle** stores all its detail in textures and sets neither a metallic nor a roughness factor. glTF's default for both `metallicFactor` and `roughnessFactor` is **1.0**, because the maps are expected to scale them down. Our loader reads the roughness factor but not the metallic one, so the whole bottle would be drawn as fully rough and non-metallic, even its metal parts.
 
-There is a second problem in the albedo path. Color textures are stored gamma-encoded, we light with the encoded values, and the tone mapping pass from **Chapter 39** encodes the result again. Every textured surface comes out pale.
-
 | Problem | Consequence |
 |---------|-------------|
-| **Maps not loaded or bound** | Textured metal, plastic and rubber all look the same, and nothing glows |
-| **Shader ignores three maps** | `PBRMaterial` can set `u_UseMetallicRoughnessTexture`, `u_UseAOTexture` and `u_UseEmissiveTexture`, but the shader has no such uniforms |
-| **Albedo lit in gamma space** | Textured objects look washed out |
+| **Three maps are not loaded** | Textured metal, plastic and rubber all look the same, and nothing glows |
+| **The metallic factor is not read** | A model made of metal is drawn as plastic |
+| **`PBRMaterial` and the shader know only two maps** | The new maps need setters, samplers and `u_Use...` switches |
 
 ---
 
@@ -35,13 +26,13 @@ There is a second problem in the albedo path. Color textures are stored gamma-en
 
 | File | Change |
 |------|--------|
-| **Material.h / Model.cpp** | Load the metallic factor, the three missing maps, and the remaining glTF properties |
-| **SceneObject.h** | Three more optional texture pointers and an emissive factor |
-| **PBRMaterial** | A setter for the emissive factor |
-| **defaultlit.shader** | Sample the maps, decode colors from sRGB, add emissive light |
+| **Material.h / Model.cpp** | Load the metallic factor and the three missing maps |
+| **SceneObject.h** | Three more optional texture pointers, an occlusion factor and an emissive factor |
+| **PBRMaterial** | Setters for the three maps and the emissive factor |
+| **defaultlit.shader** | Sample the maps, add emissive light |
 | **SandboxApp.cpp** | Copy the maps from the glTF material, set or clear them per object, add a water bottle to the scene |
 
-No new classes. This chapter connects parts that already exist.
+No new classes. All of this extends what is already there.
 
 ---
 
@@ -73,15 +64,13 @@ The factor is a linear color without an upper limit. With a factor above 1, the 
 
 ## Step 1: Load the Maps
 
-**Chapter 20** loads the base color and roughness, and **Chapter 34** added the normal map. Metallic, metallic-roughness, occlusion and emissive are still missing. A glTF material also has an alpha mode and a double-sided flag. We read these too, so that the struct describes the whole material. The renderer does not use them yet.
+**Chapter 20** loads the base color and roughness, and **Chapter 34** added the normal map. Metallic, metallic-roughness, occlusion and emissive are still missing.
 
 **Update `VizEngine/src/VizEngine/Core/Material.h`:**
 
 ```diff
  namespace VizEngine
  {
-+    class Shader;
-+
      struct VizEngine_API Material
      {
          std::string Name = "Unnamed";
@@ -103,68 +92,18 @@ The factor is a linear color without an upper limit. With a factor above 1, the 
 +
 +        // Emissive
 +        glm::vec3 EmissiveFactor = glm::vec3(0.0f);
-+
-+        // Alpha mode
-+        enum class AlphaMode { Opaque, Mask, Blend };
-+        AlphaMode Alpha = AlphaMode::Opaque;
-+        float     AlphaCutoff = 0.5f;
-+
-+        // Double-sided rendering
-+        bool DoubleSided = false;
 
          Material() = default;
 ...
-         Material(const glm::vec4& baseColor, float metallic, float roughness)
-             : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
+         explicit Material(const glm::vec4& baseColor)
+             : BaseColor(baseColor) {}
 +
-+        // Upload the scalar values to a PBR shader
-+        void Bind(Shader& shader) const;
-+
-+        // Helper methods
-+        bool HasBaseColorTexture() const { return BaseColorTexture != nullptr; }
-+        bool HasMetallicRoughnessTexture() const { return MetallicRoughnessTexture != nullptr; }
-+        bool HasNormalTexture() const { return NormalTexture != nullptr; }
-+        bool HasOcclusionTexture() const { return OcclusionTexture != nullptr; }
-+        bool HasEmissiveTexture() const { return EmissiveTexture != nullptr; }
-+        bool HasAnyTexture() const
-+        {
-+            return HasBaseColorTexture() || HasMetallicRoughnessTexture() ||
-+                   HasNormalTexture() || HasOcclusionTexture() || HasEmissiveTexture();
-+        }
++        Material(const glm::vec4& baseColor, float metallic, float roughness)
++            : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
      };
 ```
 
-`Bind()` uploads the plain numbers without a `PBRMaterial`. This is handy for a small tool or a test. Nothing in this book calls it. It does not touch the textures or the `u_Use...` flags, so set these yourself. The shader type is only declared in the header, so the function goes into its own file:
-
-**Create `VizEngine/src/VizEngine/Core/Material.cpp`:**
-
-```cpp
-// VizEngine/src/VizEngine/Core/Material.cpp
-
-#include "VizEngine/Core/Material.h"
-#include "VizEngine/OpenGL/Shader.h"
-
-namespace VizEngine
-{
-    void Material::Bind(Shader& shader) const
-    {
-        // Upload PBR material uniforms to shader
-        shader.SetVec3("u_Albedo", glm::vec3(BaseColor));
-        shader.SetFloat("u_Metallic", Metallic);
-        shader.SetFloat("u_Roughness", Roughness);
-        shader.SetFloat("u_AO", AO);
-        shader.SetVec3("u_EmissiveFactor", EmissiveFactor);
-    }
-}
-```
-
-In the `VIZENGINE_SOURCES` section (Core subsection), add:
-
-```cmake
-    src/VizEngine/Core/Material.cpp
-```
-
-Now the loader. In `LoadMaterials()`, read the metallic factor next to the roughness factor. Then load the three maps next to the base color and normal textures, and read the other properties:
+Now the loader. In `LoadMaterials()`, read the metallic factor next to the roughness factor. Then load the three maps next to the base color and normal textures, and read the emissive factor:
 
 **Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
 
@@ -199,63 +138,11 @@ Now the loader. In `LoadMaterials()`, read the metallic factor next to the rough
 +                static_cast<float>(gltfMat.emissiveFactor[1]),
 +                static_cast<float>(gltfMat.emissiveFactor[2])
 +            );
-+
-+            // Alpha mode
-+            if (gltfMat.alphaMode == "MASK")
-+            {
-+                material.Alpha = Material::AlphaMode::Mask;
-+                material.AlphaCutoff = static_cast<float>(gltfMat.alphaCutoff);
-+            }
-+            else if (gltfMat.alphaMode == "BLEND")
-+            {
-+                material.Alpha = Material::AlphaMode::Blend;
-+            }
-+
-+            material.DoubleSided = gltfMat.doubleSided;
 
              m_Model->m_Materials.push_back(std::move(material));
 ```
 
 Metallic-roughness belongs to the `pbrMetallicRoughness` block (`pbr`). The other maps sit on the material itself (`gltfMat`).
-
-Finally, two small accessors on `Model`. They let you find out which meshes share a material:
-
-**Update `VizEngine/src/VizEngine/Core/Model.h`:**
-
-```diff
-         // Materials
-         const std::vector<Material>& GetMaterials() const { return m_Materials; }
-+        size_t GetMaterialCount() const { return m_Materials.size(); }
-+        size_t GetMaterialIndexForMesh(size_t meshIndex) const;
-         const Material& GetMaterialForMesh(size_t meshIndex) const;
-```
-
-**Update `VizEngine/src/VizEngine/Core/Model.cpp`:**
-
-```diff
-     Material Model::s_DefaultMaterial = Material(glm::vec4(0.8f, 0.8f, 0.8f, 1.0f));
-
-+    size_t Model::GetMaterialIndexForMesh(size_t meshIndex) const
-+    {
-+        if (meshIndex < m_MeshMaterialIndices.size())
-+            return m_MeshMaterialIndices[meshIndex];
-+        return SIZE_MAX;  // No material
-+    }
-+
-     const Material& Model::GetMaterialForMesh(size_t meshIndex) const
-     {
--        if (meshIndex < m_MeshMaterialIndices.size())
--        {
--            size_t matIdx = m_MeshMaterialIndices[meshIndex];
--            if (matIdx < m_Materials.size())
--                return m_Materials[matIdx];
--        }
-+        size_t matIdx = GetMaterialIndexForMesh(meshIndex);
-+        if (matIdx < m_Materials.size())
-+            return m_Materials[matIdx];
-         return s_DefaultMaterial;
-     }
-```
 
 ---
 
@@ -269,18 +156,19 @@ Finally, two small accessors on `Model`. They let you find out which meshes shar
 +        // glTF material maps: each one left null falls back to the scalar value above
 +        std::shared_ptr<Texture> MetallicRoughnessTexturePtr;
 +        std::shared_ptr<Texture> OcclusionTexturePtr;
++        float AO = 1.0f;                             // 1 = all of the ambient light arrives
 +
 +        // Light the surface gives off itself: factor * map. No upper limit, black = none
 +        std::shared_ptr<Texture> EmissiveTexturePtr;
 +        glm::vec3 EmissiveFactor = glm::vec3(0.0f);
 +
-         // Optional reference to a material of its own (Chapter 42)
-         std::shared_ptr<RenderMaterial> MaterialRef;
+         // Instancing (Chapter 35)
+         int InstanceCount = 0;                       // 0 = normal draw, >0 = instanced draw
 ```
 
-The textures default to null and the emissive factor to black, so existing objects do not change.
+The textures default to null, the occlusion factor to 1 and the emissive factor to black, so existing objects do not change.
 
-`PBRMaterial` can already set the emissive map, but not the factor. Add a setter for it:
+`PBRMaterial` gets a setter for each of the three maps, and one for the emissive factor:
 
 **Update `VizEngine/src/VizEngine/Renderer/PBRMaterial.h`:**
 
@@ -294,11 +182,18 @@ The textures default to null and the emissive factor to black, so existing objec
 +
          // =====================================================================
          // Texture Maps
+         // =====================================================================
+
+         void SetAlbedoTexture(std::shared_ptr<Texture> texture);
+         void SetNormalTexture(std::shared_ptr<Texture> texture);
++        void SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture);
++        void SetAOTexture(std::shared_ptr<Texture> texture);
++        void SetEmissiveTexture(std::shared_ptr<Texture> texture);
 ...
          float m_Alpha = 1.0f;
 +        glm::vec3 m_EmissiveFactor = glm::vec3(0.0f);
 
-         bool m_UseIBL = false;
+         // Lower hemisphere fallback
 ```
 
 **Update `VizEngine/src/VizEngine/Renderer/PBRMaterial.cpp`:**
@@ -326,7 +221,59 @@ The textures default to null and the emissive factor to black, so existing objec
 +
      // =========================================================================
      // Texture Maps (using TextureSlots constants from Commons.h)
+...
+             SetTexture("u_NormalTexture", nullptr, TextureSlots::Normal);
+             SetBool("u_UseNormalMap", false);
+         }
+     }
+
++    void PBRMaterial::SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture)
++    {
++        if (texture)
++        {
++            SetTexture("u_MetallicRoughnessTexture", texture, TextureSlots::MetallicRoughness);
++            SetBool("u_UseMetallicRoughnessTexture", true);
++        }
++        else
++        {
++            SetTexture("u_MetallicRoughnessTexture", nullptr, TextureSlots::MetallicRoughness);
++            SetBool("u_UseMetallicRoughnessTexture", false);
++        }
++    }
++
++    void PBRMaterial::SetAOTexture(std::shared_ptr<Texture> texture)
++    {
++        if (texture)
++        {
++            SetTexture("u_AOTexture", texture, TextureSlots::AO);
++            SetBool("u_UseAOTexture", true);
++        }
++        else
++        {
++            SetTexture("u_AOTexture", nullptr, TextureSlots::AO);
++            SetBool("u_UseAOTexture", false);
++        }
++    }
++
++    void PBRMaterial::SetEmissiveTexture(std::shared_ptr<Texture> texture)
++    {
++        if (texture)
++        {
++            SetTexture("u_EmissiveTexture", texture, TextureSlots::Emissive);
++            SetBool("u_UseEmissiveTexture", true);
++        }
++        else
++        {
++            SetTexture("u_EmissiveTexture", nullptr, TextureSlots::Emissive);
++            SetBool("u_UseEmissiveTexture", false);
++        }
++    }
++
+     // =========================================================================
+     // IBL Maps (using TextureSlots constants)
 ```
+
+The setters for the maps work like the ones for the color texture and the normal map: `nullptr` switches the map off.
 
 Metallic and roughness are clamped to 1. The emissive factor only has a lower limit, because a surface cannot give off negative light.
 
@@ -338,7 +285,7 @@ All edits are in the fragment shader of `defaultlit.shader`.
 
 ### Declare the new samplers
 
-Add these below the normal map uniforms. The names match what `PBRMaterial` already sets, and the numbers match `TextureSlots`:
+Add these below the normal map uniforms. The names match what `PBRMaterial` sets, and the numbers match `TextureSlots`:
 
 **Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
 
@@ -356,23 +303,6 @@ Add these below the normal map uniforms. The names match what `PBRMaterial` alre
 +uniform bool u_UseEmissiveTexture;
 +uniform vec3 u_EmissiveFactor;   // Linear, can be brighter than 1
 ```
-
-### Decode albedo from sRGB
-
-**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
-
-```diff
-         vec4 texColor = texture(u_AlbedoTexture, v_TexCoords);
--        albedo = texColor.rgb * u_Albedo;  // Multiply texture with tint color
-+        // sRGB decode: colour textures are stored gamma-encoded and uploaded as GL_RGBA8, and the tone-mapping pass gamma-encodes again
-+        albedo = pow(texColor.rgb, vec3(2.2)) * u_Albedo;
-     }
-```
-
-`u_Albedo` is already linear, so only the texture sample is decoded. A stored value of 0.5 becomes about 0.22, which is the light the artist meant.
-
-> [!NOTE]
-> **Why not a `GL_SRGB8_ALPHA8` texture?** The GPU would then decode for us, and would filter in linear space, which is more accurate. It would also need a color space flag on every `Texture` constructor and in `LoadTexture()`, which serves both color and data maps. The `pow` is one line. The filtering difference shows mostly on high-contrast textures seen from far away.
 
 ### Read the maps into local variables
 
@@ -498,11 +428,16 @@ Occlusion only affects ambient light. Direct light is already handled by the sha
 
 ## Step 4: Bind the Maps per Object
 
-`RenderSingleObject()` already sets or clears the albedo texture and the normal map for each object. Add the three new maps and the emissive factor:
+`RenderSingleObject()` sets or clears the albedo texture and the normal map for each object. Add the three new maps and the emissive factor. The occlusion factor of the object replaces the fixed 1:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
+ 		m_PBRMaterial->SetRoughness(obj.Roughness);
+-		m_PBRMaterial->SetAO(1.0f);
++		m_PBRMaterial->SetAO(obj.AO);
+
+ 		// Shared material: every map is set or cleared per object
  		m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
  		m_PBRMaterial->SetNormalTexture(m_EnableNormalMaps ? obj.NormalTexturePtr : nullptr);
 +		m_PBRMaterial->SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
@@ -570,6 +505,7 @@ It goes next to the other helpers, and the three `m_Duck...` values become one `
 +		obj.Color = material.BaseColor;
 +		obj.Roughness = material.Roughness;
 +		obj.Metallic = material.Metallic;
++		obj.AO = material.AO;
 +		obj.TexturePtr = material.BaseColorTexture;
 +		obj.NormalTexturePtr = material.NormalTexture;
 +		obj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
@@ -588,16 +524,36 @@ It goes next to the other helpers, and the three `m_Duck...` values become one `
 +	VizEngine::Material m_DuckMaterial;
 ```
 
-The emissive factor also gets a control in the **Scene Objects** panel:
+`ApplyMaterial()` also helps the preset list from **Chapter 42**. A preset has to remove the new maps too, or the metallic-roughness map of the old surface would scale its values. So `DrawPresets()` makes a new `Material` without any map, with the new constructor from Step 1, and copies all of it:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		if (!preset) return;
+
+-		obj.Color = glm::vec4(preset->GetAlbedo(), 1.0f);
+-		obj.Metallic = preset->GetMetallic();
+-		obj.Roughness = preset->GetRoughness();
+-
+-		// The old maps would change the values of the preset
+-		obj.TexturePtr = nullptr;
+-		obj.NormalTexturePtr = nullptr;
++		// A new material, because the old maps would change the values of the preset
++		ApplyMaterial(obj, VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness()));
+ 	}
+```
+
+The two factors get controls in the **Scene Objects** panel:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
  			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
++			uiManager.SliderFloat("AO", &obj.AO, 0.0f, 1.0f);
 +			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
 ```
 
-It is a drag control and not a color picker, because the values may go above 1. The end at 100 is only there to stop the mouse.
+**Emissive** is a drag control and not a color picker, because the values may go above 1. The end at 100 is only there to stop the mouse.
 
 ---
 
@@ -617,13 +573,7 @@ cd build/bin
 cd ../..
 ```
 
-The largest change comes from decoding the color textures:
-
-| Before (Chapter 42) | After this step |
-|---|---|
-| ![The scene with pale colors: a light wicker cube, a nearly white floor and a duck with a pale orange beak](../images/42b-srgb-before.png) | ![The same view with deep colors: a dark brown wicker cube, a yellow duck with an orange beak, and clear veins in the marble](../images/42b-srgb-after.png) |
-
-The pale look that started in Chapter 37 is gone. The camera and the light are the same in both pictures.
+The picture is the same as after **Chapter 42**, because no object in the scene has one of the new maps yet. The next two steps add them.
 
 ---
 
@@ -827,7 +777,7 @@ cd ../..
 
 ### The duck
 
-The duck has no extra maps and a metallic factor of 0. Its shape and highlights should not change. Its yellow is deeper, because the albedo is now decoded. The pictures after Step 5 show the difference.
+The duck has no extra maps and a metallic factor of 0, so it looks the same as before.
 
 ### The Water Bottle
 
@@ -919,14 +869,13 @@ Leather should look matte with visible grain, and the metal parts should reflect
 | **Everything looks like rough metal** | Metallic-roughness map not bound, so the 1.0 defaults apply | Check Step 1 loads it and Step 5 copies it |
 | **Plain objects show another object's detail, or glow** | A map or the emissive factor was set but not cleared | Call every setter for every object |
 | **Lighting looks wrong on bumpy areas** | Normal map was gamma-decoded | Decode the albedo and emissive samples only |
-| **Colors still pale** | `pow` missing from the albedo sample | Check the sRGB step |
 | **The bottle does not bloom** | The default factor stays below the bloom threshold | Raise **Emissive** above the threshold |
 | **Black squares that flicker with bloom on** | Roughness reached 0 | Keep the `max(..., 0.05)` floor |
 
 ### Limits
 
 - glTF's `normalTexture.scale` and `occlusionTexture.strength` are not read. Both are treated as 1.0.
-- `Alpha`, `AlphaCutoff` and `DoubleSided` are loaded but not used. Transparency still comes from the alpha of the object color only, and the alpha of the base color texture is ignored.
+- Transparency still comes from the alpha of the object color only. The alpha of the base color texture is ignored, and so are glTF's alpha mode and its double-sided flag.
 - All maps use the first set of texture coordinates. A material that asks for a second one (`texCoord: 1`) is drawn with the wrong mapping.
 - glTF extensions are not read, such as `KHR_materials_emissive_strength`, which raises the emissive factor above 1. Set it in the panel instead.
 - Emissive surfaces do not light other objects.
@@ -942,15 +891,15 @@ At this point, your engine has:
 - **All five glTF maps** loaded, stored per object and bound through `PBRMaterial`
 - **Per-pixel metalness, roughness and occlusion**, each scaling its scalar factor
 - **Emissive surfaces** that glow without a light and feed the bloom pass
-- **Correct color handling**: albedo and emissive decoded to linear, data maps left alone
+- **Correct color handling**: the emissive map is decoded to linear like the albedo, and the data maps are left alone
 
 ---
 
 ## What's Next
 
-In **Chapter 43: Scene Renderer Architecture**, we'll move the render loop out of SandboxApp and into a composable SceneRenderer with swappable render paths. The map bindings from this chapter move with it.
+In **Chapter 42c: Alpha and Double-Sided Surfaces**, we'll read the last two parts of a glTF material: how it uses alpha, and whether it has a back. Leaves then get their shape from a texture.
 
-> **Next:** [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
+> **Next:** [Chapter 42c: Alpha and Double-Sided Surfaces](42c_AlphaAndDoubleSided.md)
 
 > **Previous:** [Chapter 42: Material System](42_MaterialSystem.md)
 

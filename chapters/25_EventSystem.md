@@ -465,12 +465,8 @@ Add event callback storage and update callbacks to fire events.
 
 +        void SetEventCallback(const EventCallbackFn& callback) { m_EventCallback = callback; }
 +
-+        int GetWidth() const { return m_Width; }
-+        int GetHeight() const { return m_Height; }
-+
      private:
          GLFWwindow* m_Window;
-+        int m_Width, m_Height;
 +        EventCallbackFn m_EventCallback;
 +
          static void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
@@ -496,18 +492,8 @@ Add event callback storage and update callbacks to fire events.
 
  #include <stdexcept>
 ...
- {
-     GLFWManager::GLFWManager(unsigned int width, unsigned int height, const std::string& title)
--        : m_Window(nullptr)
-+        : m_Window(nullptr), m_Width(0), m_Height(0)
-     {
-         Init(width, height, title);
-...
          VP_CORE_INFO("Window created: {}x{} - '{}'", width, height, title);
 
-+        m_Width = static_cast<int>(width);
-+        m_Height = static_cast<int>(height);
-+
          // Make context current
          glfwMakeContextCurrent(m_Window);
 +
@@ -533,16 +519,10 @@ Add event callback storage and update callbacks to fire events.
 -        VP_CORE_TRACE("Framebuffer resized: {}x{}", width, height);
 +
 +        auto* manager = static_cast<GLFWManager*>(glfwGetWindowUserPointer(window));
-+        if (manager)
++        if (manager && manager->m_EventCallback)
 +        {
-+            manager->m_Width = width;
-+            manager->m_Height = height;
-+
-+            if (manager->m_EventCallback)
-+            {
-+                WindowResizeEvent event(width, height);
-+                manager->m_EventCallback(event);
-+            }
++            WindowResizeEvent event(width, height);
++            manager->m_EventCallback(event);
 +        }
      }
 

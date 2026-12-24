@@ -37,7 +37,6 @@ mv VizEngine/src/glad.c VizEngine/src/VizEngine/OpenGL/glad.c
 
 #pragma once
 
-#include <iostream>
 #include <string>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -196,24 +195,7 @@ namespace VizEngine
 
 ---
 
-## Step 4: Create Commons.h
-
-A shared header for OpenGL includes.
-
-**Create `VizEngine/src/VizEngine/OpenGL/Commons.h`:**
-
-```cpp
-// VizEngine/src/VizEngine/OpenGL/Commons.h
-
-#pragma once
-
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
-```
-
----
-
-## Step 5: Create ErrorHandling
+## Step 4: Create ErrorHandling
 
 OpenGL debug output for catching errors.
 
@@ -241,8 +223,8 @@ namespace VizEngine
 // VizEngine/src/VizEngine/OpenGL/ErrorHandling.cpp
 
 #include "ErrorHandling.h"
-#include "Commons.h"
 #include "VizEngine/Log.h"
+#include <glad/glad.h>
 
 namespace VizEngine
 {
@@ -293,7 +275,7 @@ namespace VizEngine
 
 ---
 
-## Step 6: Update CMakeLists.txt
+## Step 5: Update CMakeLists.txt
 
 Add the new OpenGL files, and change the path of `glad.c`.
 
@@ -318,7 +300,6 @@ set(VIZENGINE_HEADERS
     src/VizEngine/EntryPoint.h
     src/VizEngine/Log.h
     # OpenGL headers
-    src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
     include/glad/glad.h
@@ -328,7 +309,7 @@ set(VIZENGINE_HEADERS
 
 ---
 
-## Step 7: Update Application.cpp
+## Step 6: Update Application.cpp
 
 Use `GLFWManager` in `Application::Run`.
 
@@ -369,8 +350,6 @@ namespace VizEngine
         VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
 
         // Enable features
-        // Blending stays off by default: only transparent draws enable it, and they disable it again
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
 
         // Enable debug output
@@ -401,14 +380,14 @@ namespace VizEngine
 > `glEnable(GL_DEPTH_TEST)` tells OpenGL to keep the nearest surface where several overlap. The window is still empty, so it changes nothing yet. **Chapter 13** draws the first solid object and shows what the depth test does.
 
 > [!NOTE]
-> `Application::Run` returns `int` to allow error codes. The constructor of `GLFWManager` handles all initialization—no separate `Init()` call needed.
+> `Application::Run` returns `int` to allow error codes. The constructor of `GLFWManager` handles all initialization—no separate `Init()` call needed. If the window cannot be created, it throws an exception. Nothing in our program catches it yet, so the program ends at once, and the log shows the reason.
 
 > [!NOTE]
 > **Game Loop Ownership**: `Application::Run()` currently owns the game loop and all engine subsystems. This works well for a single application but makes it hard to reuse the engine. Later, we'll move the game loop into an `Engine` class, and `Application` will provide hooks (`OnUpdate`, `OnRender`) for game-specific logic.
 
 ---
 
-## Step 8: Build and Run
+## Step 7: Build and Run
 
 ```bash
 # Windows
@@ -461,7 +440,6 @@ Remove the line again before you continue.
 
 ```
 VizEngine/src/VizEngine/OpenGL/
-├── Commons.h
 ├── ErrorHandling.cpp
 ├── ErrorHandling.h
 ├── GLFWManager.cpp

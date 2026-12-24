@@ -1078,9 +1078,9 @@ GPU time of the whole scene at 1920x1080 on an NVIDIA RTX 5080, with SSAO on, fr
 
 | Path | SSR off | 32 steps | 64 steps | 128 steps |
 |---|---|---|---|---|
-| Forward | 0.50 ms | 0.79 ms | 0.92 ms | 1.18 ms |
-| Forward+ | 0.53 ms | 0.82 ms | 0.95 ms | 1.21 ms |
-| Deferred | 0.55 ms | 0.84 ms | 0.98 ms | 1.23 ms |
+| Forward | 0.57 ms | 0.89 ms | 1.04 ms | 1.31 ms |
+| Forward+ | 0.60 ms | 0.92 ms | 1.07 ms | 1.35 ms |
+| Deferred | 0.60 ms | 0.93 ms | 1.07 ms | 1.36 ms |
 
 More than half of the extra time at 64 steps is there with 32 steps already. It is the same in all paths, because the work depends on the number of pixels and not on the scene. As with SSAO, many engines calculate SSR at half the resolution.
 

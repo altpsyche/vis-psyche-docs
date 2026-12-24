@@ -2,7 +2,7 @@
 
 # Chapter 35: Instancing
 
-Render hundreds or thousands of identical meshes in a single draw call by leveraging GPU instancing. By the end of this chapter, you will have a working instanced rendering pipeline that draws a 10x10 grid of cubes with one `glDrawElementsInstanced` call.
+Render hundreds or thousands of identical meshes in a single draw call by leveraging GPU instancing. By the end of this chapter, you will have a working instanced rendering pipeline that draws a 10x10 grid of cubes with one `glDrawElementsInstanced` call, and a second depth shader that gives the cubes shadows.
 
 ---
 
@@ -85,7 +85,7 @@ VertexBuffer (instance VBO)        <-- Stores N x mat4 transforms
 instanced.shader                   <-- Reads per-instance model matrix at locations 6-9
 ```
 
-The Sandbox demo generates a grid of transforms, uploads them to a VBO, links the VBO to the mesh's VAO with `LinkInstanceBuffer`, and renders the entire grid with a single `DrawInstanced` call.
+The Sandbox demo generates a grid of transforms, uploads them to a VBO, links the VBO to the mesh's VAO with `LinkInstanceBuffer`, and renders the entire grid with a single `DrawInstanced` call. The shadow pass draws the same grid once more, with `shadow_depth_instanced.shader`.
 
 ---
 
@@ -96,7 +96,7 @@ Add the instanced draw call to the `Renderer` class. It mirrors the existing `Dr
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
-         void SetBlendEquation(unsigned int mode);
+         void SetBlendFunc(unsigned int src, unsigned int dst);
 
 +        // =====================================================================
 +        // Chapter 35: Instancing
@@ -298,7 +298,7 @@ void main()
 
 - **No `u_Model` uniform.** The model matrix comes from vertex attributes, not a uniform. This is the core of instancing -- each instance has its own transform without a separate uniform upload.
 - **Normal matrix shortcut.** `mat3(instanceModel)` is only correct for uniform scaling (no shear). For non-uniform scaling you would need `transpose(inverse(mat3(instanceModel)))`, but computing that per-vertex is expensive. Uniform scaling is the common case for instanced objects.
-- **Simplified lighting.** The instanced shader uses basic Blinn-Phong without textures and shadows. This keeps the demo focused on the instancing technique itself.
+- **Simplified lighting.** The instanced shader uses basic Blinn-Phong without textures, and it does not sample the shadow map. The cubes will cast shadows, but not receive them. This keeps the demo focused on the instancing technique itself.
 
 > [!TIP]
 > You can extend this shader to support per-instance colors by adding another attribute (e.g., `layout(location = 10) in vec3 aInstanceColor`) with its own `glVertexAttribDivisor(10, 1)` call. Just add another `Push<float>(3)` to the instance layout.
@@ -337,8 +337,7 @@ The scene needs to know which objects are instanced. A `SceneObject` gets a new 
              // Matrices
 ```
 
-> [!NOTE]
-> The instanced cubes cast no shadows for now. That needs an instanced version of the shadow shader too. We add it in **Chapter 44**.
+The cubes get their shadows in **Step 7**, with a depth shader that reads the instance buffer.
 
 ---
 
@@ -449,7 +448,6 @@ Load the shader in `OnCreate()`, and call `SetupInstancingDemo()` at its end:
  		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
  		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
 +		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ...
  			VP_INFO("Skybox ready!");
  		}
@@ -529,8 +527,7 @@ Both color passes call `RenderSceneObjects()`, so the cubes also appear in the o
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 			auto& obj = m_Scene[i];
- 			if (obj.Name == "Glass Pane") continue;  // The pane stands still
+ 			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
  			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 +		}
 +
@@ -592,7 +589,144 @@ Both color passes call `RenderSceneObjects()`, so the cubes also appear in the o
 
 ---
 
-## Step 7: Build and Run
+## Step 7: Instanced Shadows
+
+The cubes are in the picture now, but they float above the floor without shadows. `Scene::Render()` skips them, so the shadow map does not contain them.
+
+`shadow_depth.shader` (**Chapter 29**) reads the model matrix from the `u_Model` uniform, one per draw. The instanced cubes need a second depth shader that reads it from the instance buffer.
+
+### The Shader
+
+**Create `VizEngine/src/resources/shaders/shadow_depth_instanced.shader`:**
+
+```glsl
+#shader vertex
+#version 460 core
+
+// Chapter 35: shadow_depth.shader for instanced draws
+layout(location = 0) in vec4 aPos;
+
+// Per-instance model matrix, same locations as instanced.shader
+layout(location = 6) in vec4 aInstanceModel0;
+layout(location = 7) in vec4 aInstanceModel1;
+layout(location = 8) in vec4 aInstanceModel2;
+layout(location = 9) in vec4 aInstanceModel3;
+
+uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
+
+void main()
+{
+    mat4 instanceModel = mat4(
+        aInstanceModel0,
+        aInstanceModel1,
+        aInstanceModel2,
+        aInstanceModel3
+    );
+
+    gl_Position = u_LightSpaceMatrix * instanceModel * aPos;
+}
+
+
+#shader fragment
+#version 460 core
+
+void main()
+{
+    // Depth is written automatically, no color output needed
+}
+```
+
+It uses the same attribute locations as `instanced.shader`, so `LinkInstanceBuffer` needs no change.
+
+> [!NOTE]
+> `instanced.shader` ignores the `ObjectTransform` of the object, so the shadow shader does too. If you add `u_Model` to one, add it to both, or the shadows will drift away from the cubes.
+
+### Depth Clamping
+
+The camera of the light stands 15 units from the origin (**Chapter 29**). Until now, all objects were close to the origin, far away from its near plane. The grid is wider: its outer cubes are 13.5 units from the center on each axis. With our light direction, the nearest corner is just in front of the near plane. When the light is lower, some cubes on its side of the grid are behind that plane. OpenGL clips them, and their shadows disappear.
+
+A shadow map does not need the exact depth of such a cube. It only has to be nearer to the light than everything below it. With `GL_DEPTH_CLAMP`, OpenGL does not clip at the near and far planes. It moves the depth to the nearest or farthest value instead. The Sandbox cannot call `glEnable()` itself, so the `Renderer` gets two more methods, next to the polygon offset:
+
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
+
+```diff
+         void EnablePolygonOffset(float factor, float units);
+         void DisablePolygonOffset();
++        void EnableDepthClamp();   // Chapter 35: Keep geometry outside the near and far planes
++        void DisableDepthClamp();
+
+         // =====================================================================
+```
+
+**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
+
+```diff
+         glDisable(GL_POLYGON_OFFSET_FILL);
+     }
+
++    void Renderer::EnableDepthClamp()
++    {
++        glEnable(GL_DEPTH_CLAMP);
++    }
++
++    void Renderer::DisableDepthClamp()
++    {
++        glDisable(GL_DEPTH_CLAMP);
++    }
++
+     // =========================================================================
+```
+
+### The Shadow Pass
+
+Load the shader next to the other instanced shader, and draw the cubes after `m_Scene.Render()`:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
++		m_InstancedShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth_instanced.shader");
+...
+ 		renderer.EnablePolygonOffset(2.0f, 4.0f);  // Factor, units
+
++		// Casters behind the light's near plane move onto it instead of being clipped
++		renderer.EnableDepthClamp();
++
+ 		// Render scene geometry (only need depth, no lighting)
+ 		m_ShadowDepthShader->Bind();
+ 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
+ 		m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
+
++		// Instanced objects: model matrices come from vertex attributes, not u_Model
++		m_InstancedShadowDepthShader->Bind();
++		m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", m_LightSpaceMatrix);
++		for (auto& obj : m_Scene)
++		{
++			if (!obj.Active || !obj.MeshPtr) continue;
++			if (obj.InstanceCount <= 0) continue;
++
++			renderer.DrawInstanced(
++				obj.MeshPtr->GetVertexArray(),
++				obj.MeshPtr->GetIndexBuffer(),
++				*m_InstancedShadowDepthShader,
++				obj.InstanceCount
++			);
++		}
++
+ 		// Every later pass needs unshifted depth
++		renderer.DisableDepthClamp();
+ 		renderer.DisablePolygonOffset();
+...
+ 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
++	std::shared_ptr<VizEngine::Shader> m_InstancedShadowDepthShader;
+ 	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
+```
+
+The loop runs before `DisablePolygonOffset()`, so the cubes get the same depth bias as all other casters. The main pass and the shadow pass now each draw the grid with one call.
+
+---
+
+## Step 8: Build and Run
 
 ```bash
 # Windows
@@ -609,19 +743,32 @@ cd ../..
 ```
 
 1. The scene looks the same as before. The list in **Scene Objects** has a new entry, **Instanced Cubes**.
-2. Open **OpenGL Essentials**, then **Instancing (Ch 35)**, and turn on **Show Instancing Demo**. A grid of 10x10 light blue cubes appears above the scene.
+2. Open **OpenGL Essentials**, then **Instancing (Ch 35)**, and turn on **Show Instancing Demo**. A grid of 10x10 light blue cubes appears above the scene, and a grid of shadows on the marble.
 3. Change **Instance Color**. All cubes change together.
 4. Delete the pyramid in **Scene Objects**. The grid stays visible and the checkbox still works.
+5. Press **F3**. The preview of the shadow map shows the cubes too.
 
-![Ten rows of ten light blue cubes float above the marble floor with the cube, the duck and the pyramid](../images/35-instancing.png)
+![Ten rows of ten light blue cubes float above the marble floor with the cube, the duck and the pyramid. The floor has a grid of shadows](../images/35-instancing.png)
 
-This is the grid from above and from the side, with **Show Instancing Demo** on. All 100 cubes come from one draw call. They have no shadows on the floor, because the shadow pass skips instanced objects. **Enable Outlines** is off here, so that the outline of the ground does not cross the picture.
+This is the grid from above and from the side, with **Show Instancing Demo** on. All 100 cubes come from one draw call, and their shadows from one more. **Enable Outlines** is off here, so that the outline of the ground does not cross the picture.
+
+The shadows are easier to judge from below the grid:
+
+| Before Step 7 | With instanced shadows |
+|---|---|
+| ![Light blue cubes float above the scene, and the marble floor below has no shadows from them](../images/35-shadows-before.png) | ![The same view: every cube above the floor now has a shadow on the marble](../images/35-shadows-after.png) |
+
+Without the shadows, it is hard to say how high the cubes are. With them, each cube has its place above the floor.
+
+Now test the depth clamping. Set **Direction** in the **Lighting** panel to -1.00, -0.50, 0.50. The light is low, and the shadows are long. Look at the floor from above, from the side of the sphere and the pyramid. Then comment out `renderer.EnableDepthClamp()`, build again and set the same direction. Several shadows on this side of the floor are gone: their cubes are behind the near plane of the light. Put the line back when you are done.
+
+Cubes near the corners of the grid may still cast no shadow. The light's orthographic box only reaches 15 units to each side, and depth clamping does not help there. It covers the near and far planes, not the sides.
 
 RenderDoc (**Chapter 12**) proves that it is one call:
 
 ![RenderDoc with the call glDrawElementsInstanced(36, 100) selected. The picture beside it shows all blue cubes](../images/35-instanced-call.png)
 
-The selected line is `glDrawElementsInstanced(36, 100)`: 36 indices for one cube, 100 times. All cubes appear with this one event. The lines above it draw the ground, the pyramid, the cube, the duck and the sphere, with one call for each. The sky is still missing, because the skybox comes next. **Colour Pass #1** has the same calls for the small offscreen preview. Your own recording also shows the draw calls of the ImGui panels. They are hidden in this picture.
+The selected line is `glDrawElementsInstanced(36, 100)`: 36 indices for one cube, 100 times. All cubes appear with this one event. The lines above it draw the ground, the pyramid, the cube, the duck and the sphere, with one call for each. The sky is still missing, because the skybox comes next. **Colour Pass #1** has the same calls for the small offscreen preview, and **Depth-only Pass #1** draws the cubes into the shadow map with one instanced call as well. Your own recording also shows the draw calls of the ImGui panels. They are hidden in this picture.
 
 ---
 
@@ -634,6 +781,8 @@ The selected line is `glDrawElementsInstanced(36, 100)`: 36 indices for one cube
 | Cubes missing or garbage geometry | Instance VBO not bound when setting up attributes | `LinkInstanceBuffer` must call `instanceBuffer.Bind()` before `glVertexAttribPointer` |
 | Crash or no rendering | Wrong buffer size | Ensure VBO size is `instanceCount * sizeof(glm::mat4)`, not `instanceCount * sizeof(float)` |
 | Normal matrix wrong for some instances | Non-uniform scale on instance transforms | Use `transpose(inverse(mat3(instanceModel)))` in the shader instead of `mat3(instanceModel)` |
+| Cubes cast no shadows | The shadow pass draws only `m_Scene.Render()`, which skips instanced objects | Draw them with `m_InstancedShadowDepthShader` before `m_ShadowMapFramebuffer->Unbind()` |
+| Some shadows disappear when the light is low | Cubes behind the light's near plane are clipped | Call `EnableDepthClamp()` in the shadow pass |
 | Scene cubes break after adding instancing | Instance attributes bound to shared VAO | Create a **dedicated** mesh for instancing so its VAO is separate from scene objects |
 
 ---

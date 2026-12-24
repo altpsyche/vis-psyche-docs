@@ -52,9 +52,6 @@ namespace VizEngine
 
         explicit Material(const glm::vec4& baseColor)
             : BaseColor(baseColor) {}
-
-        Material(const glm::vec4& baseColor, float roughness)
-            : BaseColor(baseColor), Roughness(roughness) {}
     };
 
 }  // namespace VizEngine
@@ -105,16 +102,13 @@ namespace VizEngine
         const std::vector<Material>& GetMaterials() const { return m_Materials; }
         const Material& GetMaterialForMesh(size_t meshIndex) const;
 
-        const std::string& GetName()     const { return m_Name; }
-        const std::string& GetFilePath() const { return m_FilePath; }
+        const std::string& GetName() const { return m_Name; }
         bool IsValid() const { return !m_Meshes.empty(); }
 
     private:
         Model() = default;
 
         std::string m_Name;
-        std::string m_FilePath;
-        std::string m_Directory;
 
         std::vector<std::shared_ptr<Mesh>> m_Meshes;
         std::vector<Material>              m_Materials;
@@ -269,7 +263,7 @@ The body is like the first constructor without the file loading. The format depe
 
 ```diff
 +    Texture::Texture(const unsigned char* data, int width, int height, int channels)
-+        : m_texture(0), m_FilePath("embedded"), m_LocalBuffer(nullptr),
++        : m_texture(0), m_FilePath("embedded"),
 +          m_Width(width), m_Height(height), m_BPP(channels)
 +    {
 +        if (!data || width <= 0 || height <= 0 || channels <= 0)
@@ -462,7 +456,7 @@ Each glTF primitive carries a `material` index (-1 means none). After pushing th
          }
 ```
 
-A mesh without a texture gets the marble, as before.
+A mesh without a texture shows only its `BaseColor`.
 
 ---
 
@@ -484,7 +478,7 @@ cd ../..
 
 | Chapter 19: geometry only | This chapter: with its material |
 |---|---|
-| ![The duck in white marble, with small bright highlights](../images/19-duck-geometry.png) | ![The same view: the duck is yellow, with an orange beak and a black and white eye](../images/20-duck-material.png) |
+| ![The duck in plain white, with small bright highlights](../images/19-duck-geometry.png) | ![The same view: the duck is yellow, with an orange beak and a black and white eye](../images/20-duck-material.png) |
 
 The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value. The shape and the camera are the same in both pictures. The colors of the body, the beak and the eye all come from one texture.
 

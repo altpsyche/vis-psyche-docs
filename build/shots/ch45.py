@@ -7,7 +7,7 @@ CH45 = State("45", setup=POSE + NO_OUTLINE + PREPASS)
 DEPTH_45 = State("45", setup=POSE + NO_OUTLINE + PREPASS, changes=(
     ("VizEngine/src/resources/shaders/depth_normal.shader", "NormalOut = vec4(N, 1.0);",
      "NormalOut = vec4(vec3(1.0 / gl_FragCoord.w / 25.0), 1.0);"),))
-VIEW_45 = View((9.5, 3.2, 8.5), (0.0, 0.0, 0.0), 40.0)
+VIEW_45 = View((9.5, 3.2, 8.5), (0.6, 0.0, -0.6), 46.0)
 NORMALS = "m_SceneRenderer->GetDepthPrepass()->GetNormalTexture()->GetID()"
 SHOTS = [
     Shot("45-panel", CH45, VIEW_45, panels={"Depth Prepass": (12, 12, 345, 330)}),

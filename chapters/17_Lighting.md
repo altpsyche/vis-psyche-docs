@@ -90,26 +90,10 @@ namespace VizEngine
         glm::vec3 GetDirection() const { return glm::normalize(Direction); }
     };
 
-    struct VizEngine_API PointLight
-    {
-        glm::vec3 Position = glm::vec3(0.0f, 5.0f, 0.0f);
-
-        glm::vec3 Ambient  = glm::vec3(0.1f, 0.1f, 0.1f);
-        glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
-        glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);
-
-        float Constant  = 1.0f;
-        float Linear    = 0.09f;
-        float Quadratic = 0.032f;
-
-        PointLight() = default;
-        PointLight(const glm::vec3& position) : Position(position) {}
-    };
-
 }  // namespace VizEngine
 ```
 
-`PointLight` is a light with a position, such as a lamp. We define it here next to the directional light, but nothing uses it until **Chapter 44**.
+The light has a direction but no position, as if it were infinitely far away. The sun is almost like that. `GetDirection()` returns the direction with length 1, so `Direction` itself can have any length.
 
 ---
 
@@ -171,14 +155,15 @@ uniform vec3 u_ViewPos;
 // Object
 uniform vec4 u_ObjectColor;
 uniform sampler2D u_MainTex;
+uniform bool u_UseTexture;
 
 // Material
 uniform float u_Roughness;  // 0 = smooth/mirror-like, 1 = rough/matte
 
 void main()
 {
-    // Sample texture
-    vec4 texColor = texture(u_MainTex, v_TexCoord);
+    // Sample texture. White stands for "no texture"
+    vec4 texColor = u_UseTexture ? texture(u_MainTex, v_TexCoord) : vec4(1.0);
 
     // Base color: texture * vertex color * object color
     vec3 baseColor = texColor.rgb * v_Color.rgb * u_ObjectColor.rgb;
@@ -285,7 +270,7 @@ The light and the camera position are the same for every object, so we set them 
 +        light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
 +        light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
 
-         // Give the marble to every object without a texture
+         Renderer renderer;
 ...
                  scene[i].ObjectTransform.Rotation.y += 0.5f * deltaTime;
 

@@ -53,17 +53,6 @@ namespace VizEngine
         // State
         bool Active = true;                          // Enable/disable rendering
         std::string Name = "Object";                 // Display name for UI
-
-        SceneObject() = default;
-
-        SceneObject(std::shared_ptr<Mesh> mesh)
-            : MeshPtr(mesh) {}
-
-        SceneObject(std::shared_ptr<Mesh> mesh, const Transform& transform)
-            : MeshPtr(mesh), ObjectTransform(transform) {}
-
-        SceneObject(std::shared_ptr<Mesh> mesh, const Transform& transform, const glm::vec4& color)
-            : MeshPtr(mesh), ObjectTransform(transform), Color(color) {}
     };
 
 }  // namespace VizEngine
@@ -117,21 +106,13 @@ namespace VizEngine
         SceneObject& operator[](size_t index) { return m_Objects[index]; }
         const SceneObject& operator[](size_t index) const { return m_Objects[index]; }
 
-        // Access by index, throws if the index is out of range
-        SceneObject& At(size_t index) { return m_Objects.at(index); }
-        const SceneObject& At(size_t index) const { return m_Objects.at(index); }
-
         size_t Size() const { return m_Objects.size(); }
-        bool Empty() const { return m_Objects.empty(); }
 
         // Range-based for loop support
         auto begin() { return m_Objects.begin(); }
         auto end() { return m_Objects.end(); }
         auto begin() const { return m_Objects.begin(); }
         auto end() const { return m_Objects.end(); }
-
-        // Update (placeholder for animation)
-        void Update(float deltaTime);
 
         // Render all active objects
         void Render(Renderer& renderer, Shader& shader, const Camera& camera);
@@ -153,7 +134,6 @@ namespace VizEngine
 // VizEngine/src/VizEngine/Core/Scene.cpp
 
 #include "Scene.h"
-#include <glad/glad.h>
 
 namespace VizEngine
 {
@@ -183,11 +163,6 @@ namespace VizEngine
         m_Objects.clear();
     }
 
-    void Scene::Update(float deltaTime)
-    {
-        (void)deltaTime;  // Placeholder
-    }
-
     void Scene::Render(Renderer& renderer, Shader& shader, const Camera& camera)
     {
         shader.Bind();
@@ -209,16 +184,9 @@ namespace VizEngine
             shader.SetVec4("u_ObjectColor", obj.Color);
 
             // Texture
+            shader.SetBool("u_UseTexture", obj.TexturePtr != nullptr);
             if (obj.TexturePtr)
-            {
                 obj.TexturePtr->Bind();
-            }
-            else
-            {
-                // Unbind texture for objects without textures (slot 0, another slot may be active)
-                glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_2D, 0);
-            }
 
             // Draw using renderer
             renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
@@ -231,8 +199,25 @@ namespace VizEngine
 > [!IMPORTANT]
 > Note how `Render()` uses `renderer.Draw()` with `mesh->GetVertexArray()` and `mesh->GetIndexBuffer()`. This connects the Mesh, Renderer, and Scene classes.
 
-> [!WARNING]
-> `unlit.shader` always samples a texture. When none is bound, OpenGL returns black, and black times any color is black. So give every object a texture. The next step does this, with the marble for every object that has none of its own.
+`TexturePtr` is optional, so the shader must also work without a texture. The new uniform `u_UseTexture` tells it which case it has:
+
+**Update `VizEngine/src/resources/shaders/unlit.shader`:**
+
+```diff
+ uniform vec4 u_ObjectColor;
+ uniform sampler2D u_MainTex;
++uniform bool u_UseTexture;
+
+ void main()
+ {
+-    // Sample texture and multiply with vertex color and object color
+-    vec4 texColor = texture(u_MainTex, v_TexCoord);
++    // Sample texture and multiply with vertex color and object color. White stands for "no texture"
++    vec4 texColor = u_UseTexture ? texture(u_MainTex, v_TexCoord) : vec4(1.0);
+     vec3 combinedColor = v_Color.rgb * u_ObjectColor.rgb * texColor.rgb;
+```
+
+Multiplying with white changes nothing, so an object without a texture shows its plain color. A uniform keeps its value until we set it again, so `Render()` sets the flag for every object.
 
 ---
 
@@ -341,13 +326,7 @@ Now build the scene. `Scene::Render()` replaces the uniform and draw calls in th
 
 -        // Load the texture
 -        Texture texture("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
-+        // Give the marble to every object without a texture
-+        for (auto& obj : scene)
-+        {
-+            if (!obj.TexturePtr)
-+                obj.TexturePtr = marbleTexture;
-+        }
-
+-
          Renderer renderer;
 ...
              renderer.Clear(clearColor);
@@ -411,8 +390,8 @@ A pyramid of black damask with a copper pattern and a cube of wicker turn on a m
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Object not visible | `Active = false` | Set `obj.Active = true` |
-| Object is black | No texture | Set `obj.TexturePtr` |
-| Texture on wrong object | State leak | Scene unbinds when no texture |
+| Object is plain white | No texture | Set `obj.TexturePtr` |
+| An object without a texture shows the texture of another one | `u_UseTexture` still has the value of the last object | Set it for every object, not only when there is a texture |
 | Can't call Draw | Missing Renderer param | Scene::Render takes Renderer& |
 
 ---
@@ -424,6 +403,7 @@ A pyramid of black damask with a copper pattern and a cube of wicker turn on a m
 You have:
 - `SceneObject` with mesh, transform, texture, color, roughness
 - `Scene::Add()` returns reference
+- Optional textures: without one, an object shows its color
 - `Scene::Render()` uses `renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), shader)`
 - Range-based for loop support
 

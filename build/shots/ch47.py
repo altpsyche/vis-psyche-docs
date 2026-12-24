@@ -22,7 +22,7 @@ CH47 = State("47", setup=POSE + NO_OUTLINE + DEFERRED + BOTTLE, changes=(
         if (wanted == "47-emissive") CaptureTexture(m_EmissiveTexture->GetID());
         show("Albedo", *m_AlbedoTexture);"""),
 ))
-VIEW_47 = View((10.6, 3.6, -7.0), (0.6, 0.1, -1.4), 38.0)
+VIEW_47 = View((8.6, 3.8, -12.5), (1.1, 0.2, -2.4), 40.0)
 SHOTS = [
     Shot("47-albedo", CH47, VIEW_47),
     Shot("47-normals", CH47, VIEW_47),

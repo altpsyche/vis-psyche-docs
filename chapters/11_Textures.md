@@ -72,7 +72,6 @@ Third-party sources get their own list, which we pass to `add_library`.
 
 #pragma once
 
-#include <iostream>
 #include <string>
 #include <glad/glad.h>
 #include "VizEngine/Core.h"
@@ -104,7 +103,6 @@ namespace VizEngine
     private:
         unsigned int m_texture;
         std::string m_FilePath;
-        unsigned char* m_LocalBuffer;
         int m_Width, m_Height, m_BPP;
     };
 
@@ -127,19 +125,19 @@ namespace VizEngine
 namespace VizEngine
 {
     Texture::Texture(const std::string& path)
-        : m_texture(0), m_FilePath(path), m_LocalBuffer(nullptr),
+        : m_texture(0), m_FilePath(path),
           m_Width(0), m_Height(0), m_BPP(0)
     {
         // Flip texture vertically (OpenGL expects bottom-left origin)
         stbi_set_flip_vertically_on_load(1);
         
         // Load image (force 4 channels - RGBA)
-        m_LocalBuffer = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
+        unsigned char* pixels = stbi_load(path.c_str(), &m_Width, &m_Height, &m_BPP, 4);
 
         // The flip flag is global in stb_image: reset it, or later glTF images would be flipped too
         stbi_set_flip_vertically_on_load(0);
 
-        if (!m_LocalBuffer)
+        if (!pixels)
         {
             VP_CORE_ERROR("Failed to load texture: {}", path);
             return;
@@ -156,13 +154,12 @@ namespace VizEngine
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
         // Upload to GPU
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, m_LocalBuffer);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
         glGenerateMipmap(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, 0);
 
-        // Free CPU-side data
-        stbi_image_free(m_LocalBuffer);
-        m_LocalBuffer = nullptr;
+        // The GPU has its own copy now
+        stbi_image_free(pixels);
     }
 
     Texture::~Texture()
@@ -176,13 +173,11 @@ namespace VizEngine
     Texture::Texture(Texture&& other) noexcept
         : m_texture(other.m_texture)
         , m_FilePath(std::move(other.m_FilePath))
-        , m_LocalBuffer(other.m_LocalBuffer)
         , m_Width(other.m_Width)
         , m_Height(other.m_Height)
         , m_BPP(other.m_BPP)
     {
         other.m_texture = 0;
-        other.m_LocalBuffer = nullptr;
     }
 
     Texture& Texture::operator=(Texture&& other) noexcept
@@ -194,13 +189,11 @@ namespace VizEngine
 
             m_texture = other.m_texture;
             m_FilePath = std::move(other.m_FilePath);
-            m_LocalBuffer = other.m_LocalBuffer;
             m_Width = other.m_Width;
             m_Height = other.m_Height;
             m_BPP = other.m_BPP;
 
             other.m_texture = 0;
-            other.m_LocalBuffer = nullptr;
         }
         return *this;
     }

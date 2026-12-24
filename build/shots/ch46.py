@@ -38,7 +38,7 @@ CH46 = State("46", setup=SETUP_46)
 HEATMAP = State("46", setup=SETUP_46, changes=(
     ("VizEngine/src/VizEngine/Renderer/ForwardPlusRenderPath.h", "bool m_ShowHeatmap = false;",
      "bool m_ShowHeatmap = true;"),))
-VIEW_46 = View((11.0, 5.0, -3.2), (0.0, -0.5, -0.9), 42.0)
+VIEW_46 = View((11.0, 5.0, -3.2), (0.0, -0.5, -1.7), 47.0)
 NO_SUN = "m_Light.Diffuse = glm::vec3(0.0f); m_SceneRenderer->SetDirectionalLight(m_Light);"
 SHOTS = [
     Shot("46-small-lights", CH46, VIEW_46, NO_SUN),

@@ -1075,13 +1075,13 @@ This is a small part of the occlusion texture, at the foot of the duck in the pi
 
 ### What does it cost?
 
-GPU time of a whole frame at 1920x1080 on an NVIDIA RTX 5080, with the scene from the Sandbox plus a sphere and a glass cube. Forward runs with the prepass in all columns:
+GPU time of a whole frame, measured as in **Chapter 46**. Forward runs with the prepass in all columns:
 
 | Path | SSAO off | 16 samples | 64 samples |
 |---|---|---|---|
-| Forward | 0.23 ms | 0.57 ms | 1.47 ms |
-| Forward+ | 0.27 ms | 0.61 ms | 1.51 ms |
-| Deferred | 0.29 ms | 0.63 ms | 1.52 ms |
+| Forward | 0.30 ms | 0.47 ms | 0.95 ms |
+| Forward+ | 0.33 ms | 0.50 ms | 0.98 ms |
+| Deferred | 0.31 ms | 0.51 ms | 0.99 ms |
 
 The extra time is about the same for every path, and it does not depend on the scene but on the number of pixels and samples. Many engines calculate SSAO at half the resolution for this reason.
 

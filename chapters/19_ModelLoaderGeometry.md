@@ -61,15 +61,12 @@ namespace VizEngine
         size_t GetMeshCount() const { return m_Meshes.size(); }
 
         const std::string& GetName() const { return m_Name; }
-        const std::string& GetFilePath() const { return m_FilePath; }
         bool IsValid() const { return !m_Meshes.empty(); }
 
     private:
         Model() = default;  // Only LoadFromFile may construct
 
         std::string m_Name;
-        std::string m_FilePath;
-        std::string m_Directory;
 
         std::vector<std::shared_ptr<Mesh>> m_Meshes;
 
@@ -331,9 +328,7 @@ Still inside `Model.cpp`, define `Model::ModelLoader` and its `Load` entry point
         }
 
         auto model = std::unique_ptr<Model>(new Model());
-        model->m_Name      = GetFilename(filepath);
-        model->m_FilePath  = filepath;
-        model->m_Directory = GetDirectory(filepath);
+        model->m_Name = GetFilename(filepath);
 
         ModelLoader modelLoader(model.get(), filepath);
         modelLoader.LoadMeshes(gltfModel);
@@ -666,9 +661,9 @@ cd build/bin
 cd ../..
 ```
 
-![A duck of white marble on the floor, with the wicker cube and the black pyramid behind it](../images/19-duck-geometry.png)
+![A plain white duck on the marble floor, with the wicker cube and the black pyramid behind it](../images/19-duck-geometry.png)
 
-The camera of this picture is lower and closer than the start position, at (0, 2.3, -8.3). The duck stands between it and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is made of marble, because it has no texture of its own yet. Chapter 20 will replace that with the glTF material.
+The camera of this picture is lower and closer than the start position, at (0, 2.3, -8.3). The duck stands between it and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is plain white, because it has no texture and no color of its own yet. Chapter 20 will replace that with the glTF material.
 
 ---
 

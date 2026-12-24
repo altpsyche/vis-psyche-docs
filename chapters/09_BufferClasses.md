@@ -63,8 +63,8 @@ namespace VizEngine
 // VizEngine/src/VizEngine/OpenGL/VertexBuffer.cpp
 
 #include "VertexBuffer.h"
-#include "Commons.h"
 #include "VizEngine/Log.h"
+#include <glad/glad.h>
 
 namespace VizEngine
 {
@@ -165,8 +165,8 @@ namespace VizEngine
 // VizEngine/src/VizEngine/OpenGL/IndexBuffer.cpp
 
 #include "IndexBuffer.h"
-#include "Commons.h"
 #include "VizEngine/Log.h"
+#include <glad/glad.h>
 
 namespace VizEngine
 {
@@ -251,9 +251,7 @@ namespace VizEngine
         {
             switch (type)
             {
-                case GL_FLOAT:         return sizeof(float);
-                case GL_UNSIGNED_INT:  return sizeof(unsigned int);
-                case GL_UNSIGNED_BYTE: return sizeof(unsigned char);
+                case GL_FLOAT: return sizeof(float);
             }
             return 0;
         }
@@ -275,7 +273,7 @@ namespace VizEngine
         unsigned int m_Stride;
     };
 
-    // Template specializations
+    // Template specialization for float, the only type our vertices use
     template<>
     inline void VertexBufferLayout::Push<float>(unsigned int count)
     {
@@ -283,22 +281,10 @@ namespace VizEngine
         m_Stride += count * sizeof(float);
     }
 
-    template<>
-    inline void VertexBufferLayout::Push<unsigned int>(unsigned int count)
-    {
-        m_Elements.push_back({ GL_UNSIGNED_INT, count, GL_FALSE });
-        m_Stride += count * sizeof(unsigned int);
-    }
-
-    template<>
-    inline void VertexBufferLayout::Push<unsigned char>(unsigned int count)
-    {
-        m_Elements.push_back({ GL_UNSIGNED_BYTE, count, GL_TRUE });
-        m_Stride += count * sizeof(unsigned char);
-    }
-
 }  // namespace VizEngine
 ```
+
+We define `Push` only for `float`. With any other type, the linker reports an error. This is on purpose: `VertexArray` uses `glVertexAttribPointer`, and that function turns every attribute into floats for the shader. Real integers would need another function.
 
 ---
 
@@ -351,8 +337,8 @@ namespace VizEngine
 // VizEngine/src/VizEngine/OpenGL/VertexArray.cpp
 
 #include "VertexArray.h"
-#include "Commons.h"
 #include "VizEngine/Log.h"
+#include <glad/glad.h>
 
 namespace VizEngine
 {
@@ -454,7 +440,6 @@ set(VIZENGINE_HEADERS
     src/VizEngine/EntryPoint.h
     src/VizEngine/Log.h
     # OpenGL headers
-    src/VizEngine/OpenGL/Commons.h
     src/VizEngine/OpenGL/ErrorHandling.h
     src/VizEngine/OpenGL/GLFWManager.h
     src/VizEngine/OpenGL/VertexBuffer.h       # NEW
@@ -557,7 +542,6 @@ Compare the order. C++ destroys local objects in the reverse order of their crea
 
 ```
 VizEngine/src/VizEngine/OpenGL/
-├── Commons.h
 ├── ErrorHandling.cpp
 ├── ErrorHandling.h
 ├── GLFWManager.cpp

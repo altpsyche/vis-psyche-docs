@@ -91,7 +91,6 @@ The `layout (location = ...)` numbers match the order of the `Push` calls in Cha
 #include <string>
 #include <fstream>
 #include <sstream>
-#include <iostream>
 #include <unordered_map>
 #include "glm.hpp"
 #include "VizEngine/Core.h"
@@ -121,9 +120,6 @@ namespace VizEngine
         void Bind() const;
         void Unbind() const;
 
-        // Validation
-        bool IsValid() const { return m_program != 0; }
-
         // Uniform setters
         void SetBool(const std::string& name, bool value);
         void SetInt(const std::string& name, int value);
@@ -131,7 +127,6 @@ namespace VizEngine
         void SetVec2(const std::string& name, const glm::vec2& value);
         void SetVec3(const std::string& name, const glm::vec3& value);
         void SetVec4(const std::string& name, const glm::vec4& value);
-        void SetColor(const std::string& name, const glm::vec4& value);
         void SetMatrix3fv(const std::string& name, const glm::mat3& matrix);
         void SetMatrix4fv(const std::string& name, const glm::mat4& matrix);
 
@@ -385,11 +380,6 @@ namespace VizEngine
     void Shader::SetVec4(const std::string& name, const glm::vec4& value)
     {
         glUniform4fv(GetUniformLocation(name), 1, glm::value_ptr(value));
-    }
-
-    void Shader::SetColor(const std::string& name, const glm::vec4& value)
-    {
-        SetVec4(name, value);
     }
 
     void Shader::SetMatrix3fv(const std::string& name, const glm::mat3& matrix)

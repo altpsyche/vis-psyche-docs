@@ -26,9 +26,11 @@ It also has a limit. The G-buffer has room for one surface per pixel, so it cann
 |---|---|
 | **Shader** update | `#include "file"` in shader files. |
 | **pbr_lighting.glsl** | The lighting code from `defaultlit.shader`, in a file of its own. |
+| **alpha_test.glsl** | The alpha test, in place of the copies in four shaders. |
 | **gbuffer.shader**, **gbuffer_instanced.shader** | Write the G-buffer. |
 | **deferred_lighting.shader** | Reads the G-buffer and lights the pixel. |
 | **ForwardRenderPath**, **ForwardPlusRenderPath** update | Make the parts we reuse available to derived classes. |
+| **Framebuffer** update | `SetDrawBuffers()` for several outputs at once. |
 | **DeferredRenderPath** | Geometry pass, light culling, lighting pass, forward pass. |
 | **SceneRenderer** update | Creates the new path and hands over the HDR textures. |
 | **SandboxApp** update | "Deferred" in the path selector. |
@@ -46,7 +48,7 @@ layout(location = 0) out vec4 AlbedoOut;
 layout(location = 1) out vec4 NormalOut;
 ```
 
-On the C++ side, `glDrawBuffers` says which attachments are in use. Our `Framebuffer::SetDrawBuffers()` from Chapter 43 does this. Without the call, only output 0 is written.
+On the C++ side, `glDrawBuffers` says which attachments are in use. We add a function `SetDrawBuffers()` to `Framebuffer` for this. Without the call, only output 0 is written.
 
 ### The G-buffer layout
 
@@ -428,7 +430,7 @@ vec3 ShadePointLight(int i, vec3 worldPos, vec3 N, vec3 V, vec3 albedo, float me
     vec3 L = normalize(lightPos - worldPos);
     vec3 H = normalize(V + L);  // Halfway vector
 
-    // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
+    // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
     // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
     float attenuation = 1.0 / (lights[i].Constant
                               + lights[i].Linear    * dist
@@ -918,7 +920,7 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 -    vec3 L = normalize(lightPos - v_WorldPos);
 -    vec3 H = normalize(V + L);  // Halfway vector
 -
--    // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
+-    // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
 -    // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
 -    float attenuation = 1.0 / (lights[i].Constant
 -                              + lights[i].Linear    * dist
@@ -980,10 +982,14 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
          N = normalize(v_TBN * normalMap);    // Transform to world space via TBN
      }
 
+     // The normal points away from the front. Seen from behind, it has to point the other way (Chapter 42c)
+     if (!gl_FrontFacing)
+         N = -N;
+
 -    vec3 V = normalize(u_ViewPos - v_WorldPos);
 -
      // Get albedo from texture or uniform
-     vec3 albedo = u_Albedo;
+     vec3 albedo = u_Albedo * v_Color;
      if (u_UseAlbedoTexture)
 ...
      if (u_UseEmissiveTexture)
@@ -1135,6 +1141,144 @@ In `defaultlit.shader`, `main()` now only collects the material and calls `Compu
 
 This is a good moment to build and run. Forward and Forward+ must look exactly as before.
 
+### One more shared file
+
+The alpha test from **Chapter 42c** has the same problem on a smaller scale: four shaders have a copy of `TestAlpha()`, and the G-buffer would need a fifth. It gets its own file:
+
+**Create `VizEngine/src/resources/shaders/alpha_test.glsl`:**
+
+```glsl
+// Chapter 47: the opacity of a surface, for every pass that must agree on its shape
+
+layout(binding = 0) uniform sampler2D u_AlbedoTexture;  // Its alpha channel is the opacity
+uniform bool u_UseAlbedoTexture;
+uniform float u_Alpha;           // Opacity of the whole object (Chapter 33: Blending)
+uniform float u_AlphaCutoff;     // Below this there is no surface. 0 = keep everything
+
+float TestAlpha(vec2 texCoords)
+{
+    float alpha = u_Alpha;
+    if (u_UseAlbedoTexture)
+        alpha *= texture(u_AlbedoTexture, texCoords).a;
+
+    if (alpha < u_AlphaCutoff)
+        discard;
+    return alpha;
+}
+```
+
+The file also declares the albedo texture, because that is where the alpha comes from. A shader that includes it must not declare the texture again.
+
+**Update `VizEngine/src/resources/shaders/defaultlit.shader`:**
+
+```diff
+ uniform float u_Roughness;       // 0 = smooth, 1 = rough
+ uniform float u_AO;              // Ambient occlusion
+-uniform float u_Alpha;           // Opacity (Chapter 33: Blending)
+-uniform float u_AlphaCutoff;     // Below this there is no surface. 0 = keep everything
+
+ // Every sampler gets its own fixed texture unit (same numbers as TextureSlots in Commons.h).
+ // Without this they all default to unit 0, and a samplerCube and a sampler2D on one unit is a GL error at draw time.
+
+-// Albedo/Base color texture
+-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+-uniform bool u_UseAlbedoTexture;
++// Albedo/Base color texture, opacity and cutoff
++#include "alpha_test.glsl"
+
+...
+ // ============================================================================
+ // Main Fragment Shader
+ // ============================================================================
+-// Opacity of the surface. Discards the fragment below the cutoff (Chapter 42c)
+-float TestAlpha(vec2 texCoords)
+-{
+-    float alpha = u_Alpha;
+-    if (u_UseAlbedoTexture)
+-        alpha *= texture(u_AlbedoTexture, texCoords).a;
+-
+-    if (alpha < u_AlphaCutoff)
+-        discard;
+-    return alpha;
+-}
+-
+ void main()
+```
+
+The other three get the include in place of their copy:
+
+**Update `VizEngine/src/resources/shaders/shadow_depth.shader`:**
+
+```diff
+-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+-uniform bool u_UseAlbedoTexture;
+-uniform float u_Alpha;
+-uniform float u_AlphaCutoff;
+-
+-// Same function as in defaultlit.shader (Chapter 42c)
+-float TestAlpha(vec2 texCoords)
+-{
+-    float alpha = u_Alpha;
+-    if (u_UseAlbedoTexture)
+-        alpha *= texture(u_AlbedoTexture, texCoords).a;
+-
+-    if (alpha < u_AlphaCutoff)
+-        discard;
+-    return alpha;
+-}
++#include "alpha_test.glsl"
+
+ void main()
+```
+
+**Update `VizEngine/src/resources/shaders/outline.shader`:**
+
+```diff
+-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+-uniform bool u_UseAlbedoTexture;
+-uniform float u_Alpha;
+-uniform float u_AlphaCutoff;
+-
+-// Same function as in defaultlit.shader (Chapter 42c)
+-float TestAlpha(vec2 texCoords)
+-{
+-    float alpha = u_Alpha;
+-    if (u_UseAlbedoTexture)
+-        alpha *= texture(u_AlbedoTexture, texCoords).a;
+-
+-    if (alpha < u_AlphaCutoff)
+-        discard;
+-    return alpha;
+-}
++#include "alpha_test.glsl"
+
+ void main()
+```
+
+**Update `VizEngine/src/resources/shaders/depth_normal.shader`:**
+
+```diff
+-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+-uniform bool u_UseAlbedoTexture;
+-uniform float u_Alpha;
+-uniform float u_AlphaCutoff;
+-
+-// Same function as in defaultlit.shader (Chapter 42c)
+-float TestAlpha(vec2 texCoords)
+-{
+-    float alpha = u_Alpha;
+-    if (u_UseAlbedoTexture)
+-        alpha *= texture(u_AlbedoTexture, texCoords).a;
+-
+-    if (alpha < u_AlphaCutoff)
+-        discard;
+-    return alpha;
+-}
++#include "alpha_test.glsl"
+
+ void main()
+```
+
 ---
 
 ## Step 3: The Geometry Pass Shaders
@@ -1150,12 +1294,14 @@ The vertex shader is the one from the prepass. The fragment shader is the first 
 // Chapter 47: writes the material of opaque objects into the G-buffer
 layout(location = 0) in vec4 aPos;
 layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec4 aColor;
 layout(location = 3) in vec2 aTexCoords;
 layout(location = 4) in vec3 aTangent;
 layout(location = 5) in vec3 aBitangent;
 
 out vec3 v_Normal;
 out vec2 v_TexCoords;
+out vec3 v_Color;
 out mat3 v_TBN;
 
 uniform mat4 u_Model;
@@ -1173,6 +1319,7 @@ void main()
 
     v_Normal = u_NormalMatrix * aNormal;
     v_TexCoords = aTexCoords;
+    v_Color = aColor.rgb;
 
     // Same TBN as defaultlit.shader (Chapter 34)
     vec3 T = normalize(mat3(u_Model) * aTangent);
@@ -1195,6 +1342,7 @@ layout(location = 3) out vec4 EmissiveOut;  // rgb = emissive (linear), a = 1
 
 in vec3 v_Normal;
 in vec2 v_TexCoords;
+in vec3 v_Color;
 in mat3 v_TBN;
 
 // Same uniforms and texture units as defaultlit.shader
@@ -1204,8 +1352,7 @@ uniform float u_Roughness;
 uniform float u_AO;
 uniform vec3 u_EmissiveFactor;
 
-layout(binding = 0) uniform sampler2D u_AlbedoTexture;
-uniform bool u_UseAlbedoTexture;
+#include "alpha_test.glsl"  // Also has the albedo texture
 layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 layout(binding = 2) uniform sampler2D u_MetallicRoughnessTexture;
@@ -1217,14 +1364,18 @@ uniform bool u_UseEmissiveTexture;
 
 void main()
 {
+    TestAlpha(v_TexCoords);
+
     vec3 N = normalize(v_Normal);
     if (u_UseNormalMap)
     {
         vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb * 2.0 - 1.0;
         N = normalize(v_TBN * normalMap);
     }
+    if (!gl_FrontFacing)
+        N = -N;
 
-    vec3 albedo = u_Albedo;
+    vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
         albedo *= pow(texture(u_AlbedoTexture, v_TexCoords).rgb, vec3(2.2));
 
@@ -1548,14 +1699,15 @@ The light tiles work without any change: `ComputeLighting()` finds the tile with
 
 -			if (obj.InstanceCount > 0)
 -				instancedIndices.push_back(i);
--			else if (obj.Color.a >= 1.0f)
-+			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
+-			else if (!obj.IsTransparent())
++			if (obj.InstanceCount <= 0 && !obj.IsTransparent())
  				opaqueIndices.push_back(i);
  		}
 
 ...
  			RenderSingleObject(scene[idx], data);
  		}
+ 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
 
 -		// Render instanced objects
 -		for (size_t idx : instancedIndices)
@@ -1586,8 +1738,8 @@ In the Forward+ path, `CullLights()` gets the depth texture as a parameter:
  #pragma once
 
 ...
- 		void SetShowHeatmap(bool show) { m_ShowHeatmap = show; }
- 		bool GetShowHeatmap() const { return m_ShowHeatmap; }
+ 		const char* GetName() const override { return "Forward+"; }
+ 		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
 -	private:
 +	protected:
@@ -1616,7 +1768,7 @@ In the Forward+ path, `CullLights()` gets the depth texture as a parameter:
  		int m_WordsPerTile = 0;       // 32 lights per word
  		int m_TransparentOffset = 0;  // First word of the lists for transparent objects
 -		bool m_LightsCulled = false;  // This frame
- 		bool m_ShowHeatmap = false;
+ 		bool m_ShowHeatmap = false;   // Color each pixel by the number of lights in its tile
  	};
  }
 ```
@@ -1722,6 +1874,55 @@ The new path builds framebuffers around the HDR textures. `Framebuffer` does not
 
 ## Step 7: DeferredRenderPath
 
+### Several outputs in Framebuffer
+
+A new framebuffer writes only to its first color texture (**Chapter 27**). `SetDrawBuffers()` tells OpenGL how many of the attached textures receive an output of the shader:
+
+**Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.h`:**
+
+```diff
+ 		/**
++		 * Configure which color attachments are active for rendering (MRT).
++		 * Must be called after attaching multiple color textures.
++		 * @param attachmentCount Number of color attachments to enable (1-8)
++		 */
++		void SetDrawBuffers(int attachmentCount);
++
++		/**
+ 		 * Get the width of the framebuffer.
+```
+
+**Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp`:**
+
+```diff
++	void Framebuffer::SetDrawBuffers(int attachmentCount)
++	{
++		if (attachmentCount < 1 || attachmentCount > 8)
++		{
++			VP_CORE_ERROR("Framebuffer: Draw buffer count {} out of range [1-8]", attachmentCount);
++			return;
++		}
++
++		GLenum attachments[8] = {
++			GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,
++			GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3,
++			GL_COLOR_ATTACHMENT4, GL_COLOR_ATTACHMENT5,
++			GL_COLOR_ATTACHMENT6, GL_COLOR_ATTACHMENT7
++		};
++
++		Bind();
++		glDrawBuffers(attachmentCount, attachments);
++
++		VP_CORE_INFO("Framebuffer {}: Set {} draw buffers", m_fbo, attachmentCount);
++	}
++
+ 	bool Framebuffer::IsComplete() const
+```
+
+OpenGL wants a list with one entry for each output of the shader. We always use the attachments in order, so output 0 goes to color texture 0, output 1 to color texture 1, and so on. The setting belongs to the framebuffer object, so one call after attaching the textures is enough.
+
+### The render path
+
 **Create `VizEngine/src/VizEngine/Renderer/DeferredRenderPath.h`:**
 
 ```cpp
@@ -1756,9 +1957,6 @@ namespace VizEngine
 		void Execute(const RenderPassData& data) override;
 		bool NeedsDepthPrepass() const override { return false; }
 		bool ProvidesGBufferDepth() const override { return true; }
-		bool ProvidesGBufferNormals() const override { return true; }
-		std::shared_ptr<Texture> GetDepthTexture() const override { return m_DepthTexture; }
-		std::shared_ptr<Texture> GetNormalTexture() const override { return m_NormalTexture; }
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Deferred"; }
 		RenderPathType GetType() const override { return RenderPathType::Deferred; }
@@ -1947,7 +2145,6 @@ namespace VizEngine
 		shader.Bind();
 		shader.SetMatrix4fv("u_View", view);
 		shader.SetMatrix4fv("u_Projection", projection);
-		shader.SetFloat("u_AO", 1.0f);
 
 		auto bindMap = [&shader](const char* toggle, const std::shared_ptr<Texture>& texture, int slot)
 		{
@@ -1959,15 +2156,16 @@ namespace VizEngine
 		for (auto& obj : scene)
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
 
 			// Same limits as PBRMaterial
 			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
 			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
 			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
+			shader.SetFloat("u_AO", glm::clamp(obj.AO, 0.0f, 1.0f));
 			shader.SetVec3("u_EmissiveFactor", glm::max(obj.EmissiveFactor, glm::vec3(0.0f)));
 
-			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
+			obj.BindAlpha(shader);  // Also binds the albedo texture (Chapter 42c)
 			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
 			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
 			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
@@ -1977,9 +2175,11 @@ namespace VizEngine
 			shader.SetMatrix4fv("u_Model", model);
 			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
 
+			obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
 		}
+		renderer.DisableFaceCulling();
 
 		// Without an instanced shader nobody draws their color, so they must not leave depth either
 		if (!data.InstancedShader) return;
@@ -2221,23 +2421,23 @@ The panel shows the four textures in a small size. RenderDoc (**Chapter 12**) sh
 |---|---|
 | ![The same view in strong colors: green ground, yellow duck, turquoise sphere and bottle](../images/47-material.png) | ![Black picture with small blue digits: 2:10 pm and 61 degrees](../images/47-emissive.png) |
 
-The glass pane is in none of them. In the material texture, metal is turquoise, because its blue channel is full: the sphere, the body of the bottle and the pattern on the pyramid. The duck is yellow, which means rough, open and not metal. The emissive picture uses another camera, close to the display of the Water Bottle, and the bottle is turned to another angle. From the first camera, the digits would be only a few pixels wide.
+The glass pane and the vase are in none of them, because they are transparent. In the material texture, metal is turquoise, because its blue channel is full: the sphere, the body of the bottle and the pattern on the pyramid. The duck is yellow, which means rough, open and not metal. The emissive picture uses another camera, close to the display of the Water Bottle, and the bottle is turned to another angle. From the first camera, the digits would be only a few pixels wide.
 
 ![The finished picture from Deferred: the same scene with light, shadows, reflections, the sky and the glass pane](../images/47-final.png)
 
-This is the result of the lighting pass and the passes after it. The light and the shadows are calculated from the four textures and the depth. The sky and the glass pane come later.
+This is the result of the lighting pass and the passes after it. The light and the shadows are calculated from the four textures and the depth. The sky and the glass come later.
 
 Unlike Forward+, this path does not match Forward to the last bit. Eight-bit colors and roughness are rounded, and the position is recalculated from the depth. In our tests, fewer than 200 of two million pixels differed by more than one step of 255.
 
 ### Which path is the fastest?
 
-GPU time of a whole frame at 1897x1057 on one NVIDIA card. The test scene was the one from the Sandbox, with some extra spheres, glass and the instancing demo, and small lights of range 2.5:
+GPU time of a whole frame, measured as in **Chapter 46**:
 
 | Point lights | Forward with prepass | Forward+ | Deferred |
 |---|---|---|---|
-| 4 | 0.38 ms | 0.42 ms | 0.45 ms |
-| 304 | 1.97 ms | 0.86 ms | 0.88 ms |
-| 1028 | 7.48 ms | 1.83 ms | 1.84 ms |
+| 4 | 0.29 ms | 0.33 ms | 0.31 ms |
+| 304 | 0.99 ms | 0.47 ms | 0.47 ms |
+| 1028 | 2.82 ms | 0.80 ms | 0.81 ms |
 
 Forward+ and Deferred are equally fast here, because they use the same light culling. Our scene has few triangles, so drawing it twice is cheap for Forward+. With heavy geometry, Deferred has the advantage. On a GPU with slow memory, the large G-buffer is a disadvantage.
 

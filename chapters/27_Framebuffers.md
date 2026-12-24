@@ -213,7 +213,7 @@ namespace VizEngine
 > We store `shared_ptr<Texture>` to keep textures alive while attached. If we destroyed an attached texture, the framebuffer would be left without an attachment we can use.
 
 > [!NOTE]
-> The class has room for 8 color textures, but for now only slot 0 receives colors. A new framebuffer draws to `GL_COLOR_ATTACHMENT0` only. To fill several slots in one pass (**multiple render targets**, MRT), OpenGL needs a call to `glDrawBuffers()`. We add it in **Chapter 43**, where we use it for the first time.
+> The class has room for 8 color textures, but for now only slot 0 receives colors. A new framebuffer draws to `GL_COLOR_ATTACHMENT0` only. To fill several slots in one pass (**multiple render targets**, MRT), OpenGL needs a call to `glDrawBuffers()`. Our class does not make this call yet, because nothing in this chapter needs it.
 
 ---
 
@@ -498,7 +498,7 @@ Our `Texture` class needs a constructor that creates empty textures suitable for
      }
 
 +    Texture::Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType)
-+        : m_texture(0), m_FilePath("framebuffer"), m_LocalBuffer(nullptr),
++        : m_texture(0), m_FilePath("framebuffer"),
 +          m_Width(width), m_Height(height), m_BPP(4)
 +    {
 +        glGenTextures(1, &m_texture);
@@ -563,9 +563,7 @@ Create the framebuffer at the end of `OnCreate()`:
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 				m_Scene[i].TexturePtr = m_DefaultTexture;
- 			}
-+		}
+ 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 +
 +		// =========================================================================
 +		// Create Framebuffer for offscreen rendering
@@ -604,7 +602,7 @@ Create the framebuffer at the end of `OnCreate()`:
 +		else
 +		{
 +			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
- 		}
++		}
  	}
 ```
 

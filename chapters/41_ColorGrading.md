@@ -693,9 +693,9 @@ With the default values, the picture looks the same as before. Open the **Post-P
 
 | Default values | With grading |
 |---|---|
-| ![Duck, cube and pyramid with pale colors](../images/41-before.png) | ![The same view after grading: strong yellow, blue and brown, and darker shadows](../images/41-after.png) |
+| ![Duck, cube and pyramid with the default colors](../images/41-before.png) | ![The same view after grading: stronger yellow, blue and brown, and darker shadows](../images/41-after.png) |
 
-The right picture uses **Saturation** 1.2, **Contrast** 1.2 and **Brightness** -0.03. Small changes are enough to give the picture stronger colors and darker shadows.
+The right picture uses **Saturation** 1.2 and **Contrast** 1.1. Small changes are enough to give the picture stronger colors and darker shadows.
 
 ---
 
@@ -735,9 +735,9 @@ Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic
 
 | Saturation 0.0 | Contrast 1.5 | Brightness 0.2 |
 |---|---|---|
-| ![Saturation 0: the scene in shades of gray](../images/41-saturation.png) | ![Contrast 1.5: dark areas are nearly black, and the colors are strong](../images/41-contrast.png) | ![Brightness 0.2: everything is lighter, and the black pyramid is gray](../images/41-brightness.png) |
+| ![Saturation 0: the scene in shades of gray](../images/41-saturation.png) | ![Contrast 1.5: dark areas are black, and the colors are strong](../images/41-contrast.png) | ![Brightness 0.2: everything is lighter, and the black pyramid is gray](../images/41-brightness.png) |
 
-Each picture changes one slider, and the others keep their default values. Compare them with the picture with default values in Step 5. Contrast makes the dark sides of the cube nearly black. Brightness adds the same amount everywhere, so black becomes gray.
+Each picture changes one slider, and the others keep their default values. Compare them with the picture with default values in Step 5. Contrast makes the dark side of the cube black. Brightness adds the same amount everywhere, so black becomes gray.
 
 **LUT verification**:
 1. **Enable Color Grading** off: only the parametric sliders have an effect

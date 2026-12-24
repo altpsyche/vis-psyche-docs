@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 52b, VizPsyche has:
+As of Chapter 52, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -42,11 +42,11 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Scene — owns the entities and their components in an `entt::registry` (Ch51)
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51)
 - Model — glTF/GLB model loader (geometry and materials)
-- Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch52b)
+- Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c)
 - Input — static keyboard, mouse, scroll polling
 
 ### Lighting
-- DirectionalLight — parallel rays with ambient/diffuse/specular
+- DirectionalLight — parallel rays, one color (Ch37)
 - PointLight — light with distance attenuation and a range at which it ends (Ch46); its position is the Transform of its entity (Ch52)
 - LightManager — collects the lights of the scene (Ch52) and uploads point lights to an SSBO, with no fixed light cap (Ch44)
 
@@ -58,17 +58,18 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### Physically Based Rendering
 - Cook-Torrance BRDF — GGX/Smith microfacet model (Ch37)
+- Linear lighting — color textures decoded from sRGB (Ch37)
 - Image-based lighting — irradiance map (diffuse), pre-filtered env map (specular), BRDF LUT (Ch38)
 - HDR pipeline — HDR framebuffer, tone mapping (ACES), gamma correction (Ch39)
 - Bloom — threshold + Gaussian blur + additive composite (Ch40)
 - Color grading — 3D LUT with contribution blend (Ch41)
-- glTF material maps — normal, metallic-roughness, occlusion and emissive maps from a loaded model, sRGB decoding (Ch42b)
+- glTF material maps — normal, metallic-roughness, occlusion and emissive maps from a loaded model (Ch42b)
 
 ### Material System (Ch42)
 - RenderMaterial — base material: shader + typed parameter store + texture slots, single `Bind()` call
-- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, emissive (Ch42b), alpha cutoff (Ch52b), IBL maps, shadow map
+- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, emissive (Ch42b), alpha cutoff (Ch42c), IBL maps, shadow map
 - UnlitMaterial — flat color/texture material, no lighting
-- MaterialFactory — creates named PBR presets (Gold, Chrome, Copper, Plastic) and handles shader caching
+- MaterialFactory — creates named PBR presets (Gold, Chrome, Copper, Plastic) and handles shader caching; the panel offers them as a list
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
@@ -125,13 +126,13 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
-| `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y (Ch52) |
+| `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y, like `Camera` |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52) |
-| `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch52b) |
+| `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader |
-| `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b); BindAlpha() for passes that need only the shape (Ch52b) |
+| `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 
 ### Events
@@ -152,10 +153,10 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
 | `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47) |
-| `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30) |
+| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
-| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch43) |
-| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
+| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47) |
+| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
 | `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
@@ -169,7 +170,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Renderer/RenderMaterial.h` | Base material: shader + parameter store + texture slots (Ch42) |
-| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42); emissive factor (Ch42b); alpha cutoff (Ch52b) |
+| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42); metallic-roughness, AO and emissive maps, emissive factor (Ch42b); alpha cutoff (Ch42c) |
 | `Renderer/UnlitMaterial.h` | Flat color/texture material, no lighting (Ch42) |
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
@@ -180,7 +181,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
@@ -200,7 +201,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
-| `resources/shaders/alpha_test.glsl` | Opacity and cutoff, included by every shader that draws the shape of a normal object (Ch52b) |
+| `resources/shaders/alpha_test.glsl` | Opacity and cutoff, included by every shader that draws the shape of a normal object (Ch47) |
 | `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48); SSR in place of the environment reflection (Ch49) |
 | `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path: albedo, normal, material and emissive targets (Ch47) |
 | `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
@@ -209,8 +210,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `resources/shaders/ssao.shader` | Hemisphere samples tested against the depth buffer (Ch48) |
 | `resources/shaders/ssao_blur.shader` | Bilateral blur of the ambient occlusion (Ch48) |
 | `resources/shaders/ssr.shader` | Follows the reflected ray of each pixel through the depth buffer (Ch49) |
-| `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass, with cut-outs (Ch52b) |
-| `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
+| `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass, with cut-outs (Ch42c) |
+| `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch35) |
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
 | `resources/shaders/depth_normal_instanced.shader` | Depth and normal prepass for instanced objects (Ch45) |
 | `resources/shaders/light_culling.shader` | Compute shader: point lights per screen tile (Ch46) |
@@ -285,9 +286,7 @@ VizEngine (namespace)
 │   ├── Create(name) → entt::entity [Ch52] — an entity with only a Name
 │   ├── SetEnabled(entity, enabled), IsEnabled(entity) [Ch52]
 │   ├── GetCamera(entity, aspectRatio) → Camera [Ch52]
-│   ├── GetRegistry() → entt::registry& [Ch51]
-│   ├── Size(), Empty() — entities with a MeshRenderer
-│   └── Update(), Render()
+│   └── GetRegistry() → entt::registry& [Ch51]
 │
 ├── Components (structs) [Ch52]
 │   ├── Name: Value — display name
@@ -299,8 +298,8 @@ VizEngine (namespace)
 ├── Model
 │   ├── LoadFromFile() [static factory]
 │   ├── GetMeshes(), GetMaterials()
-│   ├── GetMaterialIndexForMesh(), GetMaterialForMesh()
-│   ├── GetName(), GetFilePath(), IsValid()
+│   ├── GetMaterialForMesh()
+│   ├── GetName(), IsValid()
 │   └── (ModelLoader inner class drives tinygltf)
 │
 ├── Material (struct) — glTF material data
@@ -308,8 +307,7 @@ VizEngine (namespace)
 │   ├── EmissiveFactor, Alpha (AlphaMode), AlphaCutoff, DoubleSided
 │   ├── BaseColorTexture, MetallicRoughnessTexture, NormalTexture
 │   ├── OcclusionTexture, EmissiveTexture
-│   ├── BindAlpha(shader), IsTransparent(), GetCutoff() [Ch52b]
-│   └── Has*Texture() helpers
+│   └── BindAlpha(shader), IsTransparent(), GetCutoff() [Ch52]
 │
 ├── DirectionalLight (struct, component) [Ch52]
 │   ├── Direction, Diffuse
@@ -328,17 +326,19 @@ VizEngine (namespace)
 │   ├── Shader: Bind(), Unbind(), Set*() uniforms, GetUniformLocation() cached,
 │   │     #shader compute files [Ch46], #include "file" [Ch47]
 │   ├── Texture: Bind(slot), Unbind(), GetWidth(), GetHeight()
-│   │     + HDR constructor (stbi_loadf), empty cubemap constructor
+│   │     LoadHDR() [static], empty cubemap constructor [Ch30]
 │   │     SetFilter(), SetWrap(), SetBorderColor() [Ch28]
 │   ├── Texture3D: CreateNeutralLUT() [static], Bind(slot), Unbind() [Ch41 — 3D color grading LUT]
 │   ├── Framebuffer: Bind(), Unbind(), AttachColorTexture(),
 │   │     AttachDepthTexture(), AttachDepthStencilTexture(),
-│   │     SetDrawBuffers() [Ch43], IsComplete()
+│   │     SetDrawBuffers() [Ch47], IsComplete()
 │   ├── Renderer: Clear(), ClearColor() [Ch45], Draw(), DrawInstanced(), SetViewport(),
+│   │     PushViewport(), PopViewport() [Ch29],
 │   │     SetDepthFunc(), SetDepthMask(), SetColorMask() [Ch32],
 │   │     EnableStencilTest(), SetStencilFunc/Op/Mask(), ClearStencil() [Ch32],
-│   │     EnableFaceCulling(), SetCullFace() [Ch32], EnableBlending(), SetBlendFunc() [Ch33],
+│   │     EnableFaceCulling(), DisableFaceCulling() [Ch32], EnableBlending(), SetBlendFunc() [Ch33],
 │   │     EnablePolygonOffset(), DisablePolygonOffset() [Ch29],
+│   │     EnableDepthClamp(), DisableDepthClamp() [Ch35],
 │   │     Dispatch(), IssueMemoryBarrier() [Ch46]
 │   ├── ShaderStorageBuffer: SetData(), Bind(bindingPoint), Unbind(bindingPoint) [Ch44],
 │   │     Reserve(size) [Ch46]
@@ -356,13 +356,13 @@ VizEngine (namespace)
 │   │   ├── SetTexture(name, texture, slot)
 │   │   ├── GetParameter<T>(), HasParameter()
 │   │   ├── GetName(), GetShader(), IsValid()
-│   │   └── UploadParameters() [virtual, override in derived]
+│   │   └── UploadParameters() [virtual, can be overridden]
 │   │
 │   ├── PBRMaterial : RenderMaterial
 │   │   ├── SetAlbedo/Metallic/Roughness/AO/Alpha()
-│   │   ├── SetAlbedoTexture/NormalTexture/MetallicRoughnessTexture/AOTexture/EmissiveTexture()
-│   │   ├── SetEmissiveFactor() [Ch42b]
-│   │   ├── SetAlphaCutoff() [Ch52b]
+│   │   ├── SetAlbedoTexture(), SetNormalTexture()
+│   │   ├── SetMetallicRoughnessTexture/AOTexture/EmissiveTexture(), SetEmissiveFactor() [Ch42b]
+│   │   ├── SetAlphaCutoff() [Ch42c]
 │   │   ├── SetIrradianceMap/PrefilteredMap/BRDFLUT()
 │   │   ├── SetUseIBL(), SetLowerHemisphereColor/Intensity()
 │   │   └── SetShadowMap()
@@ -383,7 +383,7 @@ VizEngine (namespace)
 │   │   ├── Render(scene, camera, renderer)
 │   │   ├── SetRenderPath(type), GetRenderPathType(), GetRenderPathName()
 │   │   ├── OnResize(width, height), OnImGuiDebug()
-│   │   ├── Set*() — shader, material, IBL, skybox, outlines, post-process
+│   │   ├── Set*() — material, IBL, skybox, outlines, post-process
 │   │   ├── GetPostProcess() → PostProcessPipeline*
 │   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   ├── GetShadowPass() → ShadowPass*
@@ -402,8 +402,7 @@ VizEngine (namespace)
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
 │   │   ├── Execute(data), ExecuteTransparent(data), OnResize(width, height)
-│   │   ├── NeedsDepthPrepass(), ProvidesGBufferDepth/Normals()
-│   │   ├── GetDepthTexture(), GetNormalTexture()
+│   │   ├── NeedsDepthPrepass(), ProvidesGBufferDepth()
 │   │   ├── GetName(), GetType()
 │   │   └── IsValid()
 │   │
@@ -411,12 +410,10 @@ VizEngine (namespace)
 │   │   └── (implements all RenderPath pure virtuals)
 │   │
 │   ├── ForwardPlusRenderPath : ForwardRenderPath [Ch46]
-│   │   ├── TileSize = 16
-│   │   └── SetShowHeatmap(), GetShowHeatmap()
+│   │   └── TileSize = 16
 │   │
 │   ├── DeferredRenderPath : ForwardPlusRenderPath [Ch47]
-│   │   ├── G-buffer: albedo, normal, material (roughness, AO, metallic), emissive, depth
-│   │   └── GetDepthTexture(), GetNormalTexture() from the G-buffer
+│   │   └── G-buffer: albedo, normal, material (roughness, AO, metallic), emissive, depth
 │   │
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
@@ -503,7 +500,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 An entity is an `entt::entity`, a number with a version. Components are plain structs in the `entt::registry` of the `Scene`, and systems are functions that loop over a view. Store entities, not pointers to components. The Sandbox defines components of its own (`Spin`, `Hover`), which the engine does not know.
 
 ### Template Method (Ch42)
-`RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
+`RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes can override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
 
 ### Singleton
 `Engine` uses a Meyer's singleton. `Log` uses static methods over a static logger instance.
@@ -708,7 +705,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Depth test, stencil test, face culling | [32 Depth & Stencil Testing](32_DepthStencilTesting.md) |
 | Blending, transparency, depth sorting | [33 Blending & Transparency](33_BlendingTransparency.md) |
 | Normal maps, TBN matrix, Tangent/Bitangent in Vertex | [34 Normal Mapping](34_NormalMapping.md) |
-| Hardware instancing, DrawInstanced, InstanceCount | [35 Instancing](35_Instancing.md) |
+| Hardware instancing, DrawInstanced, InstanceCount, instanced shadows, depth clamping | [35 Instancing](35_Instancing.md) |
 | Microfacet theory, Cook-Torrance BRDF | [36 PBR Theory](36_PBRTheory.md) |
 | PBR shader, GGX, Smith, u_NormalMatrix | [37 PBR Implementation](37_PBRImplementation.md) |
 | IBL, irradiance map, pre-filtered env, BRDF LUT | [38 Image-Based Lighting](38_ImageBasedLighting.md) |
@@ -716,9 +713,10 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Bloom, threshold, Gaussian blur | [40 Bloom](40_Bloom.md) |
 | Color grading, 3D LUT, Texture3D | [41 Color Grading](41_ColorGrading.md) |
 | RenderMaterial, PBRMaterial, MaterialFactory | [42 Material System](42_MaterialSystem.md) |
-| Normal, metallic-roughness, occlusion and emissive maps, sRGB decode | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
+| Metallic-roughness, occlusion and emissive maps | [42b glTF Material Maps](42b_glTFMaterialMaps.md) |
+| Alpha mask and blend, discard, back-face culling, double-sided surfaces | [42c Alpha and Double-Sided Surfaces](42c_AlphaAndDoubleSided.md) |
 | SceneRenderer, RenderPath, ShadowPass, PostProcessPipeline | [43 Scene Renderer Architecture](43_SceneRendererArchitecture.md) |
-| ShaderStorageBuffer, LightManager, instanced shadows | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
+| ShaderStorageBuffer, LightManager | [44 Light Management & SSBOs](44_LightManagementSSBOs.md) |
 | DepthNormalPrepass, early-Z, `invariant gl_Position` | [45 Depth & Normal Prepass](45_DepthNormalPrepass.md) |
 | Compute shaders, memory barriers, light range, ForwardPlusRenderPath | [46 Forward+ Rendering](46_ForwardPlusRendering.md) |
 | G-buffer, MRT, position from depth, shader `#include`, DeferredRenderPath | [47 Deferred Rendering](47_DeferredRendering.md) |
@@ -727,7 +725,6 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
 | EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
 | MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
-| Alpha mask and blend, discard, back-face culling, double-sided surfaces, vertex colors | [52b Finishing the Material](52b_FinishingTheMaterial.md) |
 
 ---
 

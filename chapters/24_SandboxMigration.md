@@ -144,16 +144,6 @@ public:
 		// Load Assets
 		// =========================================================================
 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-		m_DefaultTexture = m_Marble.BaseColorTexture;
-
-		// Assign default texture to basic objects (created before this point)
-		for (size_t i = 0; i < m_Scene.Size(); i++)
-		{
-			if (!m_Scene[i].TexturePtr)
-			{
-				m_Scene[i].TexturePtr = m_DefaultTexture;
-			}
-		}
 	}
 
 	void OnUpdate(float deltaTime) override
@@ -192,11 +182,11 @@ public:
 		}
 
 		// =========================================================================
-		// Object Rotation (skip ground plane at index 0)
+		// Object Rotation
 		// =========================================================================
-		for (size_t i = 1; i < m_Scene.Size(); i++)
+		for (auto& obj : m_Scene)
 		{
-			auto& obj = m_Scene[i];
+			if (obj.Name == "Ground") continue;
 			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 		}
 	}
@@ -357,7 +347,6 @@ private:
 
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
-	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
 	VizEngine::Material m_Marble;
 	VizEngine::Material m_Damask;
 	VizEngine::Material m_Wicker;
@@ -398,7 +387,7 @@ Some details to know:
 - **New objects get a number that is never used again.** ImGui identifies a `Selectable` by its label, so two objects with the same name would react as one.
 - **The mesh functions return a `unique_ptr`.** `release()` takes the mesh out of it, and the `shared_ptr` becomes the new owner. The direct assignment from Chapter 22 does the same.
 - **`m_Marble`, `m_Damask` and `m_Wicker` are `Material` objects from Chapter 20.** Each one holds a single texture for now. Later chapters add more maps of the same surface.
-- **The ground must stay at index 0.** `OnUpdate()` skips this index. If you delete the ground, the pyramid moves to index 0 and stops turning.
+- **The name tells `OnUpdate()` which object is the ground.** Chapter 22 skipped the object at index 0. Now you can delete objects, and then the later ones move to other indices. The name stays the same.
 
 ---
 
@@ -478,7 +467,7 @@ float dt = engine.GetDeltaTime();
 | Crash in constructor | Accessing Engine before init | Move code to `OnCreate()` |
 | `imgui.h` not found | Direct `ImGui::` calls | Use `UIManager` wrappers |
 | Missing textures | Wrong path or working directory | Start the program from its own folder. Textures are in `assets/`, shaders in `resources/` |
-| Objects not rotating | Wrong index in loop | Skip ground plane at index 0 |
+| The ground turns too | Its name is not `"Ground"` | Use the same name in `m_Scene.Add()` and in the loop of `OnUpdate()` |
 
 ---
 

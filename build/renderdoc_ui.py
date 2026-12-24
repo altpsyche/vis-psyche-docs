@@ -65,14 +65,14 @@ def show(picture):
         select("glDrawElements")
         ui.ShowTextureViewer()
     elif picture == "35-instanced-call":
-        select("glDrawElementsInstanced", -1)  # the first one draws the small preview
+        select("glDrawElementsInstanced", -1)  # the first two draw the shadow map and the small preview
         ui.ShowTextureViewer()
     elif picture == "43-passes":
         hide(ui.GetAPIInspector())
         select("glDrawArrays")  # the skybox
         ui.ShowTextureViewer()
     elif picture == "44-light-buffer":
-        select("glDrawElements", 8)  # the first object after the shadow pass
+        select("glDrawElements", 10)  # the first object after the shadow pass
         buffer = ui.CurPipelineState().GetReadWriteResources(rd.ShaderStage.Fragment)[0].descriptor
         view = ui.ViewBuffer(buffer.byteOffset, buffer.byteSize, buffer.resource, LIGHT)
         ui.AddDockWindow(view.Widget(), qrd.DockReference.AddTo, ui.GetTextureViewer().Widget())

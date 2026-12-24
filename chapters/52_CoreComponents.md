@@ -22,7 +22,7 @@ struct SceneObject
     std::shared_ptr<Mesh> MeshPtr;
     Transform ObjectTransform;
     glm::vec4 Color;
-    // ... seven more fields for the material
+    // ... twelve more fields for the material
     int InstanceCount;
     bool Active;
     std::string Name;
@@ -41,8 +41,8 @@ struct SceneObject
 | Class / File | Description |
 |---|---|
 | **Components.h** | `Name`, `MeshRenderer`, `Instances`, `CameraLens` and `Disabled`. |
-| **SceneObject.h** | Deleted. |
-| **Transform** update | Turns in the same order as the camera. |
+| **Material** update | Gets the functions for alpha from `SceneObject`. |
+| **SceneObject** | Deleted. |
 | **Scene** update | Creates entities from components, switches them on and off, and builds a `Camera` from an entity. |
 | All passes and render paths update | Views of `Transform` and `MeshRenderer`. |
 | **PointLight** update | Loses its position. The `Transform` has it. |
@@ -81,21 +81,6 @@ How do you decide where to cut? Two questions help:
 So we remove the second place. `PointLight` loses its field. The `Camera` class stays, but we do not store one: we build it for each frame from the components.
 
 The sun is the opposite case. Its light comes from so far away that its position makes no difference. It gets no `Transform`, because every value in it would do nothing.
-
-### The order of rotations
-
-A `Transform` holds three angles, and the result depends on the order in which they are applied. Until now, the order in `GetModelMatrix()` was z first, then y, then x.
-
-For a camera, that is the wrong way around. Turn your head to the right, then look up. You nod around the axis through your ears, and this axis has turned together with your head. If you always nodded around the x axis of the world, then after a quarter turn to the right you would tilt your head to the side instead of looking up.
-
-The nod has to come first and the turn last:
-
-$$M = T \cdot R_y \cdot R_x \cdot R_z \cdot S$$
-
-Read it from right to left, as always: scale, roll around z, nod around x, turn around y, move. This is what `Camera` has done since **Chapter 14**. We give `Transform` the same order, so that both understand the same angles in the same way.
-
-> [!NOTE]
-> An object that is turned around only one axis looks the same as before. This is the case for everything in our scene. If you turned an object around two axes, it stands differently now.
 
 ---
 
@@ -154,39 +139,67 @@ namespace VizEngine
 
 We do not call the struct `NameComponent`, or `MeshRendererComponent`. They are plain structs like `Spin` and `Hover`.
 
-`Transform` only gets its new order:
+`SceneObject` also has three functions from **Chapter 42c**: `BindAlpha()`, `IsTransparent()` and `GetCutoff()`. They only read the material, so they belong there.
 
-**Update `VizEngine/src/VizEngine/Core/Transform.h`:**
+**Update `VizEngine/src/VizEngine/Core/Material.h`:**
 
 ```diff
- // VizEngine/src/VizEngine/Core/Transform.h
-+// Chapter 52: Core Components — turns around y last, like a camera.
- 
- #pragma once
- 
+ namespace VizEngine
+ {
++    class Shader;
++
 ...
-         {
-             glm::mat4 model = glm::mat4(1.0f);
+         Material(const glm::vec4& baseColor, float metallic, float roughness)
+             : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
++
++        // Upload what decides about the shape: opacity, cutoff and the texture with the alpha channel.
++        // For the passes that need no other part of the material
++        void BindAlpha(Shader& shader) const;
++
++        // Blended over the picture, after all opaque objects. An alpha below 1 is enough,
++        // except for a mask, where it only moves the cutoff
++        bool IsTransparent() const
++        {
++            return Alpha == AlphaMode::Blend || (Alpha == AlphaMode::Opaque && BaseColor.a < 1.0f);
++        }
++
++        // Opacity below which there is no surface. 0 = keep everything
++        float GetCutoff() const { return Alpha == AlphaMode::Mask ? AlphaCutoff : 0.0f; }
+     };
  
--            // A vertex is scaled first, then rotated, then translated (read the calls bottom to top)
-+            // A vertex is scaled first, then rotated, then translated (read the calls bottom to top).
-+            // Among the rotations, roll (z) comes first, then pitch (x), then yaw (y)
-             model = glm::translate(model, Position);
--            model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
-             model = glm::rotate(model, Rotation.y, glm::vec3(0.0f, 1.0f, 0.0f));
-+            model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
-             model = glm::rotate(model, Rotation.z, glm::vec3(0.0f, 0.0f, 1.0f));
-             model = glm::scale(model, Scale);
- 
+ }  // namespace VizEngine
 ```
 
-The calls are read from bottom to top, so the call for y moves up to be the last rotation.
+**Create `VizEngine/src/VizEngine/Core/Material.cpp`:**
 
-The two build files need the new header:
+```cpp
+// VizEngine/src/VizEngine/Core/Material.cpp
+
+#include "VizEngine/Core/Material.h"
+#include "VizEngine/OpenGL/Commons.h"
+#include "VizEngine/OpenGL/Shader.h"
+
+namespace VizEngine
+{
+    void Material::BindAlpha(Shader& shader) const
+    {
+        shader.SetFloat("u_Alpha", BaseColor.a);
+        shader.SetFloat("u_AlphaCutoff", GetCutoff());
+        shader.SetBool("u_UseAlbedoTexture", BaseColorTexture != nullptr);
+        if (BaseColorTexture)
+            BaseColorTexture->Bind(TextureSlots::Albedo);
+    }
+}
+```
+
+The two build files need the new files:
 
 **Update `VizEngine/CMakeLists.txt`:**
 
 ```diff
+     src/VizEngine/Core/SceneObject.cpp
++    src/VizEngine/Core/Material.cpp
+...
      src/VizEngine/Core/Camera.h
      src/VizEngine/Core/Scene.h
      src/VizEngine/Core/SceneObject.h
@@ -227,9 +240,7 @@ Build and run. The picture is the same as before.
 -#include "SceneObject.h"
 +#include "Components.h"
 +#include "Transform.h"
- #include "Camera.h"
- #include "VizEngine/OpenGL/Renderer.h"
- #include "VizEngine/OpenGL/Shader.h"
+ #include <entt/entity/registry.hpp>
 ...
      /**
       * Scene owns the entities of the scene and their components (Chapter 51).
@@ -267,16 +278,6 @@ Build and run. The picture is the same as before.
  
 -        // Number of entities with a SceneObject
 -        size_t Size() const { return m_Registry.view<const SceneObject>().size(); }
-+        // Number of entities with a MeshRenderer
-+        size_t Size() const { return m_Registry.view<const MeshRenderer>().size(); }
-         bool Empty() const { return Size() == 0; }
- 
-         // Update (placeholder for animation)
-         void Update(float deltaTime);
- 
--        // Render all active objects
-+        // Render all enabled objects
-         void Render(Renderer& renderer, Shader& shader, const Camera& camera);
  
      private:
 ```
@@ -293,7 +294,8 @@ Build and run. The picture is the same as before.
 +    entt::entity Scene::Create(const std::string& name)
      {
          const entt::entity entity = m_Registry.create();
--        auto& obj = m_Registry.emplace<SceneObject>(entity, mesh);
+-        auto& obj = m_Registry.emplace<SceneObject>(entity);
+-        obj.MeshPtr = mesh;
 -        obj.Name = name;
 +        m_Registry.emplace<Name>(entity, name);
 +        return entity;
@@ -323,67 +325,11 @@ Build and run. The picture is the same as before.
      void Scene::Clear()
      {
          // Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
-...
-         // Explicitly set texture slot for main texture
-         shader.SetInt("u_MainTex", 0);
- 
--        for (auto [entity, obj] : m_Registry.view<SceneObject>().each())
-+        // Instances need a shader that reads the instance buffer (Chapter 35)
-+        for (auto [entity, transform, object] :
-+            m_Registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
-         {
--            if (!obj.Active) continue;
--            if (!obj.MeshPtr) continue;
--            if (obj.InstanceCount > 0) continue;  // Needs a shader that reads the instance buffer (Chapter 35)
-+            if (!object.MeshPtr) continue;
- 
-             // Matrices
--            glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
-+            glm::mat4 model = transform.GetModelMatrix();
-             glm::mat4 mvp = camera.GetViewProjectionMatrix() * model;
- 
-             // Uniforms
-             shader.SetMatrix4fv("u_MVP", mvp);
-             shader.SetMatrix4fv("u_Model", model);
--            shader.SetVec4("u_ObjectColor", obj.Color);
--            shader.SetFloat("u_Roughness", obj.Roughness);
-+            shader.SetVec4("u_ObjectColor", object.Surface.BaseColor);
-+            shader.SetFloat("u_Roughness", object.Surface.Roughness);
- 
-             // Texture
--            if (obj.TexturePtr)
-+            if (object.Surface.BaseColorTexture)
-             {
--                obj.TexturePtr->Bind();
-+                object.Surface.BaseColorTexture->Bind();
-             }
-             else
-             {
-...
-             }
- 
-             // Draw using renderer
--            renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
-+            renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), shader);
-         }
-     }
- 
 ```
+
+**`emplace<MeshRenderer>(entity, mesh)`** has an argument after the entity. Such arguments fill the fields of the new component in order. Here, `mesh` becomes `MeshPtr`, and `Surface` keeps its default.
 
 **`SetEnabled()`** uses `emplace_or_replace()`. With `emplace()`, a second call would stop the program with an assertion, because the entity already has the component. `remove()` has no such problem: it does nothing if there is nothing to remove.
-
-The view in `Render()` is new in two ways:
-
-```cpp
-m_Registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>)
-```
-
-**Two components** between the angle brackets mean that an entity must have both. EnTT goes through the shorter of the two lists and looks up the other component.
-
-**`entt::exclude`** lists components that an entity must not have. Two of the three `continue` lines in the loop have become part of the question. The one that is left checks a pointer inside a component, which a view cannot see.
-
-> [!IMPORTANT]
-> A view does not know that `Disabled` is special. If you forget to exclude it, your loop also draws the objects that are switched off, and no message tells you.
 
 The project does not build now, because the passes still ask for `SceneObject`. The engine builds again after Step 3, and the Sandbox after Step 4.
 
@@ -392,6 +338,19 @@ The project does not build now, because the passes still ask for `SceneObject`. 
 ## Step 3: The Render Passes
 
 All passes change in the same way. The first loop asks for `Transform` and `MeshRenderer` without `Instances`. The second one asks for `MeshRenderer` and `Instances`.
+
+Every view in this step has something new:
+
+```cpp
+view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>)
+```
+
+**Two components** between the angle brackets mean that an entity must have both. EnTT goes through the shorter of the two lists and looks up the other component.
+
+**`entt::exclude`** lists components that an entity must not have. Two of the three checks in the old loop have become part of the question. The one that is left checks a pointer inside a component, which a view cannot see.
+
+> [!IMPORTANT]
+> A view does not know that `Disabled` is special. If you forget to exclude it, your loop also draws the objects that are switched off, and no message tells you.
 
 **Update `VizEngine/src/VizEngine/Renderer/ShadowPass.cpp`:**
 
@@ -419,13 +378,20 @@ All passes change in the same way. The first loop asks for `Transform` and `Mesh
 +			glm::mat4 model = transform.GetModelMatrix();
  			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
  
+ 			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
+-			obj.BindAlpha(*m_ShadowDepthShader);
+-			if (obj.IsTransparent())
++			object.Surface.BindAlpha(*m_ShadowDepthShader);
++			if (object.Surface.IsTransparent())
+ 				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
+ 
 -			obj.MeshPtr->Bind();
 -			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
 +			object.MeshPtr->Bind();
 +			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
  		}
  
- 		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
+ 		// Instanced objects (Chapter 35): model matrices come from vertex attributes, not u_Model
 ...
  			m_InstancedShadowDepthShader->Bind();
  			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
@@ -474,8 +440,8 @@ Why does the first view exclude `Instances`? The instanced cubes have no `Transf
 +			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
  		{
 -			if (!obj.Active || !obj.MeshPtr) continue;
--			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
-+			if (!object.MeshPtr || object.Surface.BaseColor.a < 1.0f) continue;
+-			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
++			if (!object.MeshPtr || object.Surface.IsTransparent()) continue;
  
 -			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 +			const glm::mat4 model = transform.GetModelMatrix();
@@ -489,11 +455,18 @@ Why does the first view exclude `Instances`? The instanced cubes have no `Transf
 +			if (object.Surface.NormalTexture)
 +				object.Surface.NormalTexture->Bind(TextureSlots::Normal);
  
+ 			// The main pass draws the same fragments and faces (Chapter 42c)
+-			obj.BindAlpha(*m_Shader);
+-			obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
++			object.Surface.BindAlpha(*m_Shader);
++			object.Surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
+ 
 -			obj.MeshPtr->Bind();
 -			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_Shader);
 +			object.MeshPtr->Bind();
 +			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), *m_Shader);
  		}
+ 		renderer.DisableFaceCulling();
  
  		if (drawInstanced)
 ...
@@ -542,17 +515,18 @@ Why does the first view exclude `Instances`? The instanced cubes have no `Transf
 +			scene.GetRegistry().view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
  		{
 -			if (!obj.Active || !obj.MeshPtr) continue;
--			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+-			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
 +			const Material& material = object.Surface;
-+			if (!object.MeshPtr || material.BaseColor.a < 1.0f) continue;
++			if (!object.MeshPtr || material.IsTransparent()) continue;
  
  			// Same limits as PBRMaterial
 -			shader.SetVec3("u_Albedo", glm::vec3(obj.Color));
 -			shader.SetFloat("u_Metallic", glm::clamp(obj.Metallic, 0.0f, 1.0f));
 -			shader.SetFloat("u_Roughness", glm::clamp(obj.Roughness, 0.05f, 1.0f));
+-			shader.SetFloat("u_AO", glm::clamp(obj.AO, 0.0f, 1.0f));
 -			shader.SetVec3("u_EmissiveFactor", glm::max(obj.EmissiveFactor, glm::vec3(0.0f)));
 -
--			bindMap("u_UseAlbedoTexture", obj.TexturePtr, TextureSlots::Albedo);
+-			obj.BindAlpha(shader);  // Also binds the albedo texture (Chapter 42c)
 -			bindMap("u_UseNormalMap", obj.NormalTexturePtr, TextureSlots::Normal);
 -			bindMap("u_UseMetallicRoughnessTexture", obj.MetallicRoughnessTexturePtr, TextureSlots::MetallicRoughness);
 -			bindMap("u_UseAOTexture", obj.OcclusionTexturePtr, TextureSlots::AO);
@@ -562,9 +536,10 @@ Why does the first view exclude `Instances`? The instanced cubes have no `Transf
 +			shader.SetVec3("u_Albedo", glm::vec3(material.BaseColor));
 +			shader.SetFloat("u_Metallic", glm::clamp(material.Metallic, 0.0f, 1.0f));
 +			shader.SetFloat("u_Roughness", glm::clamp(material.Roughness, 0.05f, 1.0f));
++			shader.SetFloat("u_AO", glm::clamp(material.AO, 0.0f, 1.0f));
 +			shader.SetVec3("u_EmissiveFactor", glm::max(material.EmissiveFactor, glm::vec3(0.0f)));
 +
-+			bindMap("u_UseAlbedoTexture", material.BaseColorTexture, TextureSlots::Albedo);
++			material.BindAlpha(shader);  // Also binds the albedo texture (Chapter 42c)
 +			bindMap("u_UseNormalMap", material.NormalTexture, TextureSlots::Normal);
 +			bindMap("u_UseMetallicRoughnessTexture", material.MetallicRoughnessTexture, TextureSlots::MetallicRoughness);
 +			bindMap("u_UseAOTexture", material.OcclusionTexture, TextureSlots::AO);
@@ -574,11 +549,14 @@ Why does the first view exclude `Instances`? The instanced cubes have no `Transf
  			shader.SetMatrix4fv("u_Model", model);
  			shader.SetMatrix3fv("u_NormalMatrix", glm::transpose(glm::inverse(glm::mat3(model))));
  
+-			obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 -			obj.MeshPtr->Bind();
 -			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), shader);
++			material.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 +			object.MeshPtr->Bind();
 +			renderer.Draw(object.MeshPtr->GetVertexArray(), object.MeshPtr->GetIndexBuffer(), shader);
  		}
+ 		renderer.DisableFaceCulling();
  
  		// Without an instanced shader nobody draws their color, so they must not leave depth either
 ...
@@ -665,7 +643,7 @@ The forward path has helper functions that took a `SceneObject`. They take the p
  		{
 -			if (!obj.Active || !obj.MeshPtr) continue;
 -
--			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
+-			if (obj.InstanceCount <= 0 && !obj.IsTransparent())
 -				opaqueObjects.push_back(&obj);
 -		}
 -
@@ -673,9 +651,10 @@ The forward path has helper functions that took a `SceneObject`. They take the p
 -		for (SceneObject* obj : opaqueObjects)
 -		{
 -			RenderSingleObject(*obj, data);
-+			if (object.MeshPtr && object.Surface.BaseColor.a >= 1.0f)
++			if (object.MeshPtr && !object.Surface.IsTransparent())
 +				RenderSingleObject(transform, object, data);
  		}
+ 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
  
  		RenderInstancedObjects(data);
 ...
@@ -705,9 +684,9 @@ The forward path has helper functions that took a `SceneObject`. They take the p
 +			registry.view<Transform, MeshRenderer>(entt::exclude<Instances, Disabled>).each())
  		{
 -			if (!obj.Active || !obj.MeshPtr) continue;
--			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
+-			if (obj.InstanceCount <= 0 && obj.IsTransparent())
 -				transparentObjects.push_back(&obj);
-+			if (object.MeshPtr && object.Surface.BaseColor.a < 1.0f)
++			if (object.MeshPtr && object.Surface.IsTransparent())
 +				transparentObjects.push_back(entity);
  		}
  
@@ -727,7 +706,6 @@ The forward path has helper functions that took a `SceneObject`. They take the p
  
 ...
  			renderer.SetDepthMask(false);
- 			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
  
 -			for (SceneObject* obj : transparentObjects)
 +			for (entt::entity entity : transparentObjects)
@@ -753,19 +731,22 @@ The forward path has helper functions that took a `SceneObject`. They take the p
  		// Set PBR properties via material (uploaded during material.Bind())
 -		material.SetAlbedo(glm::vec3(obj.Color));
 -		material.SetAlpha(obj.Color.a);
+-		material.SetAlphaCutoff(obj.GetCutoff());
 -		material.SetMetallic(obj.Metallic);
 -		material.SetRoughness(obj.Roughness);
-+		material.SetAlbedo(glm::vec3(surface.BaseColor));
-+		material.SetAlpha(surface.BaseColor.a);
-+		material.SetMetallic(surface.Metallic);
-+		material.SetRoughness(surface.Roughness);
- 		material.SetAO(1.0f);
- 
+-		material.SetAO(obj.AO);
+-
 -		if (obj.TexturePtr)
 -			material.SetAlbedoTexture(obj.TexturePtr);
 -		else
 -			material.SetAlbedoTexture(nullptr);
--
++		material.SetAlbedo(glm::vec3(surface.BaseColor));
++		material.SetAlpha(surface.BaseColor.a);
++		material.SetAlphaCutoff(surface.GetCutoff());
++		material.SetMetallic(surface.Metallic);
++		material.SetRoughness(surface.Roughness);
++		material.SetAO(surface.AO);
+ 
  		// Shared material: every map is set or cleared per object, or the previous object's map would leak onto this one
 -		material.SetNormalTexture(obj.NormalTexturePtr);
 -		material.SetMetallicRoughnessTexture(obj.MetallicRoughnessTexturePtr);
@@ -788,6 +769,10 @@ The forward path has helper functions that took a `SceneObject`. They take the p
  		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
  		shader->SetMatrix4fv("u_Model", model);
  		shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+ 
+ 		// Without the back faces, glass has one layer per object (Chapter 33)
+-		obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
++		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
  
 -		obj.MeshPtr->Bind();
 -		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
@@ -862,7 +847,12 @@ The outline is the last place in the engine:
 +
 +		const glm::mat4 model = registry.get<Transform>(m_SelectedObject).GetModelMatrix();
 +		const auto& mesh = registry.get<MeshRenderer>(m_SelectedObject).MeshPtr;
++		const Material& surface = registry.get<MeshRenderer>(m_SelectedObject).Surface;
 +		if (!mesh) return;
+ 
+ 		// The same faces and fragments as in the main pass (Chapter 42c)
+-		obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
++		surface.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
  
  		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
  		renderer.ClearStencil();
@@ -871,7 +861,9 @@ The outline is the last place in the engine:
  			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
  			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 -			shader->SetMatrix4fv("u_Model", obj.ObjectTransform.GetModelMatrix());
+-			obj.BindAlpha(*shader);
 +			shader->SetMatrix4fv("u_Model", model);
++			surface.BindAlpha(*shader);
  
 -			obj.MeshPtr->Bind();
 -			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
@@ -883,6 +875,8 @@ The outline is the last place in the engine:
 ...
  		m_OutlineShader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
  		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
+-		obj.BindAlpha(*m_OutlineShader);
++		surface.BindAlpha(*m_OutlineShader);
  
 -		glm::mat4 scaledModel = glm::scale(
 -			obj.ObjectTransform.GetModelMatrix(),
@@ -897,15 +891,17 @@ The outline is the last place in the engine:
 +		renderer.Draw(mesh->GetVertexArray(), mesh->GetIndexBuffer(), *m_OutlineShader);
  
  		// Restore state
+ 		renderer.DisableFaceCulling();
  		renderer.DisableBlending();
 ```
 
 The check for `all_of<Transform, MeshRenderer>` matters more than before. Soon you can select a light, and there is nothing to outline.
 
-Nothing in the engine uses `SceneObject` now. Delete its file:
+Nothing in the engine uses `SceneObject` now. Delete its files:
 
 ```bash
 rm VizEngine/src/VizEngine/Core/SceneObject.h
+rm VizEngine/src/VizEngine/Core/SceneObject.cpp
 ```
 
 In the Windows Command Prompt, use `del` and backslashes.
@@ -913,6 +909,9 @@ In the Windows Command Prompt, use `del` and backslashes.
 **Update `VizEngine/CMakeLists.txt`:**
 
 ```diff
+-    src/VizEngine/Core/SceneObject.cpp
+     src/VizEngine/Core/Material.cpp
+...
      src/VizEngine/Core/Transform.h
      src/VizEngine/Core/Camera.h
      src/VizEngine/Core/Scene.h
@@ -923,8 +922,6 @@ In the Windows Command Prompt, use `del` and backslashes.
 ```
 
 If you forget this change, CMake stops with "Cannot find source file".
-
-One field has no successor. `MaterialRef` (**Chapter 42**) was meant for a material of its own per object, but no render path ever read it. The class `RenderMaterial` and everything else from that chapter stays.
 
 You can check the engine alone:
 
@@ -1042,28 +1039,8 @@ The Sandbox changes in many places, but always in the same way: ask for the comp
 +		auto& glass = registry.get<VizEngine::MeshRenderer>(glassEntity);
 +		glass.Surface.BaseColor = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
  
- 		// One white pixel, so that only the color above is visible
- 		const unsigned char white[4] = { 255, 255, 255, 255 };
--		glass.TexturePtr = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
-+		glass.Surface.BaseColorTexture = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
- 
  		// =========================================================================
  		// Lighting
-...
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
- 
- 		// Assign default texture to basic objects (created before this point)
--		for (auto [entity, obj] : registry.view<VizEngine::SceneObject>().each())
-+		for (auto [entity, object] : registry.view<VizEngine::MeshRenderer>().each())
- 		{
--			if (!obj.TexturePtr)
-+			if (!object.Surface.BaseColorTexture)
- 			{
--				obj.TexturePtr = m_DefaultTexture;
-+				object.Surface.BaseColorTexture = m_DefaultTexture;
- 			}
- 		}
- 
 ```
 
 `ApplyMaterial()` copied nine fields from a `Material` to a `SceneObject`. Now both sides have the same type, and one assignment does it.
@@ -1175,17 +1152,45 @@ The buttons for new objects, and the function that nobody needs any more:
 -		obj.Color = material.BaseColor;
 -		obj.Roughness = material.Roughness;
 -		obj.Metallic = material.Metallic;
+-		obj.AO = material.AO;
 -		obj.TexturePtr = material.BaseColorTexture;
 -		obj.NormalTexturePtr = material.NormalTexture;
 -		obj.MetallicRoughnessTexturePtr = material.MetallicRoughnessTexture;
 -		obj.OcclusionTexturePtr = material.OcclusionTexture;
 -		obj.EmissiveTexturePtr = material.EmissiveTexture;
 -		obj.EmissiveFactor = material.EmissiveFactor;
+-		obj.Alpha = material.Alpha;
+-		obj.AlphaCutoff = material.AlphaCutoff;
+-		obj.DoubleSided = material.DoubleSided;
 -	}
 -
  	// A small color grading LUT: dark colors turn toward teal, bright colors toward orange
  	static std::unique_ptr<VizEngine::Texture3D> CreateTealOrangeLUT()
  	{
+...
+ 		const entt::entity flowersEntity = m_Scene.Add(model->GetMeshes()[0], "Flowers");
+-		auto& flowers = registry.get<VizEngine::SceneObject>(flowersEntity);
+-		flowers.ObjectTransform.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
+-		flowers.ObjectTransform.Scale = glm::vec3(scale);
+-		ApplyMaterial(flowers, model->GetMaterialForMesh(0));
++		auto& flowers = registry.get<VizEngine::Transform>(flowersEntity);
++		flowers.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
++		flowers.Scale = glm::vec3(scale);
++		registry.get<VizEngine::MeshRenderer>(flowersEntity).Surface = model->GetMaterialForMesh(0);
+ 
+ 		const entt::entity vaseEntity = m_Scene.Add(model->GetMeshes()[1], "Vase");
+-		auto& vase = registry.get<VizEngine::SceneObject>(vaseEntity);
+-		vase.ObjectTransform.Position = position;
+-		vase.ObjectTransform.Rotation.x = glm::radians(90.0f);
+-		vase.ObjectTransform.Scale = glm::vec3(scale);
+-		ApplyMaterial(vase, model->GetMaterialForMesh(1));
++		auto& vase = registry.get<VizEngine::Transform>(vaseEntity);
++		vase.Position = position;
++		vase.Rotation.x = glm::radians(90.0f);
++		vase.Scale = glm::vec3(scale);
++		registry.get<VizEngine::MeshRenderer>(vaseEntity).Surface = model->GetMaterialForMesh(1);
+ 	}
+ 
 ```
 
 ### The panel
@@ -1236,10 +1241,22 @@ The list shows all entities that have a `Name`. The part for the selected object
 -
 -			uiManager.Separator();
 -			uiManager.Text("Material");
+-			DrawPresets(uiManager, obj);
 -			uiManager.ColorEdit4("Color", &obj.Color.x);
 -			uiManager.SliderFloat("Roughness", &obj.Roughness, 0.05f, 1.0f);
 -			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
+-			uiManager.SliderFloat("AO", &obj.AO, 0.0f, 1.0f);
 -			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+-
+-			// How the alpha is used, and the back of the surface (Chapter 42c)
+-			using AlphaMode = VizEngine::Material::AlphaMode;
+-			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
+-			int alphaMode = static_cast<int>(obj.Alpha);
+-			if (uiManager.Combo("Alpha Mode", &alphaMode, alphaModes, 3))
+-				obj.Alpha = static_cast<AlphaMode>(alphaMode);
+-			if (obj.Alpha == AlphaMode::Mask)
+-				uiManager.SliderFloat("Alpha Cutoff", &obj.AlphaCutoff, 0.0f, 1.0f);
+-			uiManager.Checkbox("Double-Sided", &obj.DoubleSided);
 -
 -			// Instances take their transforms from the instance buffer, so these would do nothing there
 -			if (obj.InstanceCount == 0)
@@ -1292,10 +1309,22 @@ The list shows all entities that have a `Name`. The part for the selected object
 +		{
 +			uiManager.Separator();
 +			uiManager.Text("Material");
++			DrawPresets(uiManager, object->Surface);
 +			uiManager.ColorEdit4("Color", &object->Surface.BaseColor.x);
 +			uiManager.SliderFloat("Roughness", &object->Surface.Roughness, 0.05f, 1.0f);
 +			uiManager.SliderFloat("Metallic", &object->Surface.Metallic, 0.0f, 1.0f);
++			uiManager.SliderFloat("AO", &object->Surface.AO, 0.0f, 1.0f);
 +			uiManager.DragFloat3("Emissive", &object->Surface.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
++
++			// How the alpha is used, and the back of the surface (Chapter 42c)
++			using AlphaMode = VizEngine::Material::AlphaMode;
++			const char* const alphaModes[] = { "Opaque", "Mask", "Blend" };
++			int alphaMode = static_cast<int>(object->Surface.Alpha);
++			if (uiManager.Combo("Alpha Mode", &alphaMode, alphaModes, 3))
++				object->Surface.Alpha = static_cast<AlphaMode>(alphaMode);
++			if (object->Surface.Alpha == AlphaMode::Mask)
++				uiManager.SliderFloat("Alpha Cutoff", &object->Surface.AlphaCutoff, 0.0f, 1.0f);
++			uiManager.Checkbox("Double-Sided", &object->Surface.DoubleSided);
 +		}
 +
 +		// Spin and Hover change a Transform. Instances have none
@@ -1316,6 +1345,16 @@ The list shows all entities that have a `Name`. The part for the selected object
  	// Add, change and remove the components of the Sandbox (Chapter 51)
  	void DrawComponents(VizEngine::UIManager& uiManager, entt::entity entity)
  	{
+...
+ 	// Copies a preset of the factory into the surface of an object (Chapter 42)
+-	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::SceneObject& obj)
++	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::Material& surface)
+ 	{
+...
+ 		// A new material, because the old maps would change the values of the preset
+-		ApplyMaterial(obj, VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness()));
++		surface = VizEngine::Material(glm::vec4(preset->GetAlbedo(), 1.0f), preset->GetMetallic(), preset->GetRoughness());
+ 	}
 ```
 
 The new function never asks what kind of entity it has. It goes through the components one after the other, and **`try_get()`** gives a pointer if the entity has one. When we add lights, we add a part for `PointLight` and leave the rest alone.
@@ -1485,28 +1524,21 @@ Now we use what we have built. First, `PointLight` gives up its position.
      {
 -        glm::vec3 Position = glm::vec3(0.0f, 5.0f, 0.0f);
 -
-         glm::vec3 Ambient  = glm::vec3(0.1f, 0.1f, 0.1f);
          glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
-         glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);
 ...
          // 0 = derive it from the brightness and the attenuation factors
          float Range = 0.0f;
  
 -        PointLight() = default;
--        PointLight(const glm::vec3& position) : Position(position) {}
--
 -        PointLight(const glm::vec3& position, const glm::vec3& color)
--            : Position(position)
--            , Ambient(color * 0.1f)
--            , Diffuse(color * 0.8f)
--            , Specular(color) {}
+-            : Position(position), Diffuse(color) {}
 -
          // Range for the shader: the explicit one, or the distance where the light drops below 0.01
          float GetRange() const
          {
 ```
 
-The constructors go too. The second one took a position and a color. If we only removed the position, then `PointLight(somePosition)` would still compile, and it would take the position as a color.
+The constructors go too. If we removed only the position from the second one, then `PointLight(somePosition)` would compile, and it would take the position as a color.
 
 **Update `VizEngine/src/VizEngine/Core/Components.h`:**
 
@@ -1539,15 +1571,6 @@ The constructors go too. The second one took a position and a color. If we only 
       * An application can add components of its own.
       */
      class VizEngine_API Scene
-...
-         entt::registry& GetRegistry() { return m_Registry; }
-         const entt::registry& GetRegistry() const { return m_Registry; }
- 
--        // Number of entities with a MeshRenderer
-+        // Number of entities with a MeshRenderer. Lights do not count
-         size_t Size() const { return m_Registry.view<const MeshRenderer>().size(); }
-         bool Empty() const { return Size() == 0; }
- 
 ```
 
 ### Collecting the lights
@@ -1667,7 +1690,7 @@ Until now, the Sandbox told the `SceneRenderer` about each light, and called `Cl
 +
 +    void LightManager::AddPointLight(const glm::vec3& position, const PointLight& light)
 +    {
-+        // Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
++        // Convert PointLight → GPUPointLight (std430).
 +        GPUPointLight gpu;
 +        gpu.Position  = glm::vec4(position, light.GetRange());
 +        gpu.Color     = glm::vec4(light.Diffuse, 0.0f);  // PBR uses diffuse as radiance
@@ -1682,7 +1705,7 @@ Until now, the Sandbox told the `SceneRenderer` about each light, and called `Cl
          }
          else
          {
--            // Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
+-            // Convert PointLight → GPUPointLight (std430).
 -            std::vector<GPUPointLight> gpu;
 -            gpu.reserve(m_PointLights.size());
 -
@@ -1811,9 +1834,7 @@ Until now, the Sandbox told the `SceneRenderer` about each light, and called `Cl
  		// Lighting
  		// =========================================================================
 -		m_Light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
--		m_Light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
 -		m_Light.Diffuse = m_SunColor * m_SunIntensity;
--		m_Light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
 +		// The sun is far away: it has a direction, but no Transform
 +		auto& sun = registry.emplace<VizEngine::DirectionalLight>(m_Scene.Create("Sun"));
 +		sun.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
@@ -1853,8 +1874,6 @@ Until now, the Sandbox told the `SceneRenderer` about each light, and called `Cl
 ```
 
 **`MainLight`** and **`SmallLight`** are components without data, like `Disabled`. They group the lights, so that a slider can change one group. The engine does not know them.
-
-`Ambient` and `Specular` of the sun are not set any more. The PBR shaders do not read them.
 
 The slider for small lights needs a function that adjusts their number:
 
@@ -1897,8 +1916,8 @@ The slider for small lights needs a function that adjusts their number:
 +		}
 +	}
 +
- 	// Create a grid of instanced cubes
- 	void SetupInstancingDemo()
+ 	// Chapter 42c: one model with both kinds of alpha. The leaves are cut out, the glass is blended
+ 	void CreateVase()
  	{
 ```
 
@@ -2007,7 +2026,7 @@ The panel for the selected entity gets two more parts:
  		uiManager.Text("Entities (%zu)", objects.size());
  		uiManager.Separator();
 ...
- 			uiManager.DragFloat3("Emissive", &object->Surface.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+ 			uiManager.Checkbox("Double-Sided", &object->Surface.DoubleSided);
  		}
  
 -		// Spin and Hover change a Transform. Instances have none
@@ -2139,19 +2158,20 @@ There is no aspect ratio in `CameraLens`. It belongs to the window, not to the c
  
  #pragma once
  
+ #include "VizEngine/Core.h"
+ #include "Components.h"
++#include "Camera.h"
+ #include "Transform.h"
 ...
          entt::registry& GetRegistry() { return m_Registry; }
          const entt::registry& GetRegistry() const { return m_Registry; }
  
--        // Number of entities with a MeshRenderer. Lights do not count
 +        // The camera that a Transform and a CameraLens describe, for this frame (Chapter 52).
 +        // Without one of them it is a default camera. A camera has no roll and no scale
 +        Camera GetCamera(entt::entity entity, float aspectRatio) const;
-+
-+        // Number of entities with a MeshRenderer. Lights and cameras do not count
-         size_t Size() const { return m_Registry.view<const MeshRenderer>().size(); }
-         bool Empty() const { return Size() == 0; }
  
+     private:
+         entt::registry m_Registry;
 ```
 
 **Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
@@ -2159,7 +2179,6 @@ There is no aspect ratio in `CameraLens`. It belongs to the window, not to the c
 ```diff
  
  #include "Scene.h"
- #include <glad/glad.h>
 +#include <cmath>
  
  namespace VizEngine
@@ -2194,7 +2213,7 @@ There is no aspect ratio in `CameraLens`. It belongs to the window, not to the c
          // Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
 ```
 
-**Why the minus?** In `Camera`, a positive pitch looks up. In a `Transform`, a positive rotation around x turns the z axis down. Our camera looks along +Z, so the two have opposite signs.
+**Why the minus?** In `Camera`, a positive pitch looks up. In a `Transform`, a positive rotation around x turns the z axis down. Our camera looks along +Z, so the two have opposite signs. The order of the rotations is the same in both, so nothing else has to be converted.
 
 **Why the limit of 1.5?** That is about 86 degrees. The mouse look already had this limit, but now you can also type 90 into the panel. If a camera looks straight up, its forward direction and the up direction of the world are the same line, and the picture flips.
 
@@ -2432,9 +2451,9 @@ Three times the picture stayed the same. Here is something new:
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 		// Chapter 35: Instancing Demo Setup
+ 		// Chapter 42c: Cut-out leaves in a glass vase
  		// =========================================================================
- 		SetupInstancingDemo();
+ 		CreateVase();
 +
 +		// =========================================================================
 +		// Chapter 52: An object that is also a light
@@ -2444,7 +2463,7 @@ Three times the picture stayed the same. Here is something new:
  
  	void OnUpdate(float deltaTime) override
 ...
- 		}
+ 		registry.get<VizEngine::MeshRenderer>(vaseEntity).Surface = model->GetMaterialForMesh(1);
  	}
  
 +	// Chapter 52: a sphere that glows, lights its surroundings and hovers, all on one entity
@@ -2506,9 +2525,9 @@ cd ../..
    |---|---|
    | ![A small glowing sphere just above the marble floor. The floor around it, the bottle and the gold sphere have a warm orange tint](../images/52-lamp-low.png) | ![The glowing sphere hangs in front of the duck. The warm tint covers more of the floor, and the shadow of the lamp lies below it](../images/52-lamp-high.png) |
 
-2. **Look at the list** in **Scene Objects**. It says **Entities (15)**, and the sun, four lights and the camera are part of it.
+2. **Look at the list** in **Scene Objects**. It says **Entities (17)**, and the sun, four lights and the camera are part of it.
 
-   ![The list Entities (15): Ground, Pyramid, Cube, Duck, Water Bottle, Sphere, Glass Pane, Sun, Light 1 to 4, Camera, Instanced Cubes, Lamp](../images/52-list.png)
+   ![The list Entities (17): Ground, Pyramid, Cube, Duck, Water Bottle, Sphere, Glass Pane, Sun, Light 1 to 4, Camera, Instanced Cubes, Flowers, Vase, Lamp](../images/52-list.png)
 
 3. **Select Lamp, then Sun.** The panel shows a different set of parts for each. In these pictures it is scrolled to the selected entity.
 
@@ -2537,7 +2556,7 @@ cd ../..
 - **The lamp throws no shadows.** Our shadow map belongs to the sun. The dark spot below the lamp is the shadow of the sphere in the light of the sun.
 - **There is one sun.** You can create more, but only one of them counts.
 - **A camera ignores roll and scale.** `Rotation.z` and `Scale` can be set in the panel, but they do nothing.
-- **Some fields of `Material` are not read** by the render paths: `Alpha`, `AlphaCutoff`, `DoubleSided` and `AO`. An object is still transparent if the fourth value of `BaseColor` is less than 1.
+- **An entity has one mesh and one material.** A model with more of them needs more entities. The vase and its flowers are two, and nothing holds them together.
 
 ---
 
@@ -2553,7 +2572,6 @@ cd ../..
 | Up and down are swapped for the camera | `Rotation.x` and the pitch have opposite signs | Use the minus in both directions, when you read and when you write |
 | Assertion in `matrix_clip_space.inl` when the window is minimized | The aspect ratio is 0 / 0 | Check it before you build the camera |
 | A bright light becomes dark when you touch its color | `ColorEdit3` limits each channel to 1 | Use `DragFloat3` |
-| An object that you turned around two axes stands differently | `Transform` turns in another order now | Set its rotation again |
 
 ---
 
@@ -2575,11 +2593,11 @@ At this point, your engine has:
 
 ## What's Next
 
-Every entity stands alone. If you want to put the lamp on top of the cube and turn the cube, you have to move the lamp yourself. And our systems run in an order that we wrote by hand, although nothing says which order is right.
+Every entity stands alone. The vase and its flowers are two of them, and if you move the vase, the flowers stay behind. And our systems run in an order that we wrote by hand, although nothing says which order is right.
 
-**Chapter 53: Systems Architecture** connects entities as parent and child, and puts the systems in order. Before that, **Chapter 52b: Finishing the Material** takes care of the last point in the list of limits: the fields of `Material` that nothing reads.
+**Chapter 53: Systems Architecture** connects entities as parent and child, and puts the systems in order.
 
-> **Next:** [Chapter 52b: Finishing the Material](52b_FinishingTheMaterial.md)
+> **Next:** Chapter 53: Systems Architecture *(planned)*
 
 > **Previous:** [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
 

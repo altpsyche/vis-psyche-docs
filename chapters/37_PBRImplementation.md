@@ -19,11 +19,13 @@ In **Chapter 36**, we explored the mathematical foundation of Physically Based R
 | TBN / `u_UseNormalMap` | Inherited from Ch34 | Unchanged |
 | SceneObject fields | `Roughness` (from Ch15) | `Roughness` + `Metallic` (Metallic is new) |
 | Specular model | `pow(dot(N,H), shininess)` | Cook-Torrance BRDF (D × F × G) |
-| Base color | `u_ObjectColor` × `u_MainTex` × vertex color | `u_Albedo` × `u_AlbedoTexture`, with `u_Alpha` for opacity |
-| New uniforms | — | `u_Metallic`, `u_AO`, `u_UseAlbedoTexture`, and one set per light |
+| Base color | `u_ObjectColor` × `u_MainTex` × vertex color | `u_Albedo` × `u_AlbedoTexture` × vertex color, with `u_Alpha` for opacity |
+| Color textures | Used as they are stored | Decoded from sRGB to linear values |
+| New uniforms | — | `u_Metallic`, `u_AO`, and one set per light |
 | Shadows | Inherited from Ch29 | Unchanged |
 | Energy conservation | None | Fresnel-based (kS + kD = 1) |
 | Lights | Single directional | Directional + 4 point lights |
+| Color of the sun | Ambient, diffuse and specular | One color, `Diffuse` |
 
 > [!NOTE]
 > The `u_Roughness` uniform name, range [0,1], and `SceneObject::Roughness` field are **unchanged** — only the shader math changes. The `u_NormalMatrix` optimization is the improvement promised in Chapter 17's WARNING note.
@@ -50,7 +52,7 @@ Add `Metallic` to `SceneObject`. `Roughness` was already introduced in Chapter 1
 
 ## Step 0.5: Update Material Struct
 
-Give the `Material` struct from Chapter 20 a metallic value too. The constructor gets one more parameter:
+Give the `Material` struct from Chapter 20 a metallic value too:
 
 **Update `VizEngine/src/VizEngine/Core/Material.h`:**
 
@@ -58,14 +60,6 @@ Give the `Material` struct from Chapter 20 a metallic value too. The constructor
          glm::vec4 BaseColor = glm::vec4(1.0f);  // RGBA albedo tint
 +        float     Metallic = 0.0f;               // 0 = dielectric, 1 = metal
          float     Roughness = 0.5f;              // 0 = smooth/mirror, 1 = rough/matte
-...
-             : BaseColor(baseColor) {}
-
--        Material(const glm::vec4& baseColor, float roughness)
--            : BaseColor(baseColor), Roughness(roughness) {}
-+        Material(const glm::vec4& baseColor, float metallic, float roughness)
-+            : BaseColor(baseColor), Metallic(metallic), Roughness(roughness) {}
-     };
 ```
 
 > [!NOTE]
@@ -84,7 +78,7 @@ By the end of this chapter, you'll have:
 | **Fresnel-Schlick** | Angle-dependent reflectivity with metallic workflow |
 | **Smith Geometry** | Self-shadowing/masking for energy conservation |
 | **Multi-Light Support** | Directional light + 4 point lights |
-| **Texture Support** | Albedo texture sampling with color tinting |
+| **Texture Support** | Albedo texture, decoded from sRGB and tinted with the object color |
 | **Material Controls** | Per-object metallic/roughness editing via ImGui |
 
 ---
@@ -96,7 +90,7 @@ We'll upgrade our existing `defaultlit.shader` to implement Cook-Torrance PBR. T
 **Key uniform changes:**
 - Keep: `u_Roughness` (from Ch17 — same name, different math)
 - Keep: everything for shadows (Ch29) and normal mapping (Ch34)
-- Replace: `u_ObjectColor` and `u_MainTex` with `u_Albedo`, `u_Alpha`, `u_AlbedoTexture` and `u_UseAlbedoTexture`
+- Replace: `u_ObjectColor`, `u_MainTex` and `u_UseTexture` with `u_Albedo`, `u_Alpha`, `u_AlbedoTexture` and `u_UseAlbedoTexture`
 - Replace: `u_MVP` with `u_View` and `u_Projection`
 - Replace: the `u_Light...` uniforms with `u_DirLight...`, and add arrays for four point lights
 - Add: `u_Metallic`, `u_AO`
@@ -113,7 +107,7 @@ So much changes that we replace the whole file:
 // Match existing Mesh vertex layout (see Mesh.cpp)
 layout(location = 0) in vec4 aPos;       // Position (vec4)
 layout(location = 1) in vec3 aNormal;    // Normal (vec3)
-layout(location = 2) in vec4 aColor;     // Color (vec4) - unused in PBR but must be declared
+layout(location = 2) in vec4 aColor;     // Color (vec4) - tints the albedo
 layout(location = 3) in vec2 aTexCoords; // TexCoords (vec2)
 layout(location = 4) in vec3 aTangent;   // Tangent (vec3) - Chapter 34: Normal Mapping
 layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Normal Mapping
@@ -121,6 +115,7 @@ layout(location = 5) in vec3 aBitangent; // Bitangent (vec3) - Chapter 34: Norma
 out vec3 v_WorldPos;
 out vec3 v_Normal;
 out vec2 v_TexCoords;
+out vec3 v_Color;
 out vec4 v_FragPosLightSpace;  // Position in light space for shadow mapping
 out mat3 v_TBN;                // Tangent-Bitangent-Normal matrix (Chapter 34)
 
@@ -141,6 +136,7 @@ void main()
 
     // Pass through texture coordinates
     v_TexCoords = aTexCoords;
+    v_Color = aColor.rgb;
 
     // Transform position to light space for shadow mapping
     v_FragPosLightSpace = u_LightSpaceMatrix * worldPos;
@@ -164,6 +160,7 @@ out vec4 FragColor;
 in vec3 v_WorldPos;
 in vec3 v_Normal;
 in vec2 v_TexCoords;
+in vec3 v_Color;
 in vec4 v_FragPosLightSpace;
 in mat3 v_TBN;  // Tangent-Bitangent-Normal matrix (Chapter 34)
 
@@ -346,11 +343,12 @@ void main()
     vec3 V = normalize(u_ViewPos - v_WorldPos);
 
     // Get albedo from texture or uniform
-    vec3 albedo = u_Albedo;
+    vec3 albedo = u_Albedo * v_Color;
     if (u_UseAlbedoTexture)
     {
-        vec4 texColor = texture(u_AlbedoTexture, v_TexCoords);
-        albedo = texColor.rgb * u_Albedo;  // Multiply texture with tint color
+        vec3 texColor = texture(u_AlbedoTexture, v_TexCoords).rgb;
+        // sRGB decode: color textures are stored gamma-encoded, but lighting needs linear values
+        albedo *= pow(texColor, vec3(2.2));
     }
 
     // Calculate F0 (base reflectivity)
@@ -481,10 +479,10 @@ void main()
 > **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. Chapter 39 (HDR Pipeline) will move these to a post-processing pass for more control. Until then, the skybox and the instanced cubes write their colors directly, so they do not match the other objects exactly.
 
 > [!NOTE]
-> **Pale textures**: Color textures are stored gamma-encoded, but this shader uses their values as if they were linear. The gamma correction at the end then brightens them a second time. So textured objects look too pale for now. Chapter 42b decodes the color textures and fixes this.
+> **Two gamma steps**: The shader decodes the color texture at the start and encodes the finished color at the end. Everything between the two is linear. Step 2 explains why both are needed.
 
 > [!NOTE]
-> **What is gone**: The vertex color `aColor` is no longer part of the base color, and the alpha of the texture is no longer read. An object is transparent only if its own color has an alpha below 1.
+> **What is gone**: The alpha of the texture and of the vertex color is no longer read. An object is transparent only if its own color has an alpha below 1.
 
 ---
 
@@ -519,6 +517,22 @@ Uses the **pre-computed normal matrix** (`u_NormalMatrix`) to correctly transfor
 | `u_Roughness` | `float` | [0,1] | Smooth (0) to rough (1) |
 | `u_AO` | `float` | [0,1] | Ambient occlusion factor |
 | `u_Alpha` | `float` | [0,1] | Opacity, for the transparent objects from Chapter 33 |
+
+### Decoding the Color Texture
+
+```glsl
+vec3 texColor = texture(u_AlbedoTexture, v_TexCoords).rgb;
+albedo *= pow(texColor, vec3(2.2));
+```
+
+A color texture does not store amounts of light. Its values are **gamma-encoded** (sRGB), the form that a monitor expects. This puts more of the 256 steps into the dark tones, where our eyes see small differences.
+
+Lighting needs amounts of light: twice the value must mean twice the light. So we decode the sample with an exponent of 2.2 before we use it. A stored value of 0.5 becomes about 0.22. At the end, the gamma correction encodes the finished color for the monitor. Without the decoding, the texture would be encoded twice, and every textured object would look pale.
+
+Only colors in textures need this step. `u_Albedo` and the colors of the lights are linear already. A normal map holds directions and not colors, so it must never be decoded.
+
+> [!NOTE]
+> **Why not a `GL_SRGB8_ALPHA8` texture?** The GPU would then decode for us, and would filter in linear space, which is more accurate. It would also need a color space flag on every `Texture` constructor and in `LoadTexture()`, which serves both color and data maps. The `pow` is one line. The filtering difference shows mostly on high-contrast textures seen from far away.
 
 ### F0 Calculation
 
@@ -643,8 +657,9 @@ Some uniforms are the same for all objects: camera, lights, shadow map. The new 
  		m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
 +		m_DefaultLitShader->SetFloat("u_AO", 1.0f);
 
--		auto& texture = obj.TexturePtr ? obj.TexturePtr : m_DefaultTexture;
--		texture->Bind(0);
+-		m_DefaultLitShader->SetBool("u_UseTexture", obj.TexturePtr != nullptr);
+-		if (obj.TexturePtr)
+-			obj.TexturePtr->Bind(0);
 -		m_DefaultLitShader->SetInt("u_MainTex", 0);
 +		// Albedo texture (texture unit 0)
 +		if (obj.TexturePtr)
@@ -695,9 +710,43 @@ In `OnRender()`, remove the old light uniforms. Call the new helper in both colo
 
 The other helpers call `RenderSingleObject()`, so transparent objects and the outline work without a change.
 
+The Blinn-Phong shader needed three colors for the sun. Now it has one color, and the material decides how much of it becomes diffuse and how much specular. Nothing reads `Ambient` and `Specular` any more, so remove them:
+
+**Update `VizEngine/src/VizEngine/Core/Light.h`:**
+
+```diff
+         glm::vec3 Direction = glm::vec3(-0.2f, -1.0f, -0.3f);
+
+-        glm::vec3 Ambient  = glm::vec3(0.2f, 0.2f, 0.2f);
+         glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
+-        glm::vec3 Specular = glm::vec3(1.0f, 1.0f, 1.0f);
+
+         DirectionalLight() = default;
+...
+         DirectionalLight(const glm::vec3& direction, const glm::vec3& color)
+             : Direction(glm::normalize(direction))
+-            , Ambient(color * 0.2f)
+-            , Diffuse(color * 0.8f)
+-            , Specular(color) {}
++            , Diffuse(color) {}
+```
+
+The constructor with a color multiplied it by 0.8, to leave room for the ambient part. There is no such part any more, so the light gets the color that you pass.
+
+The sun in the Sandbox keeps its direction and its diffuse color:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		m_Light.Direction = glm::vec3(-0.5f, -1.0f, 0.3f);
+-		m_Light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
+ 		m_Light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
+-		m_Light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
+```
+
 ### Controls
 
-Add a slider for `Metallic`, an **Add Sphere** button, and controls for the point lights. A new sphere has no texture, which makes its material easier to judge. The shader no longer uses the ambient and specular color of the directional light, so their controls go away:
+Add a slider for `Metallic`, an **Add Sphere** button, and controls for the point lights. A new sphere has no texture, which makes its material easier to judge. The sliders for the ambient and specular color of the sun go away together with the fields:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -765,15 +814,23 @@ cd ../..
 The scene shows the same objects as before. The brightness changes in two directions:
 
 - **Sunlit areas are darker.** The diffuse light is now divided by pi, and Reinhard tone mapping compresses bright values.
-- **Shadows and dark sides are brighter.** The ambient term is only 3% of the base color, but the gamma correction at the end lifts dark values.
+- **Shadows and dark sides are brighter.** The point lights cast no shadows, so their light also arrives there.
 
 **Chapter 38** replaces the constant ambient term with light from the environment. Shadows, bumps, the glass pane, the outline and the offscreen preview work as before.
 
 | Before (Chapter 36) | After this step |
 |---|---|
-| ![Duck, cube and pyramid with Blinn-Phong lighting: bright marble floor and strong highlights on the duck](../images/37-before.png) | ![The same view with the PBR shader: the sunlit floor is gray, the dark sides are brighter, and the highlights are soft](../images/37-after.png) |
+| ![Duck, cube and pyramid with Blinn-Phong lighting: bright marble floor and strong highlights on the duck](../images/37-before.png) | ![The same view with the PBR shader: the sunlit floor is a dark gray-brown, the dark sides are brighter, and the highlights are soft](../images/37-after.png) |
 
 Both pictures use the same objects, the same camera and the same sun. The sky does not change, because the skybox has its own shader.
+
+To see what the decoding does, leave it out for a moment. Change the line in the shader to `albedo *= texColor;`:
+
+| Texture used as it is stored | Texture decoded |
+|---|---|
+| ![The scene with pale colors: a light gray-brown wicker cube and a greenish yellow duck](../images/37-srgb-before.png) | ![The same view with deep colors: a brown wicker cube, a warm yellow duck with an orange beak, and clear veins in the marble](../images/37-after.png) |
+
+The glass pane looks the same in both, because its color does not come from a texture: it has a plain white one. Change the line back before you continue.
 
 ---
 
@@ -878,7 +935,7 @@ The **Lighting** panel allows you to:
 | Clipped whites everywhere | No tone mapping | Add `color / (color + 1.0)` |
 | | Light intensity too high | Reduce light colors |
 | | Gamma correction applied twice | Apply `pow(color, vec3(1.0/2.2))` only once, at the end |
-| Only textured objects look pale | Color textures are not decoded yet | Expected here. Chapter 42b fixes it |
+| Only textured objects look pale | The color texture is not decoded | Add `pow(texColor, vec3(2.2))` when you read it |
 
 ### Issue: No Specular Highlights
 
@@ -960,7 +1017,6 @@ Validate your results against known-good PBR renderers:
 - **Ambient**: Our simple `0.03 * albedo * AO` differs from IBL (Chapter 38)
 - **Tone mapping**: Reinhard vs ACES vs other operators
 - **Gamma**: Ensure both you and reference use sRGB output
-- **Textures**: Ours look paler than in the reference until Chapter 42b
 
 ---
 
@@ -996,7 +1052,7 @@ You have:
 - Understood the metallic-roughness workflow in practice
 - Tested material variations (roughness and metallic sweeps)
 - Learned debugging techniques for PBR shaders
-- Added basic tone mapping and gamma correction
+- Decoded color textures from sRGB, and added basic tone mapping and gamma correction
 
 Your engine now supports **physically based materials** that behave correctly under various lighting conditions—the same rendering approach used by Unreal Engine, Unity, and Blender.
 

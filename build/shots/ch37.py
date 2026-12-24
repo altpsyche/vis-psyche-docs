@@ -1,7 +1,11 @@
-from .common import M_TURN, NO_OUTLINE, Shot, State, View
+from .common import LIT_SHADER, M_TURN, NO_OUTLINE, Shot, State, View
 
 CH36 = State("36", setup=M_TURN + NO_OUTLINE)
 CH37 = State("37", setup=M_TURN + NO_OUTLINE)
+# The color texture is used as it is stored
+NO_DECODE = State("37", setup=M_TURN + NO_OUTLINE, changes=(
+    (LIT_SHADER, "albedo *= pow(texColor, vec3(2.2));", "albedo *= texColor;"),
+))
 SCENE_37 = View((4.6, 3.4, 11.5), (0.1, 0.75, 0.0))
 GRID_37 = View((0.0, 2.6, 15.0), (0.0, 2.15, 0.0), 38.0)
 
@@ -36,5 +40,6 @@ m_Light.Direction = glm::vec3(-0.2f, -0.4f, -1.0f);"""
 SHOTS = [
     Shot("37-before", CH36, SCENE_37),
     Shot("37-after", CH37, SCENE_37),
+    Shot("37-srgb-before", NO_DECODE, SCENE_37),
     Shot("37-materials", CH37, GRID_37, SPHERES + LIGHTS),
 ]

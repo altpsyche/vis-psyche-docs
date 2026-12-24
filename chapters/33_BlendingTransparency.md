@@ -104,7 +104,6 @@ Blending and transparency in VizPsyche spans three layers:
 1. Renderer (OpenGL state)
    +-- EnableBlending() / DisableBlending()
    +-- SetBlendFunc(src, dst)
-   +-- SetBlendEquation(mode)
    +-- SetDepthMask(bool)            (from Chapter 32)
    +-- EnableFaceCulling()           (from Chapter 32)
 
@@ -125,12 +124,12 @@ Each layer has a single responsibility: the Renderer wraps OpenGL state, the sha
 
 ## Step 1: Renderer Blending Methods
 
-The `Renderer` class gets four new methods that wrap the corresponding OpenGL calls. The application does not have to call OpenGL functions itself.
+The `Renderer` class gets three new methods that wrap the corresponding OpenGL calls. The application does not have to call OpenGL functions itself.
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
-         void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
+         void DisableFaceCulling();
 
 +        // =====================================================================
 +        // Chapter 33: Blending & Transparency
@@ -139,7 +138,6 @@ The `Renderer` class gets four new methods that wrap the corresponding OpenGL ca
 +        void EnableBlending();
 +        void DisableBlending();
 +        void SetBlendFunc(unsigned int src, unsigned int dst);
-+        void SetBlendEquation(unsigned int mode);
 +
          // Viewport stack for safe state management
          void PushViewport();
@@ -169,15 +167,10 @@ The `Renderer` class gets four new methods that wrap the corresponding OpenGL ca
 +        glBlendFunc(src, dst);
 +    }
 +
-+    void Renderer::SetBlendEquation(unsigned int mode)
-+    {
-+        glBlendEquation(mode);
-+    }
-+
  }  // namespace VizEngine
 ```
 
-Each method is a thin wrapper. `EnableBlending()` activates the blend stage in the OpenGL pipeline. `SetBlendFunc()` configures the source and destination factors. `SetBlendEquation()` sets the mathematical operation (addition, subtraction, etc.).
+Each method is a thin wrapper. `EnableBlending()` activates the blend stage in the OpenGL pipeline. `SetBlendFunc()` configures the source and destination factors. The equation stays at the default, `GL_FUNC_ADD`.
 
 > [!TIP]
 > Notice that `SetBlendFunc` takes raw `unsigned int` parameters. This lets client code pass OpenGL constants like `GL_SRC_ALPHA` and `GL_ONE_MINUS_SRC_ALPHA` directly. The Sandbox can use these constants because `VizEngine.h` includes headers that include `glad/glad.h`.
@@ -219,30 +212,26 @@ Transparency is controlled through `SceneObject::Color.a`. No extra infrastructu
 +		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
 +		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
 +		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
-+
-+		// One white pixel, so that only the color above is visible
-+		const unsigned char white[4] = { 255, 255, 255, 255 };
-+		glass.TexturePtr = std::make_shared<VizEngine::Texture>(white, 1, 1, 4);
 
  		// =========================================================================
 ```
 
-The glass needs its own texture. A few lines below, `OnCreate()` gives the marble to every object that has none, and nobody can see through marble veins. The shader multiplies the texture with the object color. White does not change the color, so the pane is plain blue. One pixel is enough, and the constructor from Chapter 20 creates it from memory.
+The glass has no texture, so it shows only its color: plain blue.
 
 `OnUpdate()` turns every object except the ground. The pane is wide and thin, so it would show only its edge twice per turn. Keep it still:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 		for (size_t i = 1; i < m_Scene.Size(); i++)
+ 		for (auto& obj : m_Scene)
  		{
- 			auto& obj = m_Scene[i];
-+			if (obj.Name == "Glass Pane") continue;  // The pane stands still
+-			if (obj.Name == "Ground") continue;
++			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
  			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
  		}
 ```
 
-We check the name and not the index, because indices change when an object is deleted. You can still turn the pane yourself with **Rotation** in the **Scene Objects** panel.
+You can still turn the pane yourself with **Rotation** in the **Scene Objects** panel.
 
 **The ImGui color editor already includes alpha:**
 
@@ -499,16 +488,14 @@ cd ../..
 
 The right picture shows this chapter. The left one needs a temporary change: `RenderTransparentObjects()` runs before `RenderSceneObjects()`, and the glass writes depth. The glass then blends with the clear color, because nothing else is there yet. After that, the depth test rejects everything behind the pane. The outline is turned off in both pictures.
 
-With one pane, the sort has nothing to do. To test it, add a second pane for a moment, below the line that sets `glass.TexturePtr` in `OnCreate()`:
+With one pane, the sort has nothing to do. To test it, add a second pane for a moment, below the line that sets `glass.Color` in `OnCreate()`:
 
 ```cpp
-// The name keeps this pane still too. Copy the texture first: Add() can move the first pane in memory
-auto whiteTexture = glass.TexturePtr;
+// The name keeps this pane still too
 auto& redPane = m_Scene.Add(m_CubeMesh, "Glass Pane");
 redPane.ObjectTransform.Position = glm::vec3(1.5f, 3.0f, -4.0f);
 redPane.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
 redPane.Color = glm::vec4(0.9f, 0.2f, 0.2f, 0.7f);
-redPane.TexturePtr = whiteTexture;
 ```
 
 | Wrong: nearest first | Right: farthest first |
@@ -600,7 +587,7 @@ The per-frame sort is `O(n log n)` where `n` is the number of transparent object
 **Chapter 33 Complete**
 
 You have:
-- Added `EnableBlending()`, `DisableBlending()`, `SetBlendFunc()`, and `SetBlendEquation()` to the Renderer
+- Added `EnableBlending()`, `DisableBlending()` and `SetBlendFunc()` to the Renderer
 - Understood that `defaultlit.shader` already supports alpha via `u_ObjectColor.a` — no shader changes needed
 - Split the scene drawing into two passes: opaque first, then, after the skybox, transparent back-to-front
 - Added back-to-front sorting for transparent objects using the painter's algorithm

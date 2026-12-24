@@ -412,8 +412,6 @@ namespace VizEngine
 		glfwSwapInterval(config.VSync ? 1 : 0);
 
 		// OpenGL state setup
-		// Blending stays off by default: only transparent draws enable it, and they disable it again
-		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glEnable(GL_DEPTH_TEST);
 
 		// Create subsystems
@@ -780,8 +778,6 @@ namespace VizEngine
 	{
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
-		ImGuiIO& io = ImGui::GetIO();
-		(void)io;
 		ImGui::StyleColorsDark();
 		ImGui_ImplGlfw_InitForOpenGL(window, true);
 		ImGui_ImplOpenGL3_Init("#version 460");
@@ -799,11 +795,7 @@ namespace VizEngine
 > [!IMPORTANT]
 > **Why wrappers?** ImGui is compiled into the engine DLL, and its include path is private to the engine. A Sandbox that calls `ImGui::` functions directly does not compile, because it cannot find `imgui.h`. Adding the path is not enough: the DLL does not export the ImGui functions, so the linker cannot find them. Compiling ImGui into the Sandbox as well would give the program two copies of its global state, and the second copy has no context. The wrappers avoid all of this, because every ImGui call stays inside the DLL.
 
-Three things from the old `UIManager` are gone:
-
-- **The ImGui and GLFW includes in the header.** They move to `UIManager.cpp`, so an application that includes `VizEngine.h` does not need the ImGui headers.
-- **`EndFrame()`.** `ImGui::Render()` ends the frame itself, and nothing called `EndFrame()`.
-- **`ImGuiConfigFlags_NavEnableKeyboard`.** With this flag, ImGui claims the keyboard whenever one of its panels has focus. From here on the keyboard belongs to the application.
+The ImGui and GLFW includes move from the header to `UIManager.cpp`, so an application that includes `VizEngine.h` does not need the ImGui headers.
 
 ---
 

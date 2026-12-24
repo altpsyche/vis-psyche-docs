@@ -1614,13 +1614,13 @@ Store the parameters as members, pass them to the shader in `SetupDefaultLitShad
 
 Build and run again. With the default **Ground Color** the picture does not change. Our HDRI is a dusk sky that is brighter than this color everywhere, even below the horizon, so there is nothing to fix. The default is a safety net for darker environments.
 
-To see the fallback work, select the cube, set **Metallic** to 1.0 and **Roughness** to 0.05, and set **Ground Color** to white. Then move **Ground Intensity** between 0 and 1. The camera looks down on the cube, so its sides reflect what is below the horizon, and they get brighter.
+To see the fallback work, select **Sphere**, set **Metallic** to 1.0 and **Roughness** to 0.05, and set **Ground Color** to white. Then move **Ground Intensity** between 0 and 1. The lower half of the sphere reflects what is below the horizon, and it gets brighter.
 
 | Ground Intensity 0 | Ground Intensity 1 |
 |---|---|
-| ![Metal cube with dark brown sides that reflect the ground of the environment](../images/38-ground-off.png) | ![The same cube with lighter, grayer sides](../images/38-ground-on.png) |
+| ![Smooth golden sphere. It reflects the horizon as a dark line, and its lower half is dark brown](../images/38-ground-off.png) | ![The same sphere: the lower half is now an even, light gold, and the horizon is only visible at the left edge](../images/38-ground-on.png) |
 
-The white color is mixed into the reflection on the sides. The marble floor hardly changes. Set the cube and the color back afterwards.
+The white color replaces the dark ground in the reflection. The gold tints it, as it tints every reflection. The dark line of the horizon almost disappears too, because the metallic floor in the shader sets a minimum for the whole sphere. The marble hardly changes. Set the sphere and the color back afterwards.
 
 ### How It Works
 

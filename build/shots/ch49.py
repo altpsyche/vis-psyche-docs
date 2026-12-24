@@ -3,8 +3,8 @@ from .common import NO_OUTLINE, Shot, State, View
 
 SETUP = POSE + NO_OUTLINE
 CH49 = State("49", setup=SETUP)
-LOW = View((-3.6, 1.2, -13.0), (0.0, 0.2, -1.0), 45.0)
-DOWN = View((-3.6, 1.2, -13.0), (-0.4, -2.6, -2.0), 45.0)
+LOW = View((-3.6, 1.2, -13.0), (-1.6, 0.2, -1.0), 45.0)
+DOWN = View((-3.6, 1.2, -13.0), (-1.8, -2.6, -2.0), 45.0)
 
 # Temporary: the ground and the cube are smooth metal without textures
 MIRROR = """

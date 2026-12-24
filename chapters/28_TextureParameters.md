@@ -381,10 +381,10 @@ The veins of the marble now stay sharp much further away.
 
 The camera is close to the ground and looks along it. Compare the floor just in front of the cube and the pyramid. On the left it is a pale blur, on the right you can follow single veins.
 
-Nothing calls the three new methods yet. To see one at work, add this line temporarily after the default texture is loaded in `OnCreate()`, and move the camera very close to the ground:
+Nothing calls the three new methods yet. To see one at work, add this line temporarily after the marble texture is loaded in `OnCreate()`, and move the camera very close to the ground:
 
 ```cpp
-m_DefaultTexture->SetFilter(GL_NEAREST, GL_NEAREST);
+m_Marble.BaseColorTexture->SetFilter(GL_NEAREST, GL_NEAREST);
 ```
 
 The marble becomes blocky up close, and it shimmers in the distance when the camera moves. Remove the line again.

@@ -9,7 +9,7 @@ BEFORE = State("49", setup=SETUP)
 
 START = View((0.0, 6.0, -15.0), (0.0, 1.36, 0.0), 45.0)  # where the program starts
 
-SPHERE = View((-3.6, 1.2, -13.0), (-0.75, 0.2, -1.0), 45.0)  # LOW of Chapter 49, with the sphere in the middle
+SPHERE = View((-3.6, 1.2, -13.0), (-0.75, 0.2, -1.0), 40.0)  # LOW of Chapter 49, with the sphere in the middle
 
 
 def compare(a, b):

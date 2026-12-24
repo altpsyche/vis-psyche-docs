@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 52b, the engine contains:
+At the end of Chapter 52, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -112,7 +112,7 @@ At the end of Chapter 52b, the engine contains:
 | 32 | Depth & Stencil Testing | Depth functions, stencil buffer, face culling, outlines | Complete
 | 33 | Blending & Transparency | Blend functions, alpha blending, back-to-front sorting | Complete
 | 34 | Normal Mapping | Tangent space, TBN matrix, surface detail without geometry | Complete
-| 35 | Instancing | GPU instancing, instance buffers, rendering many objects | Complete
+| 35 | Instancing | GPU instancing, instance buffers, rendering many objects, instanced shadow depth shader | Complete
 
 > **Why These Topics?** These foundational OpenGL techniques are prerequisites for production rendering. Stencil testing enables mirrors and outlines. Blending is essential for particles and UI. Normal mapping adds surface detail. Instancing is critical for performance.
 
@@ -127,14 +127,15 @@ At the end of Chapter 52b, the engine contains:
 | 40 | Bloom | Bright pass, Gaussian blur, composite | Complete
 | 41 | Color Grading | 3D LUT, parametric controls, saturation/contrast | Complete
 | 42 | Material System | Material abstraction, parameter binding, shader variants | Complete
-| 42b | glTF Material Maps | Normal, metallic-roughness, occlusion and emissive maps bound per object from a glTF material; decoding sRGB colour textures before lighting | Complete
+| 42b | glTF Material Maps | Metallic-roughness, occlusion and emissive maps bound per object from a glTF material | Complete
+| 42c | Alpha and Double-Sided Surfaces | Alpha mask, blending by texture, back-face culling and double-sided surfaces | Complete
 
 **Part XII: Multi-Path Rendering & Screen-Space Effects** Complete
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 43 | Scene Renderer Architecture | SceneRenderer, RenderPath strategy, ShadowPass, PostProcessPipeline | Complete
-| 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout, instanced shadow depth shader | Complete
+| 44 | Light Management & SSBOs | Shader Storage Buffer Objects, dynamic light count, std430 layout | Complete
 | 45 | Depth & Normal Prepass | Multi-pass foundation, early-Z, shared depth texture, world-space normals, invariant positions | Complete
 | 46 | Forward+ Rendering | Compute shaders, tile-based light culling, memory barriers, light range | Complete
 | 47 | Deferred Rendering | G-buffer, MRT, geometry pass, deferred lighting pass, shader includes | Complete
@@ -160,7 +161,6 @@ At the end of Chapter 52b, the engine contains:
 |----|-------|--------|--------|
 | 51 | ECS with EnTT | Registry in the scene, handles, components, views, SceneObject as one component | Complete
 | 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; lights and camera as entities, switching entities off | Complete
-| 52b | Finishing the Material | Alpha mask, blending by texture, double-sided surfaces and back-face culling, vertex colors, material presets in the panel | Complete
 | 53 | Systems Architecture | World transforms, hierarchy, order of systems, render system | Planned
 
 **What the planned chapters still need**
@@ -291,7 +291,7 @@ At the end of Chapter 52b, the engine contains:
 | VIII | Application Lifecycle | 23–26 | Complete |
 | IX | Advanced Techniques | 27–31 | Complete |
 | X | OpenGL Essentials | 32–35 | Complete |
-| XI | Physically Based Rendering | 36–42b | Complete |
+| XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | In Progress |
 | XIV | Engine Infrastructure | 54–59 | Planned |
@@ -303,7 +303,7 @@ At the end of Chapter 52b, the engine contains:
 | XX | Game Systems | 84–88 | Planned |
 | XXI | Polish and Ship | 89–91 | Planned |
 
-**Total**: chapters 0–91 and 42b, across 21 parts
+**Total**: chapters 0–91, 42b and 42c, across 21 parts
 
 ---
 

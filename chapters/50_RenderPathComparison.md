@@ -344,6 +344,7 @@ namespace VizEngine
      include/KHR/khrplatform.h
      src/VizEngine/OpenGL/FullscreenQuad.h
      src/VizEngine/OpenGL/Texture3D.h
+     src/VizEngine/OpenGL/Commons.h
      src/VizEngine/OpenGL/ShaderStorageBuffer.h
 +    src/VizEngine/OpenGL/GPUTimer.h
      # Renderer headers
@@ -1285,10 +1286,7 @@ This step is long, but most of it moves code or deletes it. We start with the of
  		m_Camera.SetRotation(-0.3f, 0.0f);  // Look slightly down, in radians
  
 ...
- 			{
- 				m_Scene[i].TexturePtr = m_DefaultTexture;
- 			}
--		}
+ 		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
 -
 -		// =========================================================================
 -		// Create Framebuffer for offscreen rendering
@@ -1327,7 +1325,7 @@ This step is long, but most of it moves code or deletes it. We start with the of
 -		else
 -		{
 -			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
- 		}
+-		}
  
  		// =========================================================================
 ...
@@ -1335,21 +1333,10 @@ This step is long, but most of it moves code or deletes it. We start with the of
  		// Engine Stats
  		// =========================================================================
 -		m_FrameCount++;
-+		m_FpsFrameCount++;
+ 		m_FpsFrameCount++;
  		m_FpsUpdateTimer += deltaTime;
--		if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
--		{
--			m_CurrentFPS = 1.0f / deltaTime;
-+		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds, as in GPUTimer (Chapter 50)
-+		{
-+			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
-+			m_FpsFrameCount = 0;
- 			m_FpsUpdateTimer = 0.0f;
- 		}
  
 ```
-
-**The frame rate** was calculated from one single frame out of half a second. Now we count the frames, as in `GPUTimer`.
 
 `OnRender()` gets short:
 
@@ -2022,7 +2009,9 @@ The next block starts by deleting **OpenGL Essentials**. The four panels after i
 +			m_SceneRenderer->SetCompareSSR(compareSSR);
  	}
  
- 	void OnEvent(VizEngine::Event& e) override
+ 	// Copies a preset of the factory into the surface of an object (Chapter 42)
+ 	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::SceneObject& obj)
+ 	{
 ```
 
 SSAO and SSR for side A have their switches in their own sections, as before. The two checkboxes here are for side B.
@@ -2081,7 +2070,7 @@ The rest is keys, members and the size of the window:
  	bool m_ShowEngineStats = true;
 -	uint64_t m_FrameCount = 0;
  	float m_FpsUpdateTimer = 0.0f;
-+	int m_FpsFrameCount = 0;
+ 	int m_FpsFrameCount = 0;
  	float m_CurrentFPS = 0.0f;
 -	int m_WindowWidth = 800;
 -	int m_WindowHeight = 800;
@@ -2163,30 +2152,30 @@ In both tables, the left column is Forward and the right one is Forward+, in a w
 
 | Small lights | Forward | Forward+ | Deferred |
 |---|---|---|---|
-| 0 | 0.83 ms | 0.87 ms | 0.88 ms |
-| 32 | 0.89 ms | 0.92 ms | 0.94 ms |
-| 64 | 0.95 ms | 0.93 ms | 0.95 ms |
-| 128 | 1.09 ms | 0.95 ms | 0.97 ms |
-| 256 | 1.36 ms | 1.00 ms | 1.02 ms |
-| 1024 | 3.03 ms | 1.32 ms | 1.35 ms |
+| 0 | 0.87 ms | 0.90 ms | 0.92 ms |
+| 32 | 0.93 ms | 0.95 ms | 0.97 ms |
+| 64 | 1.01 ms | 0.97 ms | 0.99 ms |
+| 128 | 1.16 ms | 0.99 ms | 1.01 ms |
+| 256 | 1.48 ms | 1.05 ms | 1.06 ms |
+| 1024 | 3.36 ms | 1.41 ms | 1.42 ms |
 
 The totals say which path wins. The passes say why:
 
 | Pass | Forward, 0 lights | Forward+, 0 lights | Forward, 1024 | Forward+, 1024 |
 |---|---|---|---|---|
-| Prepass | 0.02 ms | 0.03 ms | 0.03 ms | 0.03 ms |
-| Light culling | 0 | 0.03 ms | 0 | 0.09 ms |
-| SSAO | 0.20 ms | 0.20 ms | 0.21 ms | 0.20 ms |
-| SSR | 0.39 ms | 0.40 ms | 0.43 ms | 0.41 ms |
-| Lighting | 0.07 ms | 0.07 ms | 1.93 ms | 0.41 ms |
-| Transparent | 0.01 ms | 0.01 ms | 0.30 ms | 0.05 ms |
-| Bloom | 0.11 ms | 0.10 ms | 0.11 ms | 0.10 ms |
+| Prepass | 0.03 ms | 0.03 ms | 0.03 ms | 0.03 ms |
+| Light culling | 0 | 0.03 ms | 0 | 0.08 ms |
+| SSAO | 0.20 ms | 0.20 ms | 0.20 ms | 0.20 ms |
+| SSR | 0.40 ms | 0.40 ms | 0.42 ms | 0.42 ms |
+| Lighting | 0.08 ms | 0.08 ms | 2.09 ms | 0.44 ms |
+| Transparent | 0.02 ms | 0.02 ms | 0.48 ms | 0.09 ms |
+| Bloom | 0.10 ms | 0.10 ms | 0.10 ms | 0.10 ms |
 
-**With few lights, the path hardly matters.** The lighting takes 0.07 ms. No path can save more than that.
+**With few lights, the path hardly matters.** The lighting takes 0.08 ms. No path can save more than that.
 
-**The effects matter more.** SSAO and SSR together need about 0.6 of 0.87 ms. With both switched off, the Forward+ frame takes 0.27 ms. If this scene were too slow, changing the path would be the wrong place to start.
+**The effects matter more.** SSAO and SSR together need about 0.6 of 0.9 ms. With both switched off, the Forward+ frame takes 0.29 ms. If this scene were too slow, changing the path would be the wrong place to start.
 
-**With many lights, everything turns around.** Forward calculates every light for every pixel, and "Lighting" grows to almost 2 ms. Even the single glass pane costs 0.30 ms. Forward+ pays 0.09 ms for the culling and saves 1.5 ms of lighting.
+**With many lights, everything turns around.** Forward calculates every light for every pixel, and "Lighting" grows to about 2 ms. Even the glass pane and the vase cost 0.48 ms. Forward+ pays 0.08 ms for the culling and saves more than 1.6 ms of lighting.
 
 **Deferred does not win here.** It uses the same light culling as Forward+, and our scene has few triangles, so the prepass that it avoids is cheap. **Chapter 47** names the cases where this changes.
 
@@ -2198,7 +2187,7 @@ This is the idea to keep from this chapter: **measure each pass before you optim
 
 The engine starts with Forward. Is that still right?
 
-Forward+ costs 0.04 ms more in our start scene. That is the price of the culling. In return, it is faster from about 64 small lights on, and it saves 1.7 ms with 1024. A small fixed cost protects us from a large one, so we take it.
+Forward+ costs 0.03 ms more in our start scene. That is the price of the culling. In return, it is faster from about 64 small lights on, and it saves almost 2 ms with 1024. A small fixed cost protects us from a large one, so we take it.
 
 **Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:**
 

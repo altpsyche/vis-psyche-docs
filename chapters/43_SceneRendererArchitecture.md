@@ -8,7 +8,7 @@ Extract the monolithic render pipeline from SandboxApp into a composable SceneRe
 
 ## Introduction
 
-In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1530 lines** and growing.
+In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1550 lines** and growing.
 
 **The problem**: One application class does all the rendering. `OnRender()` runs the passes in order, and a group of helper methods in the same class does the drawing:
 
@@ -17,7 +17,7 @@ class Sandbox : public VizEngine::Application
 {
     void OnRender() override
     {
-        // Shadow pass: m_Scene.Render() with the depth shader
+        // Shadow pass: every object with the depth shader, then the instanced ones
         // Offscreen preview (F2): DrawScene()
         // HDR pass: DrawScene() again
         // Bloom
@@ -51,7 +51,7 @@ The helpers keep `OnRender()` readable, but they belong to the Sandbox. A second
 **The solution**: A **SceneRenderer** orchestrator with a **Strategy Pattern** for swappable render paths:
 
 ```cpp
-// Before: the application runs every pass itself (about 120 lines)
+// Before: the application runs every pass itself (about 140 lines)
 void OnRender() override
 {
     // Shadow pass...
@@ -80,12 +80,10 @@ By the end of this chapter, you'll have:
 | **SceneRenderer** | Central orchestrator composing all rendering passes |
 | **RenderPath** | Abstract base class for swappable rendering strategies |
 | **ForwardRenderPath** | Concrete forward rendering path (refactored from SandboxApp) |
-| **ShadowPass** | Extracted shadow map generation with its own FBO and shader |
+| **ShadowPass** | Extracted shadow map generation with its own FBO and shaders |
 | **PostProcessPipeline** | Composes Bloom + Tone Mapping + Color Grading |
 | **RenderPassData** | Shared data structures for the multi-pass pipeline |
-| **Framebuffer MRT Support** | `SetDrawBuffers()` for Multiple Render Targets |
-| **Renderer const fix** | `Clear()` accepts `const float[]` for safe pass data usage |
-| **Reduced SandboxApp** | From ~1530 lines to ~1230 lines (scene setup, UI and the offscreen preview) |
+| **Reduced SandboxApp** | From ~1550 lines to ~1230 lines (scene setup, UI and the offscreen preview) |
 
 **Architectural Impact**: This chapter establishes the rendering architecture for all of Part XII. Every future rendering technique (Forward+, Deferred, SSAO, SSR) plugs into this framework as either a new `RenderPath` or a new pass in the `SceneRenderer` pipeline.
 
@@ -316,24 +314,6 @@ namespace VizEngine
 		virtual bool ProvidesGBufferDepth() const { return false; }
 
 		/**
-		 * Whether this path provides G-buffer normals (avoiding redundant prepass).
-		 * Only Deferred returns true.
-		 */
-		virtual bool ProvidesGBufferNormals() const { return false; }
-
-		/**
-		 * Get the depth texture produced by this path (if any).
-		 * Used by screen-space effects when no separate prepass is run.
-		 */
-		virtual std::shared_ptr<Texture> GetDepthTexture() const { return nullptr; }
-
-		/**
-		 * Get the normal texture produced by this path (if any).
-		 * Used by screen-space effects when no separate prepass is run.
-		 */
-		virtual std::shared_ptr<Texture> GetNormalTexture() const { return nullptr; }
-
-		/**
 		 * Handle framebuffer resize.
 		 * @param width New width
 		 * @param height New height
@@ -370,14 +350,14 @@ namespace VizEngine
 - `Execute()` receives all data via `RenderPassData`—no back-references to SceneRenderer.
 - `ExecuteTransparent()` is a separate call, because the skybox has to be drawn between the opaque and the transparent objects (**Chapter 33**).
 - `NeedsDepthPrepass()` tells the orchestrator whether to run a depth/normal prepass before this path.
-- `ProvidesGBufferDepth()`/`ProvidesGBufferNormals()` let the Deferred path skip the prepass since its G-buffer already contains this data.
+- `ProvidesGBufferDepth()` lets a path with a G-buffer skip the prepass, because it has the depth already.
 - `OnAttach()`/`OnDetach()` manage path-specific resources when switching at runtime.
 
 ---
 
 ## Step 3: Create ShadowPass
 
-Extract shadow map generation from SandboxApp into its own class. This follows the same ownership pattern as Bloom (Chapter 40): owns its FBO, textures, and shader, and exposes a `Process()` method that returns output data.
+Extract shadow map generation from SandboxApp into its own class. This follows the same ownership pattern as Bloom (Chapter 40): owns its FBO, textures, and shaders, and exposes a `Process()` method that returns output data.
 
 **Create `VizEngine/src/VizEngine/Renderer/ShadowPass.h`:**
 
@@ -419,9 +399,11 @@ namespace VizEngine
 		 * @param scene The scene to render
 		 * @param light The directional light to cast shadows from
 		 * @param renderer The renderer for draw calls
+		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow
 		 * @return ShadowData with the depth texture and light-space matrix
 		 */
-		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer);
+		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
+		                   bool drawInstanced = true);
 
 		bool IsValid() const { return m_IsValid; }
 		int GetResolution() const { return m_Resolution; }
@@ -433,6 +415,7 @@ namespace VizEngine
 		std::shared_ptr<Framebuffer> m_ShadowMapFramebuffer;
 		std::shared_ptr<Texture> m_ShadowMapDepth;
 		std::shared_ptr<Shader> m_ShadowDepthShader;
+		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 35
 
 		int m_Resolution;
 		bool m_IsValid = false;
@@ -501,11 +484,22 @@ namespace VizEngine
 			return;
 		}
 
+		// Load instanced variant (Chapter 35). Not fatal: without it, only instanced objects lose their shadows.
+		try
+		{
+			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
+		}
+		catch (const std::exception& e)
+		{
+			VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
+		}
+
 		m_IsValid = true;
 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
 	}
 
-	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer)
+	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
+	                               bool drawInstanced)
 	{
 		ShadowData result;
 
@@ -526,13 +520,13 @@ namespace VizEngine
 		// Enable polygon offset to reduce shadow acne
 		renderer.EnablePolygonOffset(2.0f, 4.0f);
 
+		// Casters behind the light's near plane move onto it instead of being clipped (Chapter 35)
+		renderer.EnableDepthClamp();
+
 		m_ShadowDepthShader->Bind();
 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
 
-		// Render scene geometry (depth only)
-		// Note: instanced objects are skipped — they use per-instance model matrices
-		// from vertex attributes, not the u_Model uniform. Instanced shadows need
-		// their own depth shader, which we write in the next chapter.
+		// Regular objects: one u_Model per draw
 		for (auto& obj : scene)
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
@@ -541,10 +535,37 @@ namespace VizEngine
 			glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 			m_ShadowDepthShader->SetMatrix4fv("u_Model", model);
 
+			// Depth is all or nothing, so a blended surface casts a shadow from half opacity on (Chapter 42c)
+			obj.BindAlpha(*m_ShadowDepthShader);
+			if (obj.IsTransparent())
+				m_ShadowDepthShader->SetFloat("u_AlphaCutoff", 0.5f);
+
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_ShadowDepthShader);
 		}
 
+		// Instanced objects (Chapter 35): model matrices come from vertex attributes, not u_Model
+		if (drawInstanced && m_InstancedShadowDepthShader)
+		{
+			m_InstancedShadowDepthShader->Bind();
+			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
+
+			for (auto& obj : scene)
+			{
+				if (!obj.Active || !obj.MeshPtr) continue;
+				if (obj.InstanceCount <= 0) continue;
+
+				obj.MeshPtr->Bind();
+				renderer.DrawInstanced(
+					obj.MeshPtr->GetVertexArray(),
+					obj.MeshPtr->GetIndexBuffer(),
+					*m_InstancedShadowDepthShader,
+					obj.InstanceCount
+				);
+			}
+		}
+
+		renderer.DisableDepthClamp();
 		renderer.DisablePolygonOffset();
 		m_ShadowMapFramebuffer->Unbind();
 		renderer.PopViewport();
@@ -580,6 +601,10 @@ namespace VizEngine
 	}
 }
 ```
+
+`Process()` does the same as the shadow pass of the Sandbox: one loop for the regular objects, one for the instanced objects of **Chapter 35**. Two loops mean one shader switch per frame, however the scene is ordered.
+
+The instanced shader is optional in two ways. If `shadow_depth_instanced.shader` does not load, only the instanced objects lose their shadows. And a caller can pass `drawInstanced = false` when the main pass does not draw instanced objects. Then they must not cast shadows either.
 
 > [!TIP]
 > This pattern — own FBO + textures + shader, expose `Process()` that returns output data — will repeat for DepthNormalPrepass (Chapter 45), SSAOEffect (Chapter 48), and SSREffect (Chapter 49).
@@ -778,7 +803,7 @@ namespace VizEngine
 
 			if (obj.InstanceCount > 0)
 				instancedIndices.push_back(i);
-			else if (obj.Color.a >= 1.0f)
+			else if (!obj.IsTransparent())
 				opaqueIndices.push_back(i);
 		}
 
@@ -787,6 +812,7 @@ namespace VizEngine
 		{
 			RenderSingleObject(scene[idx], data);
 		}
+		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
 
 		// Render instanced objects
 		for (size_t idx : instancedIndices)
@@ -807,7 +833,7 @@ namespace VizEngine
 		{
 			auto& obj = scene[i];
 			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
+			if (obj.InstanceCount <= 0 && obj.IsTransparent())
 				transparentIndices.push_back(i);
 		}
 
@@ -826,7 +852,6 @@ namespace VizEngine
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
-			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
 
 			for (size_t idx : transparentIndices)
 			{
@@ -848,9 +873,10 @@ namespace VizEngine
 		// Set PBR properties via material (uploaded during material.Bind())
 		material.SetAlbedo(glm::vec3(obj.Color));
 		material.SetAlpha(obj.Color.a);
+		material.SetAlphaCutoff(obj.GetCutoff());
 		material.SetMetallic(obj.Metallic);
 		material.SetRoughness(obj.Roughness);
-		material.SetAO(1.0f);
+		material.SetAO(obj.AO);
 
 		if (obj.TexturePtr)
 			material.SetAlbedoTexture(obj.TexturePtr);
@@ -872,6 +898,9 @@ namespace VizEngine
 		glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
 		shader->SetMatrix4fv("u_Model", model);
 		shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
+
+		// Without the back faces, glass has one layer per object (Chapter 33)
+		obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 
 		obj.MeshPtr->Bind();
 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
@@ -1295,7 +1324,6 @@ namespace VizEngine
 		// External resource setters (called by SandboxApp during OnCreate)
 		// =====================================================================
 
-		void SetDefaultLitShader(std::shared_ptr<Shader> shader) { m_DefaultLitShader = shader; }
 		void SetPBRMaterial(std::shared_ptr<PBRMaterial> material) { m_PBRMaterial = material; }
 
 		// IBL
@@ -1372,7 +1400,6 @@ namespace VizEngine
 		bool m_HDREnabled = true;
 
 		// Shared rendering resources (set externally)
-		std::shared_ptr<Shader> m_DefaultLitShader;
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
 		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
 
@@ -1474,7 +1501,7 @@ namespace VizEngine
 
 	void SceneRenderer::Render(Scene& scene, Camera& camera, Renderer& renderer)
 	{
-		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial || !m_DefaultLitShader)
+		if (!m_HDREnabled || !m_HDRFramebuffer || !m_PBRMaterial)
 			return;
 
 		// =====================================================================
@@ -1483,7 +1510,9 @@ namespace VizEngine
 		ShadowData shadowData;
 		if (m_ShadowPass && m_ShadowPass->IsValid() && m_DirLight)
 		{
-			shadowData = m_ShadowPass->Process(scene, *m_DirLight, renderer);
+			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
+			const bool drawInstanced = m_InstancedShader != nullptr;
+			shadowData = m_ShadowPass->Process(scene, *m_DirLight, renderer, drawInstanced);
 		}
 
 		// =====================================================================
@@ -1703,6 +1732,9 @@ namespace VizEngine
 		// object's transforms live in its instance buffer, so we would outline a mesh that is not there
 		if (obj.InstanceCount > 0) return;
 
+		// The same faces and fragments as in the main pass (Chapter 42c)
+		obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
+
 		// Pass 1: Fill stencil buffer only. The object is already on screen, so color and depth stay untouched
 		renderer.ClearStencil();
 		renderer.EnableStencilTest();
@@ -1714,7 +1746,7 @@ namespace VizEngine
 		renderer.SetDepthMask(false);
 
 		// Same shader as the main pass, so the depth values match exactly and GL_LEQUAL passes.
-		// Only the matrices matter: the color it computes is masked out
+		// Only the matrices and the alpha matter: the color it computes is masked out
 		if (m_PBRMaterial)
 		{
 			auto shader = m_PBRMaterial->GetShader();
@@ -1722,6 +1754,7 @@ namespace VizEngine
 			shader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 			shader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 			shader->SetMatrix4fv("u_Model", obj.ObjectTransform.GetModelMatrix());
+			obj.BindAlpha(*shader);
 
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
@@ -1740,6 +1773,7 @@ namespace VizEngine
 		m_OutlineShader->SetMatrix4fv("u_View", camera.GetViewMatrix());
 		m_OutlineShader->SetMatrix4fv("u_Projection", camera.GetProjectionMatrix());
 		m_OutlineShader->SetVec4("u_OutlineColor", m_OutlineColor);
+		obj.BindAlpha(*m_OutlineShader);
 
 		glm::mat4 scaledModel = glm::scale(
 			obj.ObjectTransform.GetModelMatrix(),
@@ -1751,6 +1785,7 @@ namespace VizEngine
 		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_OutlineShader);
 
 		// Restore state
+		renderer.DisableFaceCulling();
 		renderer.DisableBlending();
 		renderer.SetDepthMask(true);
 		renderer.SetStencilMask(0xFF);
@@ -1766,150 +1801,7 @@ namespace VizEngine
 
 ---
 
-## Step 7: Update Existing Files
-
-A few existing files need small modifications.
-
-### Update Renderer.h — const correctness
-
-The `Clear()` method needs a `const` parameter because the render path receives `RenderPassData` as `const`, and `data.ClearColor` is const too.
-
-**Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
-
-```diff
-     public:
--        void Clear(float clearColor[4]);
-+        void Clear(const float clearColor[4]);
-         void ClearDepth();
-```
-
-**Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
-
-```diff
- {
--    void Renderer::Clear(float clearColor[4])
-+    void Renderer::Clear(const float clearColor[4])
-     {
-```
-
-### Update Framebuffer — MRT support
-
-Add `SetDrawBuffers()` to configure Multiple Render Targets. This is not used by the Forward path, but prepares for Deferred rendering (Chapter 47) which outputs to multiple color attachments simultaneously.
-
-**Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.h`:**
-
-```diff
- 		/**
-+		 * Configure which color attachments are active for rendering (MRT).
-+		 * Must be called after attaching multiple color textures.
-+		 * @param attachmentCount Number of color attachments to enable (1-8)
-+		 */
-+		void SetDrawBuffers(int attachmentCount);
-+
-+		/**
- 		 * Get the width of the framebuffer.
-```
-
-**Update `VizEngine/src/VizEngine/OpenGL/Framebuffer.cpp`:**
-
-```diff
-+	void Framebuffer::SetDrawBuffers(int attachmentCount)
-+	{
-+		if (attachmentCount < 1 || attachmentCount > 8)
-+		{
-+			VP_CORE_ERROR("Framebuffer: Draw buffer count {} out of range [1-8]", attachmentCount);
-+			return;
-+		}
-+
-+		GLenum attachments[8] = {
-+			GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,
-+			GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3,
-+			GL_COLOR_ATTACHMENT4, GL_COLOR_ATTACHMENT5,
-+			GL_COLOR_ATTACHMENT6, GL_COLOR_ATTACHMENT7
-+		};
-+
-+		Bind();
-+		glDrawBuffers(attachmentCount, attachments);
-+
-+		VP_CORE_INFO("Framebuffer {}: Set {} draw buffers", m_fbo, attachmentCount);
-+	}
-+
- 	bool Framebuffer::IsComplete() const
-```
-
-### Update Mesh — raw vertex data
-
-`Mesh` takes a `std::vector<Vertex>` so far. Tools and importers often have their vertices as one plain array of floats. Give `Mesh` a second constructor for this. Both constructors call a shared `SetupMesh()`. The floats must have the same order as the members of `Vertex`. We also add a `Vertex` constructor for geometry without normals, such as debug shapes. Both constructors are optional: nothing else in this book uses them.
-
-**Update `VizEngine/src/VizEngine/Core/Mesh.h`:**
-
-```diff
-             : Position(pos), Normal(norm), Color(col), TexCoords(tex) {}
-
-+        // Without a normal: points up
-+        Vertex(const glm::vec4& pos, const glm::vec4& col, const glm::vec2& tex)
-+            : Position(pos), Normal(0.0f, 1.0f, 0.0f), Color(col), TexCoords(tex) {}
-+
-         // Convenience: vec3 position (w defaults to 1)
-         Vertex(const glm::vec3& pos, const glm::vec3& norm, const glm::vec4& col, const glm::vec2& tex)
-...
-     public:
-         Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices);
-+
-+        // Raw data in the layout of Vertex. vertexDataSize is in bytes
-+        Mesh(const float* vertexData, size_t vertexDataSize,
-+             const unsigned int* indices, size_t indexCount);
-+
-         ~Mesh() = default;
-...
-     private:
-+        void SetupMesh(const float* vertexData, size_t vertexDataSize,
-+                       const unsigned int* indices, size_t indexCount);
-+
-         std::unique_ptr<VertexArray> m_VertexArray;
-         std::unique_ptr<VertexBuffer> m_VertexBuffer;
-```
-
-**Update `VizEngine/src/VizEngine/Core/Mesh.cpp`:**
-
-```diff
-     Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
-     {
-+        SetupMesh(reinterpret_cast<const float*>(vertices.data()), vertices.size() * sizeof(Vertex),
-+                  indices.data(), indices.size());
-+    }
-+
-+    Mesh::Mesh(const float* vertexData, size_t vertexDataSize,
-+               const unsigned int* indices, size_t indexCount)
-+    {
-+        SetupMesh(vertexData, vertexDataSize, indices, indexCount);
-+    }
-+
-+    void Mesh::SetupMesh(const float* vertexData, size_t vertexDataSize,
-+                         const unsigned int* indices, size_t indexCount)
-+    {
-         // Create the VAO and the vertex buffer
-         m_VertexArray = std::make_unique<VertexArray>();
-         m_VertexBuffer = std::make_unique<VertexBuffer>(
--            vertices.data(), vertices.size() * sizeof(Vertex));
-+            vertexData, vertexDataSize);
-
-         // Configure the layout. This also binds the VAO
-...
-         // Created earlier, it would replace the index buffer of another mesh's VAO
-         m_IndexBuffer = std::make_unique<IndexBuffer>(
--            indices.data(), static_cast<unsigned int>(indices.size()));
-+            indices, static_cast<unsigned int>(indexCount));
-
-         VP_CORE_TRACE("Mesh created: {} vertices, {} indices",
--            vertices.size(), indices.size());
-+            vertexDataSize / sizeof(Vertex), indexCount);
-     }
-```
-
----
-
-## Step 8: Update Build Files
+## Step 7: Update Build Files
 
 ### Update CMakeLists.txt
 
@@ -1955,13 +1847,13 @@ In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
 > [!NOTE]
 > `ForwardRenderPath.h`, `ShadowPass.h`, and `PostProcessPipeline.h` are **not** included in the public API header. Most applications only need `SceneRenderer.h` and `RenderPassData.h` (for the `RenderPathType` enum). Our Sandbox shows the shadow map and the post-processing settings in its UI, so it includes `ShadowPass.h` and `PostProcessPipeline.h` itself.
 
-Build and run now. The program looks the same as after **Chapter 42b**, because the Sandbox does not use any of the new classes yet. If the build fails, the mistake is in the engine code of the steps before, and it is easier to find now than after the next step.
+Build and run now. The program looks the same as after **Chapter 42c**, because the Sandbox does not use any of the new classes yet. If the build fails, the mistake is in the engine code of the steps before, and it is easier to find now than after the next step.
 
 ---
 
-## Step 9: Refactor SandboxApp
+## Step 8: Refactor SandboxApp
 
-The key refactoring: let `SceneRenderer` do the drawing, and remove the passes and their helpers from the Sandbox. SandboxApp shrinks from ~1530 to ~1230 lines.
+The key refactoring: let `SceneRenderer` do the drawing, and remove the passes and their helpers from the Sandbox. SandboxApp shrinks from ~1550 to ~1230 lines.
 
 Before you change anything, take a few screenshots of the running program: the scene, the scene with **Show Instancing Demo** turned on, and the previews (F2 and F3). Set **Rotation Speed** to 0 first, so that the objects stand still. You will compare them with the new version at the end.
 
@@ -1969,7 +1861,7 @@ Before you change anything, take a few screenshots of the running program: the s
 
 | Removed | Moved To |
 |---------|----------|
-| Shadow framebuffer, depth texture, shader | `ShadowPass` |
+| Shadow framebuffer, depth texture, shaders | `ShadowPass` |
 | HDR framebuffer creation | `SceneRenderer::CreateHDRFramebuffer()` |
 | Per-frame light/camera uniform setup | `ForwardRenderPath::SetupLighting()` |
 | Per-object PBR uniform setup | `ForwardRenderPath::RenderSingleObject()` |
@@ -2023,7 +1915,7 @@ Remove the setup of the passes that moved. The new block starts after the materi
 -		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
 -		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
  		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
+-		m_InstancedShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth_instanced.shader");
 ...
  		{
  			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
@@ -2081,7 +1973,6 @@ Remove the setup of the passes that moved. The new block starts after the materi
 -		// Color grading LUT
 -		m_ColorGradingLUT = CreateTealOrangeLUT();
 +		// Wire up external resources
-+		m_SceneRenderer->SetDefaultLitShader(m_DefaultLitShader);
 +		m_SceneRenderer->SetPBRMaterial(m_PBRMaterial);
 +		m_SceneRenderer->SetIBLMaps(m_IrradianceMap, m_PrefilteredMap, m_BRDFLut);
 +		m_SceneRenderer->SetUseIBL(m_UseIBL);
@@ -2112,21 +2003,15 @@ Remove the setup of the passes that moved. The new block starts after the materi
 
 ### OnUpdate — Sync Settings
 
-Because ImGui controls modify SandboxApp member variables each frame, sync them to the SceneRenderer. We also change the rotation loop. It skipped the object at index 0, which is only the ground as long as nobody deletes it. A name is safer:
+Because ImGui controls modify SandboxApp member variables each frame, sync them to the SceneRenderer:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 		// =========================================================================
--		// Object Rotation (skip ground plane at index 0)
-+		// Object Rotation
- 		// =========================================================================
--		for (size_t i = 1; i < m_Scene.Size(); i++)
-+		for (auto& obj : m_Scene)
+ 		for (auto& obj : m_Scene)
  		{
--			auto& obj = m_Scene[i];
--			if (obj.Name == "Glass Pane") continue;  // The pane stands still
-+			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
+ 			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
+ 			if (obj.Name == "Flowers" || obj.Name == "Vase") continue;
  			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 +		}
 +
@@ -2196,14 +2081,15 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 				{
 					if (!obj.Active || !obj.MeshPtr) continue;
 					if (obj.InstanceCount > 0) continue; // Instanced objects use a different shader
-					if ((obj.Color.a < 1.0f) != transparent) continue;
+					if (obj.IsTransparent() != transparent) continue;
 
 					// Set PBR properties + rebind textures via material
 					m_PBRMaterial->SetAlbedo(glm::vec3(obj.Color));
 					m_PBRMaterial->SetAlpha(obj.Color.a);
+					m_PBRMaterial->SetAlphaCutoff(obj.GetCutoff());
 					m_PBRMaterial->SetMetallic(obj.Metallic);
 					m_PBRMaterial->SetRoughness(obj.Roughness);
-					m_PBRMaterial->SetAO(1.0f);
+					m_PBRMaterial->SetAO(obj.AO);
 
 					if (obj.TexturePtr)
 						m_PBRMaterial->SetAlbedoTexture(obj.TexturePtr);
@@ -2223,6 +2109,7 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 					shader->SetMatrix4fv("u_Model", model);
 					shader->SetMatrix3fv("u_NormalMatrix", normalMatrix);
 
+					obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
 					obj.MeshPtr->Bind();
 					renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *shader);
 				}
@@ -2230,6 +2117,7 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 
 			// Same order as SceneRenderer: opaque, skybox, transparent (not sorted, this is only a preview)
 			drawObjects(false);
+			renderer.DisableFaceCulling();
 
 			if (m_ShowSkybox && m_Skybox)
 				m_Skybox->Render(m_Camera);
@@ -2237,7 +2125,6 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 			renderer.EnableBlending();
 			renderer.SetBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			renderer.SetDepthMask(false);
-			renderer.EnableFaceCulling();
 			drawObjects(true);
 			renderer.DisableFaceCulling();
 			renderer.SetDepthMask(true);
@@ -2253,7 +2140,7 @@ Because ImGui controls modify SandboxApp member variables each frame, sync them 
 
 Instanced objects (**Chapter 35**) are part of the scene, so `ForwardRenderPath` draws them into the HDR framebuffer. They go through the same post-processing as all other objects.
 
-Transparent objects are drawn with face culling, as in **Chapter 33**.
+Alpha test and culling follow the object, as in **Chapter 42c**.
 
 The preview is simpler than the main view. It draws no outline and no instanced objects, and it does not sort transparent objects.
 
@@ -2274,7 +2161,7 @@ All helpers that drew the scene now live in the engine:
 - `CreateBloom()`
 - `ComputeLightSpaceMatrix()`
 
-Only `LoadTextureSet()`, `ApplyMaterial()`, `CreateTealOrangeLUT()` and `SetupInstancingDemo()` stay.
+Only `LoadTextureSet()`, `ApplyMaterial()`, `CreateTealOrangeLUT()`, `CreateVase()` and `SetupInstancingDemo()` stay.
 
 ### OnEvent — Delegate Resize
 
@@ -2549,8 +2436,11 @@ One control needs a new idea. The renderer uses the normal map of an object if i
  	// Assets
  	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 -	std::shared_ptr<VizEngine::Shader> m_OutlineShader;
- 	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
  	VizEngine::Material m_Marble;
+...
+ 	std::shared_ptr<VizEngine::Shader> m_InstancedShader;
+-	std::shared_ptr<VizEngine::Shader> m_InstancedShadowDepthShader;
+ 	std::shared_ptr<VizEngine::Mesh> m_InstancedCubeMesh;
 ...
  	bool m_ShowFramebufferTexture = true;
 
@@ -2626,7 +2516,7 @@ cd ../..
 The most important test: **the scene must look exactly the same after refactoring**.
 
 1. Build and run
-2. Compare with the screenshots from the start of **Step 9**:
+2. Compare with the screenshots from the start of **Step 8**:
    - PBR materials render correctly (metallic spheres, rough surfaces)
    - IBL reflections present (irradiance + prefiltered)
    - Shadow mapping works (directional light shadows with PCF)
@@ -2637,7 +2527,7 @@ The most important test: **the scene must look exactly the same after refactorin
    - Offscreen preview (F2) renders correctly
    - Shadow map debug view (F3) shows depth texture
 
-![The scene from the front: wicker cube, duck, glass pane, pyramid, water bottle and gold sphere, with shadows and reflections](../images/43-scene-renderer.png)
+![The scene from the front: wicker cube, duck, flowers in a glass vase, glass pane, pyramid, water bottle and gold sphere, with shadows and reflections](../images/43-scene-renderer.png)
 
 This picture comes from the new `SceneRenderer`. Check that yours has the same parts: shadows on the marble, the sky, reflections on the bottle and the sphere, and the pyramid behind the glass.
 
@@ -2645,18 +2535,18 @@ For this picture and all pictures of the scene in the later chapters, the outlin
 
 You can also check the order of the passes with RenderDoc (**Chapter 12**). This is the same frame:
 
-![RenderDoc with the list of all draw calls of the frame. The skybox call is selected, and the picture shows the scene with the sky, but without the glass pane](../images/43-passes.png)
+![RenderDoc with the list of all draw calls of the frame. The skybox call is selected, and the picture shows the scene with the sky, but without the glass pane and the vase](../images/43-passes.png)
 
 Compare the list with the flowchart at the start of this chapter:
 
 | Events | Step |
 |---|---|
 | **Depth-only Pass #1** | `ShadowPass` |
-| 131 to 354 | `RenderPath::Execute()`: ground, pyramid, cube, duck, bottle and sphere |
-| 366, selected | `Skybox::Render()` |
-| 410 | `RenderPath::ExecuteTransparent()`: the glass pane, which is not in the picture yet |
-| 427 to 539 | Bloom: one call finds the bright areas, and ten calls blur them |
-| 566 | Tone mapping, to the screen |
+| 194 to 473 | `RenderPath::Execute()`: ground, pyramid, cube, duck, bottle, sphere and flowers |
+| 486, selected | `Skybox::Render()` |
+| 528 and 565 | `RenderPath::ExecuteTransparent()`: the glass pane and the vase, which are not in the picture yet |
+| 582 to 694 | Bloom: one call finds the bright areas, and ten calls blur them |
+| 721 | Tone mapping, to the screen |
 | **Colour Pass #2** | The offscreen preview |
 
 Your numbers will differ, and your list also has the draw calls of the ImGui panels. The colors look too strong here, because the picture is the HDR framebuffer before tone mapping.
@@ -2670,7 +2560,6 @@ With `GL_DEBUG_OUTPUT_SYNCHRONOUS` enabled, any errors will be caught immediatel
 | `GL_INVALID_OPERATION: Uniform must be a matrix type` | Calling `SetMatrix4fv` for a `mat3` uniform (or vice versa) | Use `SetMatrix3fv` for `u_NormalMatrix` |
 | Dark/black scene after post-processing | Post-processing clobbers OpenGL texture bindings | Call `material.Bind()` to rebind textures per object |
 | Stencil outlines missing | View/projection not set on shader in stencil pass | Explicitly set `u_View`/`u_Projection` after `Bind()` |
-| Compile error: no matching function `Clear(float[4])` | `RenderPassData::ClearColor` passed to non-const param | Update `Clear()` to take `const float[4]` |
 
 ### Runtime Path Switching
 
@@ -2709,9 +2598,8 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 
 ### Future-Proofing
 
-1. **`SetDrawBuffers()` is forward-looking**: Added now but first used in Chapter 47 (Deferred). Keeps the Framebuffer API complete.
-2. **`PrepassOutput` is in `RenderPassData` already**: The depth/normal prepass (Chapter 45) plugs in via this field.
-3. **`ProvidesGBufferDepth()`/`ProvidesGBufferNormals()`**: Let Deferred skip redundant prepasses.
+1. **`PrepassOutput` is in `RenderPassData` already**: The depth/normal prepass (Chapter 45) plugs in via this field.
+2. **`ProvidesGBufferDepth()`**: Lets Deferred skip a redundant prepass.
 
 ---
 
@@ -2721,7 +2609,7 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 
 > In **Chapter 42**, we built the Material System. This chapter separates material concerns (surface properties) from renderer concerns (transforms, camera, lights). The PBRMaterial keeps `SetAlbedo()`, `SetMetallic()`, `SetIrradianceMap()`, etc. Transform matrices are now set directly on the shader by the render path.
 
-> The shadow mapping from **Chapter 29** is extracted into `ShadowPass`, which owns its framebuffer, depth texture, and shader—following the same pattern as `Bloom` (Chapter 40).
+> The shadow mapping from **Chapter 29** is extracted into `ShadowPass`, which owns its framebuffer, depth texture, and shaders—following the same pattern as `Bloom` (Chapter 40).
 
 > The post-processing chain from **Chapters 39-41** (HDR, Bloom, Color Grading) is composed into `PostProcessPipeline`, which reads the HDR framebuffer and outputs the final LDR image to the screen.
 
@@ -2737,7 +2625,7 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 
 > **Chapter 46: Forward+ Rendering** adds `ForwardPlusRenderPath` — a new strategy that plugs into `SetRenderPath(RenderPathType::ForwardPlus)` with compute shader light culling.
 
-> **Chapter 47: Deferred Rendering** adds `DeferredRenderPath` with a G-buffer geometry pass and fullscreen lighting pass. This is where `Framebuffer::SetDrawBuffers()` is first used—configuring Multiple Render Targets for the G-buffer fill pass.
+> **Chapter 47: Deferred Rendering** adds `DeferredRenderPath` with a G-buffer geometry pass and fullscreen lighting pass.
 
 ---
 
@@ -2751,7 +2639,7 @@ At this point, your engine has:
 
 **Strategy Pattern** for swappable render paths via `RenderPath` abstract base class and `ForwardRenderPath` concrete implementation.
 
-**ShadowPass** extracted from SandboxApp with its own FBO, depth texture, and shader. Returns `ShadowData` struct.
+**ShadowPass** extracted from SandboxApp with its own FBO, depth texture, and shaders. Returns `ShadowData` struct.
 
 **PostProcessPipeline** composing Bloom + Tone Mapping + Color Grading with full parameter control.
 
@@ -2761,11 +2649,9 @@ At this point, your engine has:
 
 **Material/Renderer separation**: PBRMaterial owns surface properties and texture slots; renderers set transforms and lighting directly on the shader.
 
-**Framebuffer MRT support** via `SetDrawBuffers()`, preparing for Deferred rendering (Chapter 47).
+**SandboxApp reduced** from ~1550 to ~1230 lines — now focused on scene setup, camera control, and ImGui UI.
 
-**SandboxApp reduced** from ~1530 to ~1230 lines — now focused on scene setup, camera control, and ImGui UI.
-
-**New file count**: 10 new files (RenderPassData.h, RenderPath.h, ShadowPass.h/cpp, PostProcessPipeline.h/cpp, ForwardRenderPath.h/cpp, SceneRenderer.h/cpp) + 3 modified engine classes (Renderer, Framebuffer, Mesh).
+**New file count**: 10 new files (RenderPassData.h, RenderPath.h, ShadowPass.h/cpp, PostProcessPipeline.h/cpp, ForwardRenderPath.h/cpp, SceneRenderer.h/cpp).
 
 This architecture is the foundation for every remaining chapter in Part XII. Each new rendering technique plugs in as either a new `RenderPath` implementation or a new pass in the SceneRenderer pipeline.
 
@@ -2777,6 +2663,6 @@ In **Chapter 44: Light Management & SSBOs**, we'll introduce Shader Storage Buff
 
 > **Next:** [Chapter 44: Light Management & SSBOs](44_LightManagementSSBOs.md)
 
-> **Previous:** [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
+> **Previous:** [Chapter 42c: Alpha and Double-Sided Surfaces](42c_AlphaAndDoubleSided.md)
 
 > **Index:** [Table of Contents](INDEX.md)

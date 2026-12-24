@@ -4,7 +4,7 @@ from .common import NO_OUTLINE, Shot, State, View
 CH48 = State("48", setup=POSE + NO_OUTLINE)
 IBL = "m_IBLIntensity = 1.0f;"
 DUCK_48 = View((-3.6, 1.7, 10.5), (-0.2, 0.2, 2.2), 32.0)
-SCENE_48 = View((14.5, 5.0, -7.5), (1.3, 0.45, 1.1), 42.0)
+SCENE_48 = View((11.0, 5.0, -15.0), (3.2, 0.45, -1.2), 42.0)
 AO_SETUP = "m_SceneRenderer->GetSSAO()->SetSampleCount(4);"  # makes the pattern easy to see
 AO = "m_SceneRenderer->GetSSAO()->GetTexture()->GetID()"
 # 160x120 pixels of the occlusion texture at the foot of the duck, enlarged six times without smoothing.

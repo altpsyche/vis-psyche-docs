@@ -129,7 +129,7 @@ Equirectangular (2D image)        Sphere (3D)           Cubemap (6 faces)
 
 ```mermaid
 flowchart TD
-    hdr["HDR file"] --> source["Texture(filepath, true)"]
+    hdr["HDR file"] --> source["Texture::LoadHDR(filepath)"]
     source --> attach
     subgraph convert["CubemapUtils::EquirectangularToCubemap(), for each of the 6 faces"]
         attach["Attach the face to the framebuffer"] --> draw["Draw a cube from its center, looking in the direction of the face"]
@@ -155,16 +155,19 @@ Add support for HDR loading.
 **Update `VizEngine/src/VizEngine/OpenGL/Texture.h`:**
 
 ```diff
++#include <memory>
+ #include <string>
+...
           */
          Texture(int width, int height, unsigned int internalFormat, unsigned int format, unsigned int dataType);
 +
 +        /**
-+         * Load HDR equirectangular image (for environment maps).
-+         * Uses stbi_loadf for floating-point data.
++         * Load an HDR image, such as an equirectangular environment map (GL_RGB16F).
++         * Unlike Texture(path): floating-point values, no mipmaps, clamped at the edges.
 +         * @param filepath Path to .hdr file
-+         * @param isHDR Set to true to load as HDR (GL_RGB16F)
++         * @return The texture, or nullptr if the file cannot be loaded
 +         */
-+        Texture(const std::string& filepath, bool isHDR);
++        static std::shared_ptr<Texture> LoadHDR(const std::string& filepath);
 
          ~Texture();
 ...
@@ -175,7 +178,6 @@ Add support for HDR loading.
 
      private:
 ...
-         unsigned char* m_LocalBuffer;
          int m_Width, m_Height, m_BPP;
 +        bool m_IsCubemap = false;
 +        bool m_IsHDR = false;
@@ -191,89 +193,44 @@ Implement HDR loading.
 ```diff
      }
 
-+    Texture::Texture(const std::string& filepath, bool isHDR)
-+        : m_texture(0), m_FilePath(filepath), m_LocalBuffer(nullptr),
-+          m_Width(0), m_Height(0), m_BPP(0), m_IsHDR(isHDR)
++    std::shared_ptr<Texture> Texture::LoadHDR(const std::string& filepath)
 +    {
-+        // stb_image loads the top row first, OpenGL expects the bottom row first (flag reset at the end)
++        int width = 0, height = 0, channels = 0;
++
++        // stb_image loads the top row first, OpenGL expects the bottom row first
 +        stbi_set_flip_vertically_on_load(1);
-+
-+        if (m_IsHDR)
-+        {
-+            // Load HDR image (floating-point data)
-+            float* hdrData = stbi_loadf(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 0);
-+
-+            if (hdrData)
-+            {
-+                glGenTextures(1, &m_texture);
-+                glBindTexture(GL_TEXTURE_2D, m_texture);
-+
-+                // Upload as 16-bit float texture (GL_RGB16F)
-+                glTexImage2D(
-+                    GL_TEXTURE_2D,
-+                    0,                  // Mipmap level
-+                    GL_RGB16F,          // Internal format (HDR)
-+                    m_Width,
-+                    m_Height,
-+                    0,                  // Border
-+                    GL_RGB,             // Format
-+                    GL_FLOAT,           // Data type
-+                    hdrData
-+                );
-+
-+                // Set texture parameters
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-+
-+                VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-+
-+                stbi_image_free(hdrData);
-+            }
-+            else
-+            {
-+                VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
-+            }
-+        }
-+        else
-+        {
-+            // Regular LDR loading (delegate to existing logic)
-+            // Unlike Texture(filepath): no mipmaps, and clamped at the edges
-+            unsigned char* data = stbi_load(filepath.c_str(), &m_Width, &m_Height, &m_BPP, 4);
-+
-+            if (data)
-+            {
-+                glGenTextures(1, &m_texture);
-+                glBindTexture(GL_TEXTURE_2D, m_texture);
-+
-+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_Width, m_Height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-+
-+                VP_CORE_INFO("LDR Texture loaded: {} ({}x{}, {} channels)", filepath, m_Width, m_Height, m_BPP);
-+
-+                stbi_image_free(data);
-+            }
-+            else
-+            {
-+                VP_CORE_ERROR("Failed to load LDR texture: {}", filepath);
-+            }
-+        }
-+
++        float* data = stbi_loadf(filepath.c_str(), &width, &height, &channels, 3);  // Floating-point data, always RGB
 +        stbi_set_flip_vertically_on_load(0);
++
++        if (!data)
++        {
++            VP_CORE_ERROR("Failed to load HDR texture: {}", filepath);
++            return nullptr;
++        }
++
++        // An empty 16-bit float texture, linear filtering, clamped at the edges (Chapter 27)
++        auto texture = std::make_shared<Texture>(width, height, GL_RGB16F, GL_RGB, GL_FLOAT);
++        texture->m_FilePath = filepath;
++        texture->m_BPP = channels;
++        texture->m_IsHDR = true;
++
++        // Fill it with the image
++        glBindTexture(GL_TEXTURE_2D, texture->m_texture);
++        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGB, GL_FLOAT, data);
 +        glBindTexture(GL_TEXTURE_2D, 0);
++        stbi_image_free(data);
++
++        VP_CORE_INFO("HDR Texture loaded: {} ({}x{}, {} channels)", filepath, width, height, channels);
++        return texture;
 +    }
 +
      Texture::~Texture()
      {
 ```
 
-With `isHDR` set to `false`, this constructor loads a normal image, but not with the same settings as `Texture(filepath)`: it creates no mipmaps, and it clamps the texture at its edges. Use `Texture(filepath)` for the surfaces of objects.
+This is a static function and not another constructor, because a constructor with only a path exists already. The name says what happens, and the function can return `nullptr` if the file is missing. It builds on the constructor for empty textures from **Chapter 27**: `glTexSubImage2D()` fills a texture that already has its memory.
 
-As in the other file constructor, the flip flag goes back to 0 at the end. It is global in stb_image, and glTF images must not be flipped.
+As in the constructor that loads a file, the flip flag goes back to 0 right after loading. It is global in stb_image, and glTF images must not be flipped.
 
 The class has two new members, so the move constructor and the move assignment must carry them too. Without this, a moved cubemap would be bound as a 2D texture.
 
@@ -286,7 +243,6 @@ The class has two new members, so the move constructor and the move assignment m
 +        , m_IsHDR(other.m_IsHDR)
      {
          other.m_texture = 0;
-         other.m_LocalBuffer = nullptr;
 +        other.m_IsCubemap = false;
 +        other.m_IsHDR = false;
      }
@@ -297,7 +253,6 @@ The class has two new members, so the move constructor and the move assignment m
 +            m_IsHDR = other.m_IsHDR;
 
              other.m_texture = 0;
-             other.m_LocalBuffer = nullptr;
 +            other.m_IsCubemap = false;
 +            other.m_IsHDR = false;
          }
@@ -317,7 +272,7 @@ We need to create empty cubemap textures for the conversion target.
 
 ```diff
           */
-         Texture(const std::string& filepath, bool isHDR);
+         static std::shared_ptr<Texture> LoadHDR(const std::string& filepath);
 +
 +        /**
 +         * Create an empty cubemap texture.
@@ -335,7 +290,7 @@ We need to create empty cubemap textures for the conversion target.
      }
 
 +    Texture::Texture(int resolution, bool isHDR)
-+        : m_texture(0), m_FilePath("cubemap"), m_LocalBuffer(nullptr),
++        : m_texture(0), m_FilePath("cubemap"),
 +          m_Width(resolution), m_Height(resolution), m_BPP(3),
 +          m_IsCubemap(true), m_IsHDR(isHDR)
 +    {
@@ -459,7 +414,6 @@ Since cubemaps use `GL_TEXTURE_CUBE_MAP` instead of `GL_TEXTURE_2D`, we must upd
 **Update `VizEngine/src/VizEngine/Engine.cpp`:**
 
 ```diff
- 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
  		glEnable(GL_DEPTH_TEST);
 +		glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);  // Filter across cubemap face edges
 
@@ -906,9 +860,8 @@ The conversion runs once, at the end of `OnCreate()`. A small panel shows the re
 +		VP_INFO("Loading environment HDRI...");
 +
 +		// Load HDR equirectangular map
-+		auto environmentHDRI = std::make_shared<VizEngine::Texture>(
-+			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr",
-+			true  // isHDR
++		auto environmentHDRI = VizEngine::Texture::LoadHDR(
++			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr"
 +		);
 +
 +		// Convert to cubemap (one-time operation)

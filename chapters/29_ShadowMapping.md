@@ -208,28 +208,65 @@ bool m_ShowShadowMap = false;
 > [!NOTE]
 > This chapter uses the `SetWrap()` and `SetBorderColor()` methods added in Chapter 28. Make sure you have completed that chapter first.
 
-## Step 0: Extend Renderer with Polygon Offset Helpers
+## Step 0: Extend the Renderer
 
-Shadow acne correction requires OpenGL's polygon offset feature. Add two methods to `Renderer` now — they'll be used in Step 6.
+The shadow map has its own size, so the shadow pass needs its own viewport. The viewport is global state: whoever changes it must set it back, but the shadow pass does not know what it was before. So `Renderer` gets a small stack. `PushViewport()` saves the current viewport, and `PopViewport()` restores the last one that was saved. We use both in Step 5.
+
+Shadow acne correction requires OpenGL's polygon offset feature. The two methods for it are used in Step 6.
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
-         void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
+ #include "VizEngine/Core.h"
++#include <array>
++#include <vector>
 
+ namespace VizEngine
+...
+         void Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const;
++
 +        // Shadow mapping helpers
 +        void EnablePolygonOffset(float factor, float units);
 +        void DisablePolygonOffset();
 +
-         // Viewport stack for safe state management
-         void PushViewport();
++        // Viewport stack for safe state management
++        void PushViewport();
++        void PopViewport();
++
++    private:
++        std::vector<std::array<int, 4>> m_ViewportStack;
+     };
 ```
 
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.cpp`:**
 
 ```diff
+ #include "Renderer.h"
++#include "VizEngine/Log.h"
+ #include <glad/glad.h>
+...
      }
 
++    void Renderer::PushViewport()
++    {
++        std::array<int, 4> viewport;
++        glGetIntegerv(GL_VIEWPORT, viewport.data());
++        m_ViewportStack.push_back(viewport);
++    }
++
++    void Renderer::PopViewport()
++    {
++        if (m_ViewportStack.empty())
++        {
++            VP_CORE_WARN("Renderer::PopViewport() called with empty stack");
++            return;
++        }
++
++        auto& vp = m_ViewportStack.back();
++        glViewport(vp[0], vp[1], vp[2], vp[3]);
++        m_ViewportStack.pop_back();
++    }
++
 +    void Renderer::EnablePolygonOffset(float factor, float units)
 +    {
 +        glEnable(GL_POLYGON_OFFSET_FILL);
@@ -430,7 +467,6 @@ Load the shader in `OnCreate()`.
  		// =========================================================================
  		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 +		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ```
 
 ---
@@ -549,6 +585,7 @@ Update `OnRender()` so the shadow pass runs first.
 +		// =========================================================================
 +		m_LightSpaceMatrix = ComputeLightSpaceMatrix(m_Light);
 +
++		renderer.PushViewport();
 +		m_ShadowMapFramebuffer->Bind();  // Also sets the viewport to 2048x2048
 +		renderer.ClearDepth();           // Clear depth buffer (no color attachment)
 +
@@ -558,6 +595,7 @@ Update `OnRender()` so the shadow pass runs first.
 +		m_Scene.Render(renderer, *m_ShadowDepthShader, m_Camera);
 +
 +		m_ShadowMapFramebuffer->Unbind();
++		renderer.PopViewport();          // Back to the viewport from before this pass
 +
 +		// =========================================================================
 +		// Pass 2: Render scene normally with shadows
@@ -577,9 +615,9 @@ Update `OnRender()` so the shadow pass runs first.
 ```
 
 > [!NOTE]
-> The console now warns once each that `u_MainTex`, `u_MVP`, `u_ObjectColor` and `u_Roughness` were not found. `Scene::Render()` sets them for every shader, and the depth shader does not need them. The warnings are harmless.
+> The console now warns once each that `u_MainTex`, `u_MVP`, `u_ObjectColor`, `u_Roughness` and `u_UseTexture` were not found. `Scene::Render()` sets them for every shader, and the depth shader does not need them. The warnings are harmless.
 
-Everything after these lines stays: the offscreen pass and the screen pass from Chapter 27 both draw with the lit shader, so both show the shadows. The screen pass sets the viewport back to the window size, which this chapter needs too, because `m_ShadowMapFramebuffer->Bind()` changed it.
+Everything after these lines stays: the offscreen pass and the screen pass from Chapter 27 both draw with the lit shader, so both show the shadows. Without `PopViewport()`, everything that is drawn after the shadow pass and does not set its own viewport would get the size of the shadow map.
 
 | Before (Chapter 28) | After this step |
 |---|---|
@@ -858,6 +896,7 @@ cd ../..
 
 You have:
 - Implemented two-pass shadow mapping using framebuffers
+- Added a viewport stack to `Renderer`, so a pass can restore the viewport it found
 - Rendered depth maps from the light's perspective
 - Calculated light-space transformations with orthographic projection
 - Applied shadows in shaders using depth comparison

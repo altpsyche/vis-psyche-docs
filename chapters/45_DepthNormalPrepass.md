@@ -95,7 +95,7 @@ It guarantees the same result in different programs, on two conditions: every sh
 
 ## Step 1: The Prepass Shader
 
-The vertex shader is a short version of `defaultlit.shader`. The fragment shader has only the normal mapping part of it.
+The vertex shader is a short version of `defaultlit.shader`. The fragment shader has only the alpha test and the normal mapping part of it.
 
 **Create `VizEngine/src/resources/shaders/depth_normal.shader`:**
 
@@ -150,12 +150,31 @@ in vec3 v_Normal;
 in vec2 v_TexCoords;
 in mat3 v_TBN;
 
-// Same texture unit as TextureSlots::Normal in Commons.h
+// Same texture units as TextureSlots in Commons.h
 layout(binding = 1) uniform sampler2D u_NormalTexture;
 uniform bool u_UseNormalMap;
 
+layout(binding = 0) uniform sampler2D u_AlbedoTexture;
+uniform bool u_UseAlbedoTexture;
+uniform float u_Alpha;
+uniform float u_AlphaCutoff;
+
+// Same function as in defaultlit.shader (Chapter 42c)
+float TestAlpha(vec2 texCoords)
+{
+    float alpha = u_Alpha;
+    if (u_UseAlbedoTexture)
+        alpha *= texture(u_AlbedoTexture, texCoords).a;
+
+    if (alpha < u_AlphaCutoff)
+        discard;
+    return alpha;
+}
+
 void main()
 {
+    TestAlpha(v_TexCoords);
+
     vec3 N = normalize(v_Normal);
 
     if (u_UseNormalMap)
@@ -163,6 +182,8 @@ void main()
         vec3 normalMap = texture(u_NormalTexture, v_TexCoords).rgb * 2.0 - 1.0;
         N = normalize(v_TBN * normalMap);
     }
+    if (!gl_FrontFacing)
+        N = -N;
 
     NormalOut = vec4(N, 1.0);
 }
@@ -170,13 +191,15 @@ void main()
 
 There is no code for depth. The GPU writes it, as in `shadow_depth.shader`.
 
-The normal map matters. The main pass lights the bumps, so a pass that reads our normals should see the same bumps and not a flat face.
+The normal map matters. The main pass lights the bumps, so a pass that reads our normals should see the same bumps and not a flat face. For the same reason we turn the normal on the back of a surface (**Chapter 42c**).
+
+The alpha test matters even more. If the prepass drew the whole card of a leaf, its depth would hide everything behind the empty parts, and the main pass would leave holes there.
 
 ---
 
 ## Step 2: The Instanced Variant
 
-Instanced objects keep their model matrices in vertex attributes 6 to 9. They need their own vertex shader, as they did for shadows in Chapter 44.
+Instanced objects keep their model matrices in vertex attributes 6 to 9. They need their own vertex shader, as they did for shadows in Chapter 35.
 
 **Create `VizEngine/src/resources/shaders/depth_normal_instanced.shader`:**
 
@@ -437,7 +460,7 @@ namespace VizEngine
 		for (auto& obj : scene)
 		{
 			if (!obj.Active || !obj.MeshPtr) continue;
-			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
 
 			const glm::mat4 model = obj.ObjectTransform.GetModelMatrix();
 			m_Shader->SetMatrix4fv("u_Model", model);
@@ -447,9 +470,14 @@ namespace VizEngine
 			if (obj.NormalTexturePtr)
 				obj.NormalTexturePtr->Bind(TextureSlots::Normal);
 
+			// The main pass draws the same fragments and faces (Chapter 42c)
+			obj.BindAlpha(*m_Shader);
+			obj.DoubleSided ? renderer.DisableFaceCulling() : renderer.EnableFaceCulling();
+
 			obj.MeshPtr->Bind();
 			renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_Shader);
 		}
+		renderer.DisableFaceCulling();
 
 		if (drawInstanced)
 		{

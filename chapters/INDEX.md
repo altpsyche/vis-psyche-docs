@@ -71,6 +71,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 41: Color Grading](41_ColorGrading.md)
 - [Chapter 42: Material System](42_MaterialSystem.md)
 - [Chapter 42b: glTF Material Maps](42b_glTFMaterialMaps.md)
+- [Chapter 42c: Alpha and Double-Sided Surfaces](42c_AlphaAndDoubleSided.md)
 
 ### Part XII: Multi-Path Rendering & Screen-Space Effects
 - [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
@@ -85,7 +86,6 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 ### Part XIII: Entity-Component System
 - [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
 - [Chapter 52: Core Components](52_CoreComponents.md)
-- [Chapter 52b: Finishing the Material](52b_FinishingTheMaterial.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

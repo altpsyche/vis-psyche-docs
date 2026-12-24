@@ -153,6 +153,8 @@ Front face (CCW):        Back face (CW):
 | `glCullFace(GL_FRONT)` | Cull front faces (shadow mapping trick) |
 | `glCullFace(GL_FRONT_AND_BACK)` | Cull everything (debug) |
 
+We need only the default, so our `Renderer` does not wrap `glCullFace()`.
+
 > [!TIP]
 > Disable face culling for thin geometry like leaves, cloth, or decals that are visible from both sides. Enable it for solid meshes (cubes, characters, buildings) to improve performance.
 
@@ -177,8 +179,7 @@ Renderer (state management)
 ├── SetStencilMask()        — Configure stencil write mask
 ├── ClearStencil()          — Clear the stencil buffer
 ├── EnableFaceCulling()     — Turn on face culling
-├── DisableFaceCulling()    — Turn off face culling
-└── SetCullFace()           — Choose which face to cull
+└── DisableFaceCulling()    — Turn off face culling
 
 Framebuffer (depth-stencil attachment)
 └── AttachDepthStencilTexture()  — GL_DEPTH24_STENCIL8 combined format
@@ -228,7 +229,6 @@ Add depth, stencil, and face culling control methods to the `Renderer` class. Th
 +        // Face culling
 +        void EnableFaceCulling();
 +        void DisableFaceCulling();
-+        void SetCullFace(unsigned int face);   // GL_BACK, GL_FRONT
 +
          // Viewport stack for safe state management
          void PushViewport();
@@ -305,11 +305,6 @@ The methods are grouped into three logical sections: **depth control**, **stenci
 +    void Renderer::DisableFaceCulling()
 +    {
 +        glDisable(GL_CULL_FACE);
-+    }
-+
-+    void Renderer::SetCullFace(unsigned int face)
-+    {
-+        glCullFace(face);
 +    }
 +
  }  // namespace VizEngine
@@ -516,12 +511,10 @@ Add the member variables, and load the outline shader in `OnCreate()`. `m_Select
  		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
  		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
 +		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ...
  	// Assets
  	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 +	std::shared_ptr<VizEngine::Shader> m_OutlineShader;
- 	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
  	VizEngine::Material m_Marble;
 ...
  	std::unique_ptr<VizEngine::Skybox> m_Skybox;
@@ -557,8 +550,9 @@ Until now, `m_Scene.Render()` drew all objects in one call. The outline needs to
 +		m_DefaultLitShader->SetVec4("u_ObjectColor", obj.Color);
 +		m_DefaultLitShader->SetFloat("u_Roughness", obj.Roughness);
 +
-+		auto& texture = obj.TexturePtr ? obj.TexturePtr : m_DefaultTexture;
-+		texture->Bind(0);
++		m_DefaultLitShader->SetBool("u_UseTexture", obj.TexturePtr != nullptr);
++		if (obj.TexturePtr)
++			obj.TexturePtr->Bind(0);
 +		m_DefaultLitShader->SetInt("u_MainTex", 0);
 +
 +		renderer.Draw(obj.MeshPtr->GetVertexArray(), obj.MeshPtr->GetIndexBuffer(), *m_DefaultLitShader);
@@ -580,7 +574,7 @@ Until now, `m_Scene.Render()` drew all objects in one call. The outline needs to
  	{
 ```
 
-`RenderSingleObject()` sets the same uniforms as `Scene::Render()`. The one difference: an object without a texture gets the default texture.
+`RenderSingleObject()` sets the same uniforms as `Scene::Render()`.
 
 Now add the outline pass below them:
 
@@ -904,7 +898,7 @@ You have:
 
 - Added **depth function control** (`SetDepthFunc`, `SetDepthMask`) and a **color mask** (`SetColorMask`) to the Renderer
 - Implemented **stencil buffer operations** (`EnableStencilTest`, `SetStencilFunc`, `SetStencilOp`, `SetStencilMask`, `ClearStencil`)
-- Added **face culling control** (`EnableFaceCulling`, `DisableFaceCulling`, `SetCullFace`)
+- Added **face culling control** (`EnableFaceCulling`, `DisableFaceCulling`)
 - Created a **combined depth-stencil framebuffer attachment** (`AttachDepthStencilTexture` with `GL_DEPTH24_STENCIL8`)
 - Built a **solid-color outline shader** for the stencil highlight pass
 - Implemented a **two-pass stencil outline algorithm** that highlights selected objects with a configurable colored border

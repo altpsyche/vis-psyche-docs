@@ -1,7 +1,7 @@
 from .common import GUI, M_TURN, SANDBOX, Shot, State, View
 
-# The timer runs out in the first frames, so that the panel shows a frame rate
-CH26 = State("26", setup=M_TURN + " if (m_FrameCount == 1) m_FpsUpdateTimer = 0.5f;")
+# The timer runs out in the first frames, so that the panel shows a frame rate: 31 frames in 31/60 seconds
+CH26 = State("26", setup=M_TURN + " if (m_FrameCount == 1) { m_FpsUpdateTimer = 0.5f; m_FpsFrameCount = 30; }")
 SCENE_26 = View((-1.0, 6.5, -10.5), (0.6, -0.6, 0.6))
 
 # Temporary: show the two ImGui flags in the panel, and open the Camera Pos field for typing

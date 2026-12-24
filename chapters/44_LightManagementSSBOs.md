@@ -2,13 +2,13 @@
 
 # Chapter 44: Light Management & SSBOs
 
-Replace raw light pointer arrays with a `LightManager` that owns its data and streams point lights to the GPU via a Shader Storage Buffer Object, removing the hard cap of four lights. Then give instanced objects shadows with a second depth shader.
+Replace raw light pointer arrays with a `LightManager` that owns its data and streams point lights to the GPU via a Shader Storage Buffer Object, removing the hard cap of four lights.
 
 ---
 
 ## Introduction
 
-In **Chapter 42b**, we gave every glTF object its material maps. In **Chapter 43**, we extracted the rendering pipeline into a composable `SceneRenderer`. The result was clean at the orchestration level—but light data was left in its original form from the early Blinn-Phong days:
+In **Chapter 42b**, we gave every glTF object its material maps. In **Chapter 43**, we extracted the rendering pipeline into a composable `SceneRenderer`. The result was clean at the orchestration level—but light data was left in the form it has had since **Chapter 37**:
 
 ```cpp
 // SceneRenderer.h — Chapter 43
@@ -52,7 +52,7 @@ uniform int u_LightCount;
 | Problem | Consequence |
 |---------|-------------|
 | **Pointer ownership** | `SceneRenderer` doesn't own the light data — it borrows raw pointers from `SandboxApp`. Lifetime bugs are silent. |
-| **Separated position and color** | `PointLight` (Ch17) already bundles position, attenuation, and color together. The engine was ignoring attenuation and passing position/color as separate arrays. |
+| **Separated position and color** | One light is spread over two arrays that must always have the same order. Each further value, such as how fast the light gets weaker, would need another array. |
 | **Fixed cap of 4** | The uniform array is declared at compile time. More than 4 lights requires a shader recompile. |
 
 **This chapter's solution**: a `ShaderStorageBuffer` class that streams an arbitrary-length array of lights to the GPU, and a `LightManager` that owns the lights, manages the dirty state, and drives the upload.
@@ -64,13 +64,13 @@ uniform int u_LightCount;
 | Class / File | Description |
 |---|---|
 | **ShaderStorageBuffer** | RAII wrapper for `GL_SHADER_STORAGE_BUFFER`. Like `VertexBuffer` (Ch9) but for SSBOs. |
+| **PointLight** | A light with a position, a color and three factors that say how fast it gets weaker with the distance. |
 | **GPUPointLight** | POD struct matching the GLSL `std430` layout. Uploaded as a tightly-packed array. |
 | **LightManager** | Owns `DirectionalLight` (value) and `vector<PointLight>`. Converts to `GPUPointLight`, uploads via dirty flag. |
 | **RenderPassData** update | Replace four raw pointer fields with `LightManager* Lights`. |
 | **SceneRenderer** update | Create and own `LightManager`. New API: `SetDirectionalLight(const&)`, `AddPointLight`, `ClearPointLights`. |
 | **ForwardRenderPath** update | Set `u_PointLightCount` uniform. |
 | **defaultlit.shader** update | `layout(std430, binding=0) readonly buffer LightBuffer`; tri-factor attenuation. |
-| **ShadowPass** update | `shadow_depth_instanced.shader` and a second draw loop, so instanced objects cast shadows. |
 
 ---
 
@@ -277,9 +277,57 @@ Third frame (20 lights, 960 B):
 
 ---
 
-## Step 2: GPUPointLight and std430 Layout
+## Step 2: PointLight, GPUPointLight and std430 Layout
 
-Before building `LightManager`, we need to understand *why* the C++ struct must be written exactly the way it is.
+### PointLight
+
+So far, a point light is one entry in an array of positions and one in an array of colors. We put everything that belongs to one light into a struct, next to `DirectionalLight`:
+
+**Update `VizEngine/src/VizEngine/Core/Light.h`:**
+
+```diff
+         glm::vec3 GetDirection() const { return glm::normalize(Direction); }
+     };
++
++    // Chapter 44: a light that shines from one position in all directions
++    struct VizEngine_API PointLight
++    {
++        glm::vec3 Position = glm::vec3(0.0f, 5.0f, 0.0f);
++
++        glm::vec3 Diffuse  = glm::vec3(0.8f, 0.8f, 0.8f);
++
++        // Attenuation: 1 / (Constant + Linear * d + Quadratic * d^2) at the distance d
++        float Constant  = 1.0f;
++        float Linear    = 0.09f;
++        float Quadratic = 0.032f;
++
++        PointLight() = default;
++        PointLight(const glm::vec3& position, const glm::vec3& color)
++            : Position(position), Diffuse(color) {}
++    };
+
+ }  // namespace VizEngine
+```
+
+`Diffuse` is the color of the light multiplied by its intensity. It has the same name as in `DirectionalLight`.
+
+### Attenuation with three factors
+
+**Attenuation** means that a light gets weaker with the distance `d`. The shader from **Chapter 37** uses the inverse-square law, `1 / d²`. That is how light from a single point behaves in reality, but it leaves nothing to adjust, and it gives extremely large values close to the light. `PointLight` uses a formula with three factors, the **tri-factor model**, which is common in games:
+
+```
+attenuation = 1 / (Kc + Kl*d + Kq*d²)
+```
+
+In words: the light is divided by a number that starts at `Kc` and grows with the distance, first mostly because of `Kl`, and farther away mostly because of `Kq`.
+
+| Factor | Effect |
+|---|---|
+| **Kc** (`Constant`) | At 1.0, the result is never larger than 1, even at distance 0. Keep it at 1.0. |
+| **Kl** (`Linear`) | The light gets weaker in proportion to the distance. A larger value makes it weaker sooner. |
+| **Kq** (`Quadratic`) | The light gets weaker with the square of the distance. This part decides what happens far away. |
+
+The shader needs these factors too, so they go to the GPU together with the position and the color. The struct for that must be written in exactly one way, and the next section shows why.
 
 ### The std430 layout rules
 
@@ -334,7 +382,7 @@ static_assert(sizeof(GPUPointLight) == 48,
 The `static_assert` turns a silent runtime misread into a compile error. If you ever change the struct and break the layout, the build tells you immediately.
 
 > [!NOTE]
-> `GPUPointLight` is a *separate* struct from `PointLight` (Chapter 17). `PointLight` is the user-facing representation with `Ambient`, `Diffuse`, `Specular` — a Blinn-Phong legacy. `GPUPointLight` is the GPU-side layout optimized for PBR: just position, a single diffuse color (the radiance), and the three attenuation coefficients. `LightManager::Upload()` converts between them.
+> `GPUPointLight` is a *separate* struct from `PointLight`. The application fills in a `PointLight`, and does not have to know about padding. `GPUPointLight` holds the same values in the layout that the shader reads. `LightManager::Upload()` converts between them.
 
 ---
 
@@ -499,7 +547,7 @@ namespace VizEngine
         }
         else
         {
-            // Convert PointLight (Blinn-Phong layout) → GPUPointLight (std430).
+            // Convert PointLight → GPUPointLight (std430).
             std::vector<GPUPointLight> gpu;
             gpu.reserve(m_PointLights.size());
 
@@ -670,8 +718,10 @@ The constructor creates the `LightManager`. `Render()` calls `Upload()` and `Bin
 -		if (m_ShadowPass && m_ShadowPass->IsValid() && m_DirLight)
 +		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
  		{
--			shadowData = m_ShadowPass->Process(scene, *m_DirLight, renderer);
-+			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer);
+ 			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
+ 			const bool drawInstanced = m_InstancedShader != nullptr;
+-			shadowData = m_ShadowPass->Process(scene, *m_DirLight, renderer, drawInstanced);
++			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
  		}
 ...
  			passData.UseIBL = m_UseIBL && m_IrradianceMap && m_PrefilteredMap && m_BRDFLut;
@@ -790,7 +840,7 @@ If a later pass ever rebinds point 0, the render path that reads the lights must
 
 ## Step 6: Update the Shader
 
-The shader change is the most visible part of this chapter. The fixed uniform arrays become a single SSBO block, and the attenuation model gains the full three-factor formula from Chapter 17.
+The shader change is the most visible part of this chapter. The fixed uniform arrays become a single SSBO block, and the attenuation uses the three factors from **Step 2**.
 
 ### Replace the uniform arrays with the SSBO block
 
@@ -852,7 +902,7 @@ The shader change is the most visible part of this chapter. The fixed uniform ar
 -        // Attenuation (inverse square law)
 -        float attenuation = 1.0 / (dist * dist);
 -        vec3 radiance = u_LightColors[i] * attenuation;
-+        // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
++        // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
 +        // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
 +        float attenuation = 1.0 / (lights[i].Constant
 +                                  + lights[i].Linear    * dist
@@ -864,23 +914,7 @@ The shader change is the most visible part of this chapter. The fixed uniform ar
 
 ### Attenuation: inverse-square vs tri-factor
 
-The old shader used `1.0 / (distance * distance)` — the physically correct inverse-square law. The new shader uses the tri-factor model from Chapter 17's `PointLight` struct:
-
-```
-attenuation = 1 / (Kc + Kl*d + Kq*d²)
-```
-
-This gives artists three knobs:
-
-| Coefficient | Effect |
-|---|---|
-| **Kc** (Constant) | Keeps the result at 1.0 or less, even at distance 0. Keep at 1.0. |
-| **Kl** (Linear) | Linear falloff. Larger → faster dropoff. |
-| **Kq** (Quadratic) | Quadratic falloff. Dominates at distance. |
-
-The `PointLight` struct's defaults are `Constant=1.0`, `Linear=0.09`, `Quadratic=0.032`.
-
-**This changes the brightness of the scene.** The light now falls off more slowly:
+**The new formula changes the brightness of the scene.** With the default factors of `PointLight`, the light falls off more slowly than with the inverse-square law:
 
 | Distance | Inverse-square | Tri-factor (defaults) |
 |---|---|---|
@@ -986,29 +1020,11 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
 > [!NOTE]
 > With the old pointer API, any mutation to `m_Light` was automatically visible to the renderer—the pointer always pointed at the live struct. With `LightManager`, it owns a copy, so you must call `SetDirectionalLight(m_Light)` to sync changes. This is the cost of clear ownership: the engine controls its own data lifetime, but the caller must explicitly push updates. The dirty flag means multiple `SetDirectionalLight` calls in a frame are coalesced into one GPU upload.
 
-`DirectionalLight` has a constructor that takes a direction and a color. Now that point lights are added one by one, give `PointLight` the same:
-
-**Update `VizEngine/src/VizEngine/Core/Light.h`:**
-
-```diff
-         PointLight() = default;
-         PointLight(const glm::vec3& position) : Position(position) {}
-+
-+        PointLight(const glm::vec3& position, const glm::vec3& color)
-+            : Position(position)
-+            , Ambient(color * 0.1f)
-+            , Diffuse(color * 0.8f)
-+            , Specular(color) {}
-     };
-```
-
-With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color))` adds one light in one line. This constructor is optional. It stores 80% of the color as `Diffuse`, and the Sandbox sets `Diffuse` directly, because it wants the exact value. Only the check in **Step 9** uses it.
-
 | Sun off, point lights at intensity 0 | Sun off, point lights at intensity 10 |
 |---|---|
 | ![The scene from behind without sun and point lights: the ground, the duck and the cube are dark and evenly lit](../images/44-point-lights-off.png) | ![The same view with point lights: the marble is almost white, and the duck and the cube are much brighter](../images/44-point-lights-on.png) |
 
-You can take the same pictures after **Step 9**, when the project builds again. Set **Sun Intensity** to 0 in the **Lighting** panel, and then change **Intensity** from 0 to 10. With the sun at its normal brightness, the four lights are hard to see. Without it, only the light from the sky is left, as in the left picture. There are no shadows in either picture, because only the sun casts them. The camera is behind the scene, where the point lights are.
+You can take the same pictures after **Step 8**, when the project builds again. Set **Sun Intensity** to 0 in the **Lighting** panel, and then change **Intensity** from 0 to 10. With the sun at its normal brightness, the four lights are hard to see. Without it, only the light from the sky is left, as in the left picture. There are no shadows in either picture, because only the sun casts them. The camera is behind the scene, where the point lights are.
 
 RenderDoc (**Chapter 12**) can show the buffer itself:
 
@@ -1018,187 +1034,7 @@ Each row is one `GPUPointLight`. The positions are the four entries of `m_PBRLig
 
 ---
 
-## Step 8: Instanced Shadows
-
-One gap is left from **Chapter 43**. `ShadowPass` skips every object with an `InstanceCount`, so the instanced cubes from **Chapter 35** float above the ground with no shadow.
-
-The reason is where the model matrix lives. `shadow_depth.shader` reads it from the `u_Model` uniform, one per draw. Instanced objects store one matrix per instance in vertex attributes 6 to 9. They need their own vertex shader.
-
-### The shader
-
-**Create `VizEngine/src/resources/shaders/shadow_depth_instanced.shader`:**
-
-```glsl
-#shader vertex
-#version 460 core
-
-// Chapter 44: shadow_depth.shader for instanced draws
-layout(location = 0) in vec4 aPos;
-
-// Per-instance model matrix, same locations as instanced.shader (Chapter 35)
-layout(location = 6) in vec4 aInstanceModel0;
-layout(location = 7) in vec4 aInstanceModel1;
-layout(location = 8) in vec4 aInstanceModel2;
-layout(location = 9) in vec4 aInstanceModel3;
-
-uniform mat4 u_LightSpaceMatrix;  // Light's projection * view
-
-void main()
-{
-    mat4 instanceModel = mat4(
-        aInstanceModel0,
-        aInstanceModel1,
-        aInstanceModel2,
-        aInstanceModel3
-    );
-
-    gl_Position = u_LightSpaceMatrix * instanceModel * aPos;
-}
-
-
-#shader fragment
-#version 460 core
-
-void main()
-{
-    // Depth is written automatically, no color output needed
-}
-```
-
-It uses the same attribute locations as `instanced.shader`, so `LinkInstanceBuffer` needs no change.
-
-### ShadowPass.h
-
-Add a second shader next to `m_ShadowDepthShader`, and give `Process` one more parameter:
-
-**Update `VizEngine/src/VizEngine/Renderer/ShadowPass.h`:**
-
-```diff
- // VizEngine/src/VizEngine/Renderer/ShadowPass.h
- // Chapter 43: Encapsulates shadow map generation (extracted from SandboxApp).
-+// Chapter 44: Instanced objects cast shadows (separate instanced depth shader).
-
- #pragma once
-...
- 		 * @param light The directional light to cast shadows from
- 		 * @param renderer The renderer for draw calls
-+		 * @param drawInstanced False when instanced objects are not drawn, so they cast no shadow (Chapter 44)
- 		 * @return ShadowData with the depth texture and light-space matrix
- 		 */
--		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer);
-+		ShadowData Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
-+		                   bool drawInstanced = true);
-
- 		bool IsValid() const { return m_IsValid; }
-...
- 		std::shared_ptr<Texture> m_ShadowMapDepth;
- 		std::shared_ptr<Shader> m_ShadowDepthShader;
-+		std::shared_ptr<Shader> m_InstancedShadowDepthShader;  // Chapter 44
-
- 		int m_Resolution;
-```
-
-### ShadowPass.cpp
-
-The constructor loads the new shader after the regular depth shader. If that fails, only the instanced objects lose their shadows.
-
-`Process` gets three changes. It turns on depth clamping before it draws. After the existing loop, a second loop draws the instanced objects. Then it turns clamping off again:
-
-**Update `VizEngine/src/VizEngine/Renderer/ShadowPass.cpp`:**
-
-```diff
- 		}
-
-+		// Load instanced variant (Chapter 44). Not fatal: without it, only instanced objects lose their shadows.
-+		try
-+		{
-+			m_InstancedShadowDepthShader = std::make_shared<Shader>("resources/shaders/shadow_depth_instanced.shader");
-+		}
-+		catch (const std::exception& e)
-+		{
-+			VP_CORE_ERROR("ShadowPass: Instanced objects will not cast shadows: {}", e.what());
-+		}
-+
- 		m_IsValid = true;
- 		VP_CORE_INFO("ShadowPass created: {}x{}", resolution, resolution);
- 	}
-
--	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer)
-+	ShadowData ShadowPass::Process(Scene& scene, const DirectionalLight& light, Renderer& renderer,
-+	                               bool drawInstanced)
- 	{
- 		ShadowData result;
-...
- 		renderer.EnablePolygonOffset(2.0f, 4.0f);
-
-+		// Clamp casters behind the light's near plane to it instead of clipping them (Chapter 44)
-+		glEnable(GL_DEPTH_CLAMP);
-+
- 		m_ShadowDepthShader->Bind();
- 		m_ShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
-
--		// Render scene geometry (depth only)
--		// Note: instanced objects are skipped — they use per-instance model matrices
--		// from vertex attributes, not the u_Model uniform. Instanced shadows need
--		// their own depth shader, which we write in the next chapter.
-+		// Regular objects: one u_Model per draw
- 		for (auto& obj : scene)
- 		{
-...
- 		}
-
-+		// Instanced objects (Chapter 44): model matrices come from vertex attributes, not u_Model
-+		if (drawInstanced && m_InstancedShadowDepthShader)
-+		{
-+			m_InstancedShadowDepthShader->Bind();
-+			m_InstancedShadowDepthShader->SetMatrix4fv("u_LightSpaceMatrix", lightSpaceMatrix);
-+
-+			for (auto& obj : scene)
-+			{
-+				if (!obj.Active || !obj.MeshPtr) continue;
-+				if (obj.InstanceCount <= 0) continue;
-+
-+				obj.MeshPtr->Bind();
-+				renderer.DrawInstanced(
-+					obj.MeshPtr->GetVertexArray(),
-+					obj.MeshPtr->GetIndexBuffer(),
-+					*m_InstancedShadowDepthShader,
-+					obj.InstanceCount
-+				);
-+			}
-+		}
-+
-+		glDisable(GL_DEPTH_CLAMP);
- 		renderer.DisablePolygonOffset();
- 		m_ShadowMapFramebuffer->Unbind();
-```
-
-The light sits only 15 units from the origin, and the cube grid is wide. When the light is low, cubes on its side of the grid end up behind its near plane. Normally they would be clipped and lose their shadows. With `GL_DEPTH_CLAMP` they are drawn at the nearest depth instead, which still shadows everything below them.
-
-Two loops mean one shader switch per frame, however the scene is ordered. The second loop runs before `DisablePolygonOffset()`, so instanced casters get the same depth bias as everything else.
-
-> [!NOTE]
-> `instanced.shader` ignores `ObjectTransform`, so the shadow shader does too. If you add `u_Model` to one, add it to both, or the shadows will drift away from the cubes.
-
-### SceneRenderer.cpp
-
-`SetInstancedShader()` is optional, and without it `ForwardRenderPath` does not draw instanced objects. They must not cast shadows then either, so update the call from Step 4:
-
-**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
-
-```diff
- 		if (m_ShadowPass && m_ShadowPass->IsValid() && m_LightManager->HasDirectionalLight())
- 		{
--			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer);
-+			// Without an instanced shader the main pass skips instanced objects, so they must not cast shadows
-+			const bool drawInstanced = m_InstancedShader != nullptr;
-+			shadowData = m_ShadowPass->Process(scene, m_LightManager->GetDirectionalLight(), renderer, drawInstanced);
- 		}
-```
-
----
-
-## Step 9: Update Build Files
+## Step 8: Update Build Files
 
 In the `VIZENGINE_SOURCES` section (OpenGL subsection), add:
 
@@ -1242,30 +1078,16 @@ cd ../..
 
 ### Check it
 
-Turn on **Show Instancing Demo** in the OpenGL Essentials panel and press F3. The shadow map now shows the grid of cubes.
-
-A grid of cube shadows appears on the ground.
-
-| Without this step | With instanced shadows |
-|---|---|
-| ![A grid of light blue cubes floats above the scene, and the ground below has no shadows from them](../images/44-cubes-before.png) | ![The same view: the cubes now have shadows on the marble ground](../images/44-cubes-after.png) |
-
-Without the shadows, it is hard to say how high the cubes are. With them, each cube has its place above the ground.
-
-Only the directional light casts shadows; the point lights and the IBL fill them with some light. For darker shadows, raise **Sun Intensity** in the Lighting panel. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
-
-The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
-
-Now check the main feature of this chapter: the number of lights is no longer fixed. Add a fifth light with a temporary line in `OnCreate()`, after the loop with the four `AddPointLight` calls:
+The number of lights is no longer fixed. To see it, add a fifth light with a temporary line in `OnCreate()`, after the loop with the four `AddPointLight` calls:
 
 ```cpp
 m_SceneRenderer->AddPointLight(VizEngine::PointLight(
-    glm::vec3(-1.5f, 0.0f, 4.5f), glm::vec3(10.0f, 0.0f, 0.0f)));
+    glm::vec3(-1.5f, 0.0f, 4.5f), glm::vec3(8.0f, 0.0f, 0.0f)));
 ```
 
 ![The scene from behind in sunlight, with red light on the back of the duck, on one side of the cube and on the marble](../images/44-fifth-light.png)
 
-Turn **Show Instancing Demo** off again and fly behind the scene. The red light shines on the duck, the cube and the marble next to them. You did not change a shader or an array size: `LightManager` made the buffer larger, and `u_PointLightCount` tells the shader how many lights are in it.
+Fly behind the scene. The red light shines on the duck, the cube and the marble next to them. You did not change a shader or an array size: `LightManager` made the buffer larger, and `u_PointLightCount` tells the shader how many lights are in it.
 
 Do not move **Intensity** or **Point Color** during this check. They build the list again with only the four lights of the Sandbox, and the red light disappears. Remove the temporary line when you are done.
 
@@ -1282,7 +1104,6 @@ Do not move **Intensity** or **Point Color** during this check. They build the l
 | Inverse-square attenuation in shader | Tri-factor attenuation via SSBO data |
 | `SetDirectionalLight(DirectionalLight*)` | `SetDirectionalLight(const DirectionalLight&)` |
 | `SetPointLights(vec3*, vec3*, int)` | `AddPointLight / ClearPointLights` |
-| Instanced objects cast no shadows | `shadow_depth_instanced.shader` draws them into the shadow map |
 
 The `SceneRenderer` now owns its lights. The scene and the camera still come in as arguments of `Render()`, and the skybox is still a raw pointer to an object that the application owns.
 

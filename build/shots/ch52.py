@@ -41,7 +41,7 @@ SCROLLED = State("52", setup=POSE + NO_OUTLINE, changes=OPEN + (
      'if (std::string(label) == "Active") ImGui::SetScrollHereY(0.07f);\n'
      "\t\treturn ImGui::Checkbox(label, value);"),))
 
-LAMP = View((0.0, 2.2, -12.5), (0.0, 0.2, -5.0), 45.0)
+LAMP = View((0.0, 2.2, -12.5), (-0.6, 0.2, -5.0), 45.0)
 
 SETTINGS = {"Settings": (10, 10, 380, 700)}
 SELECT = "m_SelectedObject = entity;"
@@ -50,7 +50,7 @@ SHOTS = [
     Shot("52-lamp-low", CH52, LAMP, lamp("0.0f")),
     Shot("52-lamp-high", CH52, LAMP, lamp("3.14159265f")),
     Shot("52-lamp-off", CH52, LAMP, on_entity("Lamp", "m_Scene.SetEnabled(entity, false);")),
-    Shot("52-list", CH52, START, on_entity("Lamp", SELECT), panels=SETTINGS, crop=(10, 72, 380, 308)),
-    Shot("52-panel-lamp", SCROLLED, START, on_entity("Lamp", SELECT), panels=SETTINGS, crop=(10, 32, 380, 470)),
+    Shot("52-list", CH52, START, on_entity("Lamp", SELECT), panels=SETTINGS, crop=(10, 72, 380, 344)),
+    Shot("52-panel-lamp", SCROLLED, START, on_entity("Lamp", SELECT), panels=SETTINGS, crop=(10, 32, 380, 580)),
     Shot("52-panel-sun", SCROLLED, START, on_entity("Sun", SELECT), panels=SETTINGS, crop=(10, 32, 380, 470)),
 ]

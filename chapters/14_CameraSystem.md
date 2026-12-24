@@ -49,7 +49,6 @@ namespace VizEngine
         void SetRotation(float pitch, float yaw);  // In RADIANS
         void SetFOV(float fov);                    // In DEGREES
         void SetAspectRatio(float aspectRatio);
-        void SetClipPlanes(float nearPlane, float farPlane);
 
         // Getters
         const glm::vec3& GetPosition() const { return m_Position; }
@@ -146,13 +145,6 @@ namespace VizEngine
     void Camera::SetAspectRatio(float aspectRatio)
     {
         m_AspectRatio = aspectRatio;
-        RecalculateProjectionMatrix();
-    }
-
-    void Camera::SetClipPlanes(float nearPlane, float farPlane)
-    {
-        m_NearPlane = nearPlane;
-        m_FarPlane = farPlane;
         RecalculateProjectionMatrix();
     }
 

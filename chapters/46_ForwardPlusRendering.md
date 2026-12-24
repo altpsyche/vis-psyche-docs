@@ -75,7 +75,7 @@ A tile at the edge of an object contains near and far pixels. Its depth range is
 
 ### A light needs an end
 
-Our attenuation from Chapter 17 is `1 / (Kc + Kl*d + Kq*d²)`. It gets smaller and smaller but never becomes zero, so strictly every light reaches every tile. We need a **range** at which a light stops.
+Our attenuation from **Chapter 44** is `1 / (Kc + Kl*d + Kq*d²)`. It gets smaller and smaller but never becomes zero, so strictly every light reaches every tile. We need a **range** at which a light stops.
 
 If we just cut the light off there, you would see a circle on the floor. So we also multiply by a fade that is almost 1 near the light and goes smoothly to 0 at the range:
 
@@ -130,11 +130,8 @@ The last row is the price. For a few thousand lights it is fine: at 1920x1080 wi
 +        float Range = 0.0f;
 +
          PointLight() = default;
-         PointLight(const glm::vec3& position) : Position(position) {}
-...
-             , Ambient(color * 0.1f)
-             , Diffuse(color * 0.8f)
-             , Specular(color) {}
+         PointLight(const glm::vec3& position, const glm::vec3& color)
+             : Position(position), Diffuse(color) {}
 +
 +        // Range for the shader: the explicit one, or the distance where the light drops below 0.01
 +        float GetRange() const
@@ -321,7 +318,6 @@ The parser gets a third section. If it finds one, the constructor builds a compu
          // Viewport stack for safe state management
          void PushViewport();
          void PopViewport();
-         void GetViewport(int& x, int& y, int& width, int& height) const;
 
 +        // =====================================================================
 +        // Chapter 46: Compute Shaders
@@ -666,7 +662,7 @@ The light loop exists twice now, once over the tile and once over all lights. We
 +    vec3 L = normalize(lightPos - v_WorldPos);
 +    vec3 H = normalize(V + L);  // Halfway vector
 +
-+    // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
++    // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
 +    // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
 +    float attenuation = 1.0 / (lights[i].Constant
 +                              + lights[i].Linear    * dist
@@ -742,7 +738,7 @@ The light loop exists twice now, once over the tile and once over all lights. We
 -        vec3 H = normalize(V + L);  // Halfway vector
 -        float dist = length(lightPos - v_WorldPos);
 -
--        // Attenuation — tri-factor model (Chapter 17) replaces inverse-square.
+-        // Attenuation — tri-factor model (Chapter 44) replaces inverse-square.
 -        // 1 / (Kc + Kl*d + Kq*d²) gives artist-controllable falloff.
 -        float attenuation = 1.0 / (lights[i].Constant
 -                                  + lights[i].Linear    * dist
@@ -896,10 +892,6 @@ namespace VizEngine
 		const char* GetName() const override { return "Forward+"; }
 		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
-		// Color each pixel by the number of lights in its tile
-		void SetShowHeatmap(bool show) { m_ShowHeatmap = show; }
-		bool GetShowHeatmap() const { return m_ShowHeatmap; }
-
 	private:
 		/**
 		 * Fill the light list of every tile.
@@ -916,7 +908,7 @@ namespace VizEngine
 		int m_WordsPerTile = 0;       // 32 lights per word
 		int m_TransparentOffset = 0;  // First word of the lists for transparent objects
 		bool m_LightsCulled = false;  // This frame
-		bool m_ShowHeatmap = false;
+		bool m_ShowHeatmap = false;   // Color each pixel by the number of lights in its tile
 	};
 }
 ```
@@ -1302,13 +1294,15 @@ If you compare with the plain forward path pixel by pixel, turn on **Enable Dept
 
 ### Is it faster?
 
-With many lights, yes. We measured the GPU time of a whole frame at 1897x1057 on one NVIDIA card. The test scene was the one from the Sandbox, with a few glass spheres and the instancing demo added, and small lights of range 2.5:
+With many lights, yes. We measured the GPU time of a whole frame at 1920x1080 on an NVIDIA RTX 5080, from the start position of the camera:
 
 | Point lights | Forward | Forward+ |
 |---|---|---|
-| 4 | 0.36 ms | 0.40 ms |
-| 304 | 1.99 ms | 0.83 ms |
-| 1028 | 8.70 ms | 1.80 ms |
+| 4 | 0.27 ms | 0.33 ms |
+| 304 | 1.05 ms | 0.46 ms |
+| 1028 | 3.09 ms | 0.81 ms |
+
+The GPU had other work between the measured frames, because an idle GPU lowers its clock.
 
 With four lights, the prepass and the culling cost more than they save. Your numbers will differ, but the pattern should be the same: Forward grows with the number of lights in the scene, Forward+ mostly with the number of lights *per tile*.
 

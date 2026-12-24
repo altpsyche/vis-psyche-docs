@@ -1065,9 +1065,9 @@ Look at the top and the right edge of the pyramid. The light of the sky covers t
 
 | Bright areas | After the blur |
 |---|---|
-| ![The extracted bright areas: the sky and the lit floor are bright, the pyramid and the shadows are black](../images/40-bright-areas.png) | ![The same image after the blur: all edges are soft, and the light of the sky reaches into the pyramid](../images/40-blurred.png) |
+| ![The extracted bright areas: the sky is bright, the lit floor is weaker, and the pyramid and the shadows are black](../images/40-bright-areas.png) | ![The same image after the blur: all edges are soft, and the light of the sky reaches into the pyramid](../images/40-blurred.png) |
 
-These are the two textures inside the `Bloom` class for the picture with bloom above. On the left is the result of `bloom_extract.shader`, on the right the result after 10 blur passes. The panel does not show them, we saved them for this book. They are half the size of the window. The shadows are black, so they add no glow. The threshold of 0.5 is low, so the lit floor passes too.
+These are the two textures inside the `Bloom` class for the picture with bloom above. On the left is the result of `bloom_extract.shader`, on the right the result after 10 blur passes. The panel does not show them, we saved them for this book. They are half the size of the window. The shadows are black, so they add no glow. The threshold of 0.5 is low, so a part of the light from the floor passes too.
 
 ---
 

@@ -102,8 +102,6 @@ namespace VizEngine
         VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
 
         // Enable features
-        // Blending stays off by default: only transparent draws enable it, and they disable it again
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
 
         // Enable debug output
@@ -172,13 +170,6 @@ namespace VizEngine
         light.Ambient = glm::vec3(0.2f, 0.2f, 0.25f);
         light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
         light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
-
-        // Give the marble to every object without a texture
-        for (auto& obj : scene)
-        {
-            if (!obj.TexturePtr)
-                obj.TexturePtr = marbleTexture;
-        }
 
         Renderer renderer;
         float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };

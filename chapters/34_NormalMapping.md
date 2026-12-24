@@ -543,7 +543,7 @@ Many glTF files do not include pre-computed tangent data. In that case, we use t
 +                // Chapter 34: Compute tangents if not provided by glTF
 +                if (!tangents && !vertices.empty() && !indices.empty())
 +                {
-+                    // Use the same tangent computation algorithm as Mesh factory methods
++                    // Same edge/deltaUV method as in the Mesh factory methods, but without the handedness test
 +                    for (auto& v : vertices)
 +                    {
 +                        v.Tangent = glm::vec3(0.0f);

@@ -47,6 +47,7 @@ chapters:
   - chapters/41_ColorGrading.md
   - chapters/42_MaterialSystem.md
   - chapters/42b_glTFMaterialMaps.md
+  - chapters/42c_AlphaAndDoubleSided.md
   - chapters/43_SceneRendererArchitecture.md
   - chapters/44_LightManagementSSBOs.md
   - chapters/45_DepthNormalPrepass.md
@@ -57,7 +58,6 @@ chapters:
   - chapters/50_RenderPathComparison.md
   - chapters/51_ECSWithEnTT.md
   - chapters/52_CoreComponents.md
-  - chapters/52b_FinishingTheMaterial.md
 
 appendices:
   - chapters/A_Reference.md

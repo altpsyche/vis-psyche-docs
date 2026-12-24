@@ -14,11 +14,12 @@ Look at how the Sandbox makes its objects turn:
 for (auto& obj : m_Scene)
 {
 	if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
+	if (obj.Name == "Flowers" || obj.Name == "Vase") continue;
 	obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 }
 ```
 
-It compares names. If you rename the ground, it starts to spin. We could add a field `bool Spins` to `SceneObject` instead. Then every object has that field, also those that never turn. The next behavior adds another one, and it is already a long list: a mesh, a transform, a color, five textures, a number for instancing.
+It compares names. If you rename the ground, it starts to spin. And the list grows: the vase of **Chapter 42c** needed a second line. We could add a field `bool Spins` to `SceneObject` instead. Then every object has that field, also those that never turn. The next behavior adds another one, and it is already a long list: a mesh, a transform, a color, five textures, a number for instancing.
 
 A second problem is in the panel **Scene Objects**. Our scene is a `std::vector`, and the Sandbox remembers objects by their index. If you delete object 2, object 3 becomes object 2. That is why the code behind **Delete Object** repairs `m_InstancedSceneIndex` by hand. Every index that we store in the future needs the same repair, and nothing warns us if we forget one.
 
@@ -126,9 +127,6 @@ Build once now. Nothing has changed, but you see that CMake accepts the new path
 
 #include "VizEngine/Core.h"
 #include "SceneObject.h"
-#include "Camera.h"
-#include "VizEngine/OpenGL/Renderer.h"
-#include "VizEngine/OpenGL/Shader.h"
 #include <entt/entity/registry.hpp>
 #include <memory>
 #include <string>
@@ -168,13 +166,6 @@ namespace VizEngine
 
         // Number of entities with a SceneObject
         size_t Size() const { return m_Registry.view<const SceneObject>().size(); }
-        bool Empty() const { return Size() == 0; }
-
-        // Update (placeholder for animation)
-        void Update(float deltaTime);
-
-        // Render all active objects
-        void Render(Renderer& renderer, Shader& shader, const Camera& camera);
 
     private:
         entt::registry m_Registry;
@@ -199,12 +190,12 @@ namespace VizEngine
 +    entt::entity Scene::Add(std::shared_ptr<Mesh> mesh, const std::string& name)
      {
 -        SceneObject obj;
--        obj.MeshPtr = mesh;
++        const entt::entity entity = m_Registry.create();
++        auto& obj = m_Registry.emplace<SceneObject>(entity);
+         obj.MeshPtr = mesh;
 -        obj.ObjectTransform = Transform{};
 -        obj.Color = glm::vec4(1.0f);
 -        obj.Active = true;
-+        const entt::entity entity = m_Registry.create();
-+        auto& obj = m_Registry.emplace<SceneObject>(entity, mesh);
          obj.Name = name;
 -
 -        m_Objects.push_back(std::move(obj));
@@ -229,30 +220,14 @@ namespace VizEngine
 +        // Not m_Registry = {}: a new registry would count from the start, and old handles would seem valid again
 +        m_Registry.clear();
      }
- 
-     void Scene::Update(float deltaTime)
-...
-         // Explicitly set texture slot for main texture
-         shader.SetInt("u_MainTex", 0);
- 
--        for (auto& obj : m_Objects)
-+        for (auto [entity, obj] : m_Registry.view<SceneObject>().each())
-         {
-             if (!obj.Active) continue;
-             if (!obj.MeshPtr) continue;
 ```
 
 These are the basic operations of the registry:
 
 - **`create()`** makes a new entity. It has no components yet.
-- **`emplace<SceneObject>(entity, mesh)`** creates a component for it. The arguments after the entity go to the constructor of `SceneObject`. It returns a reference to the new component.
+- **`emplace<SceneObject>(entity)`** creates a component for it, with the default values from `SceneObject.h`. It returns a reference to the new component.
 - **`valid()`** checks a handle, and **`destroy()`** deletes the entity with all its components. `destroy()` must not get a handle that is already dead, so we ask first.
 - **`clear()`** destroys all entities, but it remembers their versions. The comment in the code names the trap: a new registry starts to count from the beginning.
-
-**`view<SceneObject>()`** is the most important one. A view goes through all entities that have the components between the angle brackets. `each()` gives us the entity and a reference to each component.
-
-> [!NOTE]
-> `auto [entity, obj]` has no `&`, but nothing is copied. `each()` returns a small tuple, and the reference is inside it. If you write to `obj`, you change the component in the registry.
 
 `SceneObject` itself needs no change to be a component. Any struct can be one. Only its comments are new:
 
@@ -281,6 +256,11 @@ The project does not build now, because the rest still expects the old `Scene`. 
 ## Step 3: Views in the Render Passes
 
 In three passes, only the loops change. The code inside them stays the same.
+
+**`view<SceneObject>()`** is the most important function of the registry. A view goes through all entities that have the components between the angle brackets. `each()` gives us the entity and a reference to each component.
+
+> [!NOTE]
+> `auto [entity, obj]` has no `&`, but nothing is copied. `each()` returns a small tuple, and the reference is inside it. If you write to `obj`, you change the component in the registry.
 
 **Update `VizEngine/src/VizEngine/Renderer/ShadowPass.cpp`:**
 
@@ -314,7 +294,7 @@ In three passes, only the loops change. The code inside them stays the same.
 +		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
  		{
  			if (!obj.Active || !obj.MeshPtr) continue;
- 			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+ 			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
 ...
  			m_InstancedShader->SetMatrix4fv("u_View", view);
  			m_InstancedShader->SetMatrix4fv("u_Projection", projection);
@@ -336,7 +316,7 @@ In three passes, only the loops change. The code inside them stays the same.
 +		for (auto [entity, obj] : scene.GetRegistry().view<SceneObject>().each())
  		{
  			if (!obj.Active || !obj.MeshPtr) continue;
- 			if (obj.InstanceCount > 0 || obj.Color.a < 1.0f) continue;
+ 			if (obj.InstanceCount > 0 || obj.IsTransparent()) continue;
 ...
  		m_GeometryInstancedShader->SetMatrix4fv("u_View", view);
  		m_GeometryInstancedShader->SetMatrix4fv("u_Projection", projection);
@@ -369,7 +349,7 @@ The forward path is different. It collected the indices of the opaque and of the
 -			auto& obj = scene[i];
  			if (!obj.Active || !obj.MeshPtr) continue;
  
- 			if (obj.InstanceCount <= 0 && obj.Color.a >= 1.0f)
+ 			if (obj.InstanceCount <= 0 && !obj.IsTransparent())
 -				opaqueIndices.push_back(i);
 +				opaqueObjects.push_back(&obj);
  		}
@@ -381,6 +361,7 @@ The forward path is different. It collected the indices of the opaque and of the
 -			RenderSingleObject(scene[idx], data);
 +			RenderSingleObject(*obj, data);
  		}
+ 		data.RendererPtr->DisableFaceCulling();  // RenderSingleObject() may leave it on (Chapter 42c)
  
  		RenderInstancedObjects(data);
 ...
@@ -411,7 +392,7 @@ The forward path is different. It collected the indices of the opaque and of the
  		{
 -			auto& obj = scene[i];
  			if (!obj.Active || !obj.MeshPtr) continue;
- 			if (obj.InstanceCount <= 0 && obj.Color.a < 1.0f)
+ 			if (obj.InstanceCount <= 0 && obj.IsTransparent())
 -				transparentIndices.push_back(i);
 +				transparentObjects.push_back(&obj);
  		}
@@ -435,7 +416,6 @@ The forward path is different. It collected the indices of the opaque and of the
  
 ...
  			renderer.SetDepthMask(false);
- 			renderer.EnableFaceCulling();  // One layer per object (Chapter 33)
  
 -			for (size_t idx : transparentIndices)
 +			for (SceneObject* obj : transparentObjects)
@@ -606,21 +586,6 @@ cmake --build build --config Debug --target VizEngine
  		glass.ObjectTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
  		glass.ObjectTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
  		glass.Color = glm::vec4(0.3f, 0.6f, 0.9f, 0.4f);  // Blue tint, 40% opacity
-...
- 		m_DefaultTexture = m_Marble.BaseColorTexture;
- 
- 		// Assign default texture to basic objects (created before this point)
--		for (size_t i = 0; i < m_Scene.Size(); i++)
-+		for (auto [entity, obj] : registry.view<VizEngine::SceneObject>().each())
- 		{
--			if (!m_Scene[i].TexturePtr)
-+			if (!obj.TexturePtr)
- 			{
--				m_Scene[i].TexturePtr = m_DefaultTexture;
-+				obj.TexturePtr = m_DefaultTexture;
- 			}
- 		}
- 
 ```
 
 The ground is selected at the start, as before. With an index, 0 was enough. Now we say it.
@@ -637,6 +602,7 @@ The ground is selected at the start, as before. With an index, 0 was enough. Now
 +		for (auto [entity, obj] : m_Scene.GetRegistry().view<VizEngine::SceneObject>().each())
  		{
  			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
+ 			if (obj.Name == "Flowers" || obj.Name == "Vase") continue;
  			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 ...
  		// =========================================================================
@@ -764,7 +730,7 @@ The buttons for new objects follow the same pattern as above:
  			newObj.Roughness = 0.3f;
 ```
 
-The remaining places are the normal maps, the instancing controls and the members:
+The remaining places are the normal maps, the instancing controls, the vase and the members:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -786,6 +752,27 @@ The remaining places are the normal maps, the instancing controls and the member
  		{
  			uiManager.Separator();
  			uiManager.Text("Instancing");
+...
+ 			return;
+ 		}
+ 
++		auto& registry = m_Scene.GetRegistry();
+ 		const glm::vec3 position(4.2f, -1.0f, -5.5f);
+ 		const float scale = 16.0f;
+ 
+ 		// The file places its meshes with nodes, which our loader does not read. These are their values
+-		auto& flowers = m_Scene.Add(model->GetMeshes()[0], "Flowers");
++		const entt::entity flowersEntity = m_Scene.Add(model->GetMeshes()[0], "Flowers");
++		auto& flowers = registry.get<VizEngine::SceneObject>(flowersEntity);
+ 		flowers.ObjectTransform.Position = position + scale * glm::vec3(0.0016f, 0.0380f, -0.0022f);
+ 		flowers.ObjectTransform.Scale = glm::vec3(scale);
+ 		ApplyMaterial(flowers, model->GetMaterialForMesh(0));
+ 
+-		auto& vase = m_Scene.Add(model->GetMeshes()[1], "Vase");
++		const entt::entity vaseEntity = m_Scene.Add(model->GetMeshes()[1], "Vase");
++		auto& vase = registry.get<VizEngine::SceneObject>(vaseEntity);
+ 		vase.ObjectTransform.Position = position;
+ 		vase.ObjectTransform.Rotation.x = glm::radians(90.0f);
 ...
  		m_InstancedCubeMesh->GetVertexArray().LinkInstanceBuffer(*m_InstanceVBO, instanceLayout, 6);
  
@@ -828,9 +815,9 @@ Open **Scene Objects**, select **Cube**, and press **Delete Object**:
 
 | Before | After |
 |---|---|
-| ![The list of the scene objects: Ground, Pyramid, Cube, Duck, Water Bottle, Sphere, Glass Pane, Instanced Cubes. Cube is selected](../images/51-list-before.png) | ![The list after the delete: Ground, Pyramid, Instanced Cubes, Duck, Water Bottle, Sphere, Glass Pane. Nothing is selected](../images/51-list-after.png) |
+| ![The list of the scene objects: Ground, Pyramid, Cube, Duck, Water Bottle, Sphere, Glass Pane, Instanced Cubes, Flowers, Vase. Cube is selected](../images/51-list-before.png) | ![The list after the delete: Ground, Pyramid, Vase, Duck, Water Bottle, Sphere, Glass Pane, Instanced Cubes, Flowers. Nothing is selected](../images/51-list-after.png) |
 
-**Instanced Cubes** has jumped to the place of the cube. This is the table from the background section, on your screen. The controls for the instanced cubes in **Scene Controls** still work, although the object is at another place now.
+**Vase** has jumped to the place of the cube. This is the table from the background section, on your screen. The handle of the vase is still the same. Select it, and the outline appears around the right object.
 
 ---
 
@@ -905,7 +892,7 @@ Every object that turned before gets one:
  
 ```
 
-The ground and the glass pane get none, and neither do the instanced cubes. Their transforms are in the instance buffer of **Chapter 35**, so a rotation of the `SceneObject` changes nothing there.
+The ground, the glass pane and the vase with its flowers get none, and neither do the instanced cubes. Their transforms are in the instance buffer of **Chapter 35**, so a rotation of the `SceneObject` changes nothing there.
 
 The system replaces the loop with the names:
 
@@ -921,6 +908,7 @@ The system replaces the loop with the names:
 -		for (auto [entity, obj] : m_Scene.GetRegistry().view<VizEngine::SceneObject>().each())
 -		{
 -			if (obj.Name == "Ground" || obj.Name == "Glass Pane") continue;
+-			if (obj.Name == "Flowers" || obj.Name == "Vase") continue;
 -			obj.ObjectTransform.Rotation.y += m_RotationSpeed * deltaTime;
 -		}
 +		UpdateSpin(deltaTime * m_AnimationSpeed);
@@ -985,8 +973,8 @@ Finally, the panel can add and remove the component:
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 			uiManager.SliderFloat("Metallic", &obj.Metallic, 0.0f, 1.0f);
- 			uiManager.DragFloat3("Emissive", &obj.EmissiveFactor.x, 0.05f, 0.0f, 100.0f);
+ 				uiManager.SliderFloat("Alpha Cutoff", &obj.AlphaCutoff, 0.0f, 1.0f);
+ 			uiManager.Checkbox("Double-Sided", &obj.DoubleSided);
  
 +			// Instances take their transforms from the instance buffer, so these would do nothing there
 +			if (obj.InstanceCount == 0)
@@ -1209,7 +1197,7 @@ The right picture shows the highest point of the movement. The shadow follows wi
 ## Limits of the Method
 
 - **`SceneObject` is still too large.** A light or an invisible trigger cannot use a part of it. We have the storage for small components, but not all the small components yet.
-- **It is not faster.** You may have read that an ECS is fast because the data lies close together. That works when a loop reads small components one after the other. Our renderer still reads one component of 232 bytes per object, and there are eight objects.
+- **It is not faster.** You may have read that an ECS is fast because the data lies close together. That works when a loop reads small components one after the other. Our renderer still reads one component of 232 bytes per object, and there are ten objects.
 - **The list has no order of its own.** The panel shows the order of the storage. A program that needs a fixed order must store one.
 - **`valid()` does not know your intention.** It says that the entity exists, not that it has a certain component.
 - **The systems run where we call them.** `UpdateSpin()` and `UpdateHover()` do not depend on each other. With more systems, their order starts to matter.

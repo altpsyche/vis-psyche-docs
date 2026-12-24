@@ -22,6 +22,7 @@ from pathlib import Path
 
 import replay
 from capture import build_program, load_shots
+from shots.ch44 import LIGHT_BUFFER
 from terminal import Desktop, open_desktop
 
 # Name of the picture: the Shot with the same scene, and the size of the window
@@ -30,7 +31,7 @@ FRAMES = {
     "12-draw-call": ("12-clear-color", 1200, 800),
     "35-instanced-call": ("35-instancing", 1200, 800),
     "43-passes": ("43-scene-renderer", 1200, 960),
-    "44-light-buffer": ("44-cubes-after", 1200, 640),
+    "44-light-buffer": ("44-light-buffer", 1200, 640),
 }
 
 
@@ -102,7 +103,7 @@ def main():
     if not args.renderdoc and not installed:
         parser.error("RenderDoc is not installed. Give its folder with --renderdoc")
     renderdoc = args.renderdoc.resolve() if args.renderdoc else Path(installed).resolve().parents[1]
-    shots = {shot.name: shot for shot in load_shots([])}
+    shots = {shot.name: shot for shot in [*load_shots([]), LIGHT_BUFFER]}
     home = out / "home"
     home.mkdir(exist_ok=True)
     for name in only:

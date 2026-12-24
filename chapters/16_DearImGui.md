@@ -93,7 +93,6 @@ namespace VizEngine
         UIManager& operator=(const UIManager&) = delete;
 
         void BeginFrame();
-        void EndFrame();
         void Render();
         void StartWindow(const std::string& windowName);
         void EndWindow();
@@ -106,7 +105,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> UIManager is a **non-static class** with a constructor. Use `StartWindow()`/`EndWindow()` for panels, and `Render()` to draw the UI. `ImGui::Render()` ends the frame itself, so `EndFrame()` is only for a frame that you do not draw.
+> UIManager is a **non-static class** with a constructor. Use `StartWindow()`/`EndWindow()` for panels, and `Render()` to draw the UI.
 
 ---
 
@@ -137,9 +136,6 @@ namespace VizEngine
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
 
-        ImGuiIO& io = ImGui::GetIO();
-        io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-
         ImGui::StyleColorsDark();
 
         ImGui_ImplGlfw_InitForOpenGL(window, true);
@@ -161,11 +157,6 @@ namespace VizEngine
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
-    }
-
-    void UIManager::EndFrame()
-    {
-        ImGui::EndFrame();
     }
 
     void UIManager::Render()
@@ -322,6 +313,7 @@ ImGui::Checkbox("Enable Feature", &enabled);
 | ImGui not visible | Render not called | Call `uiManager.Render()` after scene |
 | Input not working | Backend not initialized | Ensure constructor called |
 | Crash on shutdown | Wrong order | UIManager destructor handles cleanup |
+| The program closes while you type a value | Escape always closes the program (Chapter 6), also while a field of ImGui is active | Confirm the value with Enter |
 
 ---
 

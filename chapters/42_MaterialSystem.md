@@ -53,7 +53,8 @@ By the end of this chapter, you'll have:
 | **PBR Material** | Pre-configured material for physically-based rendering |
 | **Unlit Material** | Simple material for UI elements and debug rendering |
 | **Bind Pattern** | Single `Bind()` call uploads all uniforms to GPU |
-| **SceneObject Integration** | Replace inline uniforms with material references |
+| **Sandbox Integration** | One shared material replaces the inline uniforms |
+| **Material Factory** | Presets such as gold and copper, offered as a list in the **Scene Objects** panel |
 
 **Architectural Impact**: This chapter bridges manual rendering (Chapters 1-41) to the composable SceneRenderer architecture (Chapter 43+). Materials encapsulate surface properties while renderers own transforms and lighting.
 
@@ -155,9 +156,9 @@ A setter only stores a value. Nothing reaches the GPU before `Bind()`.
 
 Before implementing materials, we define standardized texture slot assignments. This prevents slot collisions between different texture types and makes the code self-documenting.
 
-These are the numbers from the last chapters. They go into `Commons.h`. Until now, this file only included the OpenGL headers. The Sandbox cannot include GLFW, so that part has to go:
+These are the numbers from the last chapters. They go into a new header:
 
-**Replace `VizEngine/src/VizEngine/OpenGL/Commons.h` with:**
+**Create `VizEngine/src/VizEngine/OpenGL/Commons.h`:**
 
 ```cpp
 // VizEngine/src/VizEngine/OpenGL/Commons.h
@@ -200,44 +201,6 @@ namespace VizEngine
         constexpr int Custom3 = 15;
     }
 }
-```
-
-Four engine files got their OpenGL functions through `Commons.h`. They now include glad directly:
-
-**Update `VizEngine/src/VizEngine/OpenGL/VertexBuffer.cpp`:**
-
-```diff
- #include "VertexBuffer.h"
--#include "Commons.h"
-+#include <glad/glad.h>
- #include "VizEngine/Log.h"
-```
-
-**Update `VizEngine/src/VizEngine/OpenGL/IndexBuffer.cpp`:**
-
-```diff
- #include "IndexBuffer.h"
--#include "Commons.h"
-+#include <glad/glad.h>
- #include "VizEngine/Log.h"
-```
-
-**Update `VizEngine/src/VizEngine/OpenGL/VertexArray.cpp`:**
-
-```diff
- #include "VertexArray.h"
--#include "Commons.h"
-+#include <glad/glad.h>
- #include "VizEngine/Log.h"
-```
-
-**Update `VizEngine/src/VizEngine/OpenGL/ErrorHandling.cpp`:**
-
-```diff
- #include "ErrorHandling.h"
--#include "Commons.h"
-+#include <glad/glad.h>
- #include "VizEngine/Log.h"
 ```
 
 A shader cannot include a C++ header, so the numbers in `layout(binding = N)` stay. Add a comment that names the other place:
@@ -307,19 +270,17 @@ namespace VizEngine
     >;
 
     /**
-     * Texture slot binding information.
-     * Handles both 2D textures and cubemaps via the IsCubemap flag.
+     * Texture slot binding information, for 2D textures and cubemaps.
      */
     struct VizEngine_API TextureSlot
     {
         std::string UniformName;            // e.g., "u_AlbedoTexture"
         std::shared_ptr<Texture> TextureRef;
         int Slot = 0;                       // Texture unit (0-15)
-        bool IsCubemap = false;             // True if texture is a cubemap
 
         TextureSlot() = default;
-        TextureSlot(const std::string& name, std::shared_ptr<Texture> tex, int slot, bool isCube = false)
-            : UniformName(name), TextureRef(tex), Slot(slot), IsCubemap(isCube) {}
+        TextureSlot(const std::string& name, std::shared_ptr<Texture> tex, int slot)
+            : UniformName(name), TextureRef(tex), Slot(slot) {}
     };
 }
 ```
@@ -414,9 +375,8 @@ namespace VizEngine
          * @param name Uniform name (e.g., "u_AlbedoTexture")
          * @param texture Texture to bind
          * @param slot Texture unit (0-15)
-         * @param isCubemap True if texture is a cubemap
          */
-        void SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot, bool isCubemap = false);
+        void SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot);
 
         // =====================================================================
         // Parameter Query
@@ -569,7 +529,7 @@ namespace VizEngine
     // Texture Binding
     // =========================================================================
 
-    void RenderMaterial::SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot, bool isCubemap)
+    void RenderMaterial::SetTexture(const std::string& name, std::shared_ptr<Texture> texture, int slot)
     {
         // Check if slot already exists, update it
         for (auto& texSlot : m_TextureSlots)
@@ -578,13 +538,12 @@ namespace VizEngine
             {
                 texSlot.TextureRef = texture;
                 texSlot.Slot = slot;
-                texSlot.IsCubemap = isCubemap;
                 return;
             }
         }
 
         // Add new slot
-        m_TextureSlots.emplace_back(name, texture, slot, isCubemap);
+        m_TextureSlots.emplace_back(name, texture, slot);
     }
 
     // =========================================================================
@@ -730,9 +689,6 @@ namespace VizEngine
 
         void SetAlbedoTexture(std::shared_ptr<Texture> texture);
         void SetNormalTexture(std::shared_ptr<Texture> texture);
-        void SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture);
-        void SetAOTexture(std::shared_ptr<Texture> texture);
-        void SetEmissiveTexture(std::shared_ptr<Texture> texture);
 
         // =====================================================================
         // IBL (Environment) Maps
@@ -755,9 +711,6 @@ namespace VizEngine
 
         void SetShadowMap(std::shared_ptr<Texture> shadowMap);
 
-    protected:
-        void UploadParameters() override;
-
     private:
         // Cached values for convenience getters
         glm::vec3 m_Albedo = glm::vec3(1.0f);
@@ -765,10 +718,6 @@ namespace VizEngine
         float m_Roughness = 0.5f;
         float m_AO = 1.0f;
         float m_Alpha = 1.0f;
-
-        bool m_UseIBL = false;
-        bool m_HasAlbedoTexture = false;
-        bool m_HasNormalTexture = false;
 
         // Lower hemisphere fallback
         glm::vec3 m_LowerHemisphereColor = glm::vec3(0.1f, 0.1f, 0.15f);
@@ -880,14 +829,12 @@ namespace VizEngine
         if (texture)
         {
             SetTexture("u_AlbedoTexture", texture, TextureSlots::Albedo);
-            m_HasAlbedoTexture = true;
             SetBool("u_UseAlbedoTexture", true);
         }
         else
         {
             // Clear the slot too, so the old texture is not bound and kept alive
             SetTexture("u_AlbedoTexture", nullptr, TextureSlots::Albedo);
-            m_HasAlbedoTexture = false;
             SetBool("u_UseAlbedoTexture", false);
         }
     }
@@ -897,56 +844,12 @@ namespace VizEngine
         if (texture)
         {
             SetTexture("u_NormalTexture", texture, TextureSlots::Normal);
-            m_HasNormalTexture = true;
             SetBool("u_UseNormalMap", true);
         }
         else
         {
             SetTexture("u_NormalTexture", nullptr, TextureSlots::Normal);
-            m_HasNormalTexture = false;
             SetBool("u_UseNormalMap", false);
-        }
-    }
-
-    void PBRMaterial::SetMetallicRoughnessTexture(std::shared_ptr<Texture> texture)
-    {
-        if (texture)
-        {
-            SetTexture("u_MetallicRoughnessTexture", texture, TextureSlots::MetallicRoughness);
-            SetBool("u_UseMetallicRoughnessTexture", true);
-        }
-        else
-        {
-            SetTexture("u_MetallicRoughnessTexture", nullptr, TextureSlots::MetallicRoughness);
-            SetBool("u_UseMetallicRoughnessTexture", false);
-        }
-    }
-
-    void PBRMaterial::SetAOTexture(std::shared_ptr<Texture> texture)
-    {
-        if (texture)
-        {
-            SetTexture("u_AOTexture", texture, TextureSlots::AO);
-            SetBool("u_UseAOTexture", true);
-        }
-        else
-        {
-            SetTexture("u_AOTexture", nullptr, TextureSlots::AO);
-            SetBool("u_UseAOTexture", false);
-        }
-    }
-
-    void PBRMaterial::SetEmissiveTexture(std::shared_ptr<Texture> texture)
-    {
-        if (texture)
-        {
-            SetTexture("u_EmissiveTexture", texture, TextureSlots::Emissive);
-            SetBool("u_UseEmissiveTexture", true);
-        }
-        else
-        {
-            SetTexture("u_EmissiveTexture", nullptr, TextureSlots::Emissive);
-            SetBool("u_UseEmissiveTexture", false);
         }
     }
 
@@ -958,7 +861,7 @@ namespace VizEngine
     {
         if (irradianceMap)
         {
-            SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance, true);  // true = cubemap
+            SetTexture("u_IrradianceMap", irradianceMap, TextureSlots::Irradiance);
         }
     }
 
@@ -966,7 +869,7 @@ namespace VizEngine
     {
         if (prefilteredMap)
         {
-            SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered, true);  // true = cubemap
+            SetTexture("u_PrefilteredMap", prefilteredMap, TextureSlots::Prefiltered);
         }
     }
 
@@ -980,7 +883,6 @@ namespace VizEngine
 
     void PBRMaterial::SetUseIBL(bool useIBL)
     {
-        m_UseIBL = useIBL;
         SetBool("u_UseIBL", useIBL);
     }
 
@@ -1017,23 +919,10 @@ namespace VizEngine
             SetTexture("u_ShadowMap", shadowMap, TextureSlots::ShadowMap);
         }
     }
-
-    // =========================================================================
-    // Upload Override
-    // =========================================================================
-
-    void PBRMaterial::UploadParameters()
-    {
-        // Call base implementation to upload all stored parameters
-        RenderMaterial::UploadParameters();
-
-        // Any PBR-specific upload logic can be added here
-        // (currently all handled by base class via stored parameters)
-    }
 }
 ```
 
-The metallic-roughness, AO and emissive setters are ready for later. Our shader has no samplers for these maps yet. **Chapter 42b** adds all three.
+`Bind()` binds every stored texture to its unit. For the environment maps and the shadow map, we call the setters once at startup. The albedo texture and the normal map change from object to object, so these two setters also accept `nullptr` and then switch the map off.
 
 ---
 
@@ -1135,23 +1024,7 @@ namespace VizEngine
 }
 ```
 
-The shader always reads a texture so far. Add a switch, so a material without a texture works too:
-
-**Update `VizEngine/src/resources/shaders/unlit.shader`:**
-
-```diff
- uniform vec4 u_ObjectColor;
- uniform sampler2D u_MainTex;
-+uniform bool u_UseTexture = true;  // UnlitMaterial turns this off when it has no texture
-
- void main()
- {
-     // Sample texture and multiply with vertex color and object color
--    vec4 texColor = texture(u_MainTex, v_TexCoord);
-+    vec4 texColor = u_UseTexture ? texture(u_MainTex, v_TexCoord) : vec4(1.0);
-     vec3 combinedColor = v_Color.rgb * u_ObjectColor.rgb * texColor.rgb;
-     FragColor = vec4(combinedColor, texColor.a * u_ObjectColor.a);
-```
+`u_UseTexture` is in `unlit.shader` since **Chapter 15**. The material sets it, so it works with and without a texture.
 
 ---
 
@@ -1480,6 +1353,12 @@ In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
     src/VizEngine/Renderer/MaterialFactory.h
 ```
 
+In the `VIZENGINE_HEADERS` section (OpenGL headers subsection), add:
+
+```cmake
+    src/VizEngine/OpenGL/Commons.h
+```
+
 ---
 
 ## Step 8: Update VizEngine.h
@@ -1504,41 +1383,7 @@ Export the new material classes in the main header:
 
 ---
 
-## Step 9: Give SceneObject a Material Reference
-
-Our demo scene uses one shared material and copies the values of each object into it. A larger project gives every object its own material. Add an optional reference for this:
-
-**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
-
-```diff
- namespace VizEngine
- {
-+    class RenderMaterial;
-+
-     /**
-      * SceneObject bundles everything needed to render an object in the scene.
-...
-         std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
-
-+        // Optional reference to a material of its own (Chapter 42)
-+        std::shared_ptr<RenderMaterial> MaterialRef;
-+
-         // Instancing (Chapter 35)
-         int InstanceCount = 0;                       // 0 = normal draw, >0 = instanced draw
-...
-         bool Active = true;                          // Enable/disable rendering
-         std::string Name = "Object";                 // Display name for UI
-+
-+        bool HasMaterialRef() const { return MaterialRef != nullptr; }
-
-         SceneObject() = default;
-```
-
-The reference is a hook for later: nothing in our render code reads it yet. A forward declaration is enough here, because `SceneObject` only stores a pointer.
-
----
-
-## Step 10: Refactor SandboxApp with Materials
+## Step 9: Refactor SandboxApp with Materials
 
 Create one material at startup. Everything that is the same for all objects is set once:
 
@@ -1726,6 +1571,50 @@ The tone mapping pass has its own shader and stays as it is. Only replace the nu
 > [!NOTE]
 > **Normal Matrix Optimization**: The normal matrix is computed as `transpose(inverse(mat3(model)))` once per object on the CPU, avoiding expensive per-vertex inverse() calls in the shader. See **Chapter 37** for details.
 
+### A Preset List in the Panel
+
+The factory makes a finished `PBRMaterial`. Our scene has one shared material and keeps the values in the objects, so we copy the three values that an object has: color, metallic and roughness. A list in the **Scene Objects** panel does this for the selected object:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 			uiManager.Separator();
+ 			uiManager.Text("Material");
++			DrawPresets(uiManager, obj);
+ 			uiManager.ColorEdit4("Color", &obj.Color.x);
+...
+ 		uiManager.EndWindow();
+ 	}
+
++	// Copies a preset of the factory into the surface of an object (Chapter 42)
++	void DrawPresets(VizEngine::UIManager& uiManager, VizEngine::SceneObject& obj)
++	{
++		const char* const presets[] = { "Choose...", "Gold", "Chrome", "Copper", "Plastic" };
++		int choice = 0;
++		if (!uiManager.Combo("Preset", &choice, presets, 5) || choice == 0) return;
++
++		std::shared_ptr<VizEngine::PBRMaterial> preset;
++		if (choice == 1) preset = VizEngine::MaterialFactory::CreateGold();
++		if (choice == 2) preset = VizEngine::MaterialFactory::CreateChrome();
++		if (choice == 3) preset = VizEngine::MaterialFactory::CreateCopper();
++		if (choice == 4) preset = VizEngine::MaterialFactory::CreatePlastic();
++		if (!preset) return;
++
++		obj.Color = glm::vec4(preset->GetAlbedo(), 1.0f);
++		obj.Metallic = preset->GetMetallic();
++		obj.Roughness = preset->GetRoughness();
++
++		// The old maps would change the values of the preset
++		obj.TexturePtr = nullptr;
++		obj.NormalTexturePtr = nullptr;
++	}
++
+ 	void OnEvent(VizEngine::Event& e) override
+ 	{
+```
+
+The list jumps back to "Choose..." after each choice. It is a button with several answers, not a state of the object. After a choice, the sliders below show the values of the preset, and you can change them.
+
 ### Build and Run
 
 ```bash
@@ -1742,7 +1631,15 @@ cd build/bin
 cd ../..
 ```
 
-The picture is the same as before. That is the goal of a refactoring.
+The picture is the same as before. That is the goal of a refactoring. Now try what is new:
+
+1. Open the **Scene Objects** panel and select **Sphere**.
+2. Choose **Copper** under **Preset**. The gold leaf disappears, and the sphere becomes polished copper that reflects the sky.
+3. Try the other three presets. **Chrome** is the sharpest mirror, because it has the lowest roughness. **Plastic** is the only one that is not a metal.
+
+![The sphere as polished copper with a bright highlight. It reflects a warm orange band at the horizon, and its edge is dark violet](../images/42-copper.png)
+
+A metal shows only what it reflects, tinted with its own color. In this picture the camera is close to the cube, at (1.3, 0.9, -0.6), and the sphere reflects the orange light at the horizon. From the start position it reflects the violet part of the sky, and the same copper looks grayer.
 
 ---
 
@@ -1756,53 +1653,27 @@ The picture is the same as before. That is the goal of a refactoring.
 
 For the second test, set **Rotation Speed** to 0, select **Sphere** in the **Scene Objects** panel, and move **Roughness** and **Metallic**.
 
-### Try the Factory and the Unlit Material
+### Try the Unlit Material
 
-The Sandbox uses one `PBRMaterial` for everything. `MaterialFactory`, `UnlitMaterial` and `SceneObject::MaterialRef` are ready for your own projects, but nothing in our scene uses them. A temporary check shows that they work. Add this to `DrawScene()`, directly after `RenderSceneObjects()`:
+`UnlitMaterial` has no place in our scene. It brings its own shader, and the Sandbox draws all objects with the shared `PBRMaterial`. It is a tool for code that draws by itself, such as debug shapes and light markers. A temporary check shows that it works. Add this to `DrawScene()`, directly after `RenderSceneObjects()`:
 
 ```cpp
-		// Temporary: draw spheres with materials from the factory
-		auto gold = VizEngine::MaterialFactory::CreateGold();
-		auto chrome = VizEngine::MaterialFactory::CreateChrome();
-		auto plastic = VizEngine::MaterialFactory::CreatePlastic();
+		// Temporary: a sphere with an unlit material. It needs one matrix and no lights
 		auto unlit = VizEngine::MaterialFactory::CreateUnlit();
-
-		// The PBR materials share the factory's shader. It needs the camera and the lights as well
-		auto sceneShader = m_DefaultLitShader;
-		m_DefaultLitShader = gold->GetShader();
-		SetupDefaultLitShader();
-
-		float x = -3.6f;
-		for (auto& material : { gold, chrome, plastic })
-		{
-			material->SetIrradianceMap(m_IrradianceMap);
-			material->SetPrefilteredMap(m_PrefilteredMap);
-			material->SetBRDFLUT(m_BRDFLut);
-			material->SetShadowMap(m_ShadowMapDepth);
-			material->SetUseIBL(true);
-			material->Bind();
-
-			glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
-			m_DefaultLitShader->SetMatrix4fv("u_Model", model);
-			m_DefaultLitShader->SetMatrix3fv("u_NormalMatrix", glm::mat3(1.0f));
-			renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *m_DefaultLitShader);
-			x += 2.4f;
-		}
-		m_DefaultLitShader = sceneShader;
-
-		// The unlit material needs one matrix and no lights
-		glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 4.5f, 0.0f));
+		glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(0.9f, 0.0f, -4.0f));
 		unlit->SetColor(glm::vec4(0.8f, 0.2f, 0.2f, 1.0f));
 		unlit->SetMVP(m_Camera.GetProjectionMatrix() * m_Camera.GetViewMatrix() * model);
 		unlit->Bind();
 		renderer.Draw(m_SphereMesh->GetVertexArray(), m_SphereMesh->GetIndexBuffer(), *unlit->GetShader());
 ```
 
-![Four spheres in a row above the scene: gold, chrome that mirrors the sky, shaded red plastic, and a flat red disk](../images/42-factory.png)
+Then select **Sphere** and choose **Plastic**. The preset has the same color as the unlit sphere:
 
-From left to right: gold, chrome, plastic, unlit. The last two have the same color. The plastic sphere has a lit side, a dark side and a highlight. The unlit sphere looks like a flat disk, because its shader does not calculate any light. That is useful for debug shapes and light markers.
+![Two red spheres next to each other: the left one is a flat red disk, the right one has a lit side, a dark side and a highlight](../images/42-unlit.png)
 
-The check creates its materials in every frame, which is fine for a test. A real project creates them once. Remove the code before you continue.
+The plastic sphere has a lit side, a dark side and a highlight. The unlit sphere looks like a flat disk, because its shader does not calculate any light.
+
+The check creates its material in every frame, which is fine for a test. A real project creates it once. Remove the code before you continue.
 
 ### Performance Comparison
 
@@ -1884,7 +1755,7 @@ At this point, your engine has:
 **Type-safe parameters** using C++17 `std::variant`, checked at run time
 **PBRMaterial class** pre-configured for metallic-roughness workflow
 **UnlitMaterial class** for debug rendering
-**MaterialFactory** with convenient presets (Gold, Chrome, Plastic)
+**MaterialFactory** with convenient presets (Gold, Chrome, Copper, Plastic), which the panel offers for every object
 **Clean render interface**: `material->Bind()` uploads all surface uniforms and textures
 **Lower hemisphere fallback** prevents black reflections on flat metallic surfaces
 
@@ -1898,7 +1769,7 @@ The Material System is the **bridge** between manual rendering (Chapters 1-41) a
 
 ## What's Next
 
-In **Chapter 42b: glTF Material Maps**, we'll put the unused `PBRMaterial` texture setters to work and bind a glTF model's normal, metallic-roughness, occlusion and emissive maps.
+In **Chapter 42b: glTF Material Maps**, we'll load three more maps from glTF models: metallic-roughness, occlusion and emissive. `PBRMaterial` and the shader learn to use them.
 
 In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths (Strategy Pattern). This is the foundation for Forward+, Deferred, and screen-space effects in Chapters 44-50.
 

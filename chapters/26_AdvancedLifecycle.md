@@ -246,6 +246,7 @@ Let's tie Part VIII together with an **Engine Stats Panel** that uses most of wh
 +	bool m_ShowEngineStats = true;
 +	uint64_t m_FrameCount = 0;
 +	float m_FpsUpdateTimer = 0.0f;
++	int m_FpsFrameCount = 0;
 +	float m_CurrentFPS = 0.0f;
 +	int m_WindowWidth = 800;
 +	int m_WindowHeight = 800;
@@ -256,7 +257,7 @@ Let's tie Part VIII together with an **Engine Stats Panel** that uses most of wh
 
 ### Step 2: Update OnUpdate()
 
-Calculate FPS using delta time:
+The time of a single frame changes a lot, so we count the frames of half a second and divide them by that time:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -267,10 +268,12 @@ Calculate FPS using delta time:
 +		// Engine Stats
 +		// =========================================================================
 +		m_FrameCount++;
++		m_FpsFrameCount++;
 +		m_FpsUpdateTimer += deltaTime;
-+		if (m_FpsUpdateTimer >= 0.5f)  // Update every 0.5 seconds
++		if (m_FpsUpdateTimer >= 0.5f)  // Average of 0.5 seconds
 +		{
-+			m_CurrentFPS = 1.0f / deltaTime;
++			m_CurrentFPS = m_FpsFrameCount / m_FpsUpdateTimer;
++			m_FpsFrameCount = 0;
 +			m_FpsUpdateTimer = 0.0f;
 +		}
 +

@@ -890,8 +890,8 @@ The fullscreen quad for tone mapping should render without depth testing (it's a
 **Update `VizEngine/src/VizEngine/OpenGL/Renderer.h`:**
 
 ```diff
-         void EnablePolygonOffset(float factor, float units);
-         void DisablePolygonOffset();
+         void EnableDepthClamp();   // Chapter 35: Keep geometry outside the near and far planes
+         void DisableDepthClamp();
 +
 +        // Depth test control (for post-processing)
 +        void EnableDepthTest();
@@ -904,7 +904,7 @@ The fullscreen quad for tone mapping should render without depth testing (it's a
 
 ```diff
      {
-         glDisable(GL_POLYGON_OFFSET_FILL);
+         glDisable(GL_DEPTH_CLAMP);
 +    }
 +
 +    void Renderer::EnableDepthTest()
@@ -1379,7 +1379,6 @@ Compare the frame time in the **Engine Stats** panel before and after this chapt
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| Textures look pale | Color textures are stored with gamma, but the shader reads them as linear values | Known limit for now. **Chapter 42b** converts them |
 | Wrong contrast | Gamma applied before tone mapping | Move gamma correction after tone mapping |
 | Desaturated | Tone mapping too aggressive | Try different operator or adjust exposure |
 

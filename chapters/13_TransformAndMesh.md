@@ -30,7 +30,6 @@ These classes do not wrap OpenGL, so they go in a new folder, `VizEngine/src/Viz
 #include "VizEngine/Core.h"
 #include "glm.hpp"
 #include "gtc/matrix_transform.hpp"
-#include "gtc/quaternion.hpp"
 
 namespace VizEngine
 {
@@ -55,10 +54,11 @@ namespace VizEngine
         {
             glm::mat4 model = glm::mat4(1.0f);
 
-            // A vertex is scaled first, then rotated, then translated (read the calls bottom to top)
+            // A vertex is scaled first, then rotated, then translated (read the calls bottom to top).
+            // Among the rotations, roll (z) comes first, then pitch (x), then yaw (y)
             model = glm::translate(model, Position);
-            model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
             model = glm::rotate(model, Rotation.y, glm::vec3(0.0f, 1.0f, 0.0f));
+            model = glm::rotate(model, Rotation.x, glm::vec3(1.0f, 0.0f, 0.0f));
             model = glm::rotate(model, Rotation.z, glm::vec3(0.0f, 0.0f, 1.0f));
             model = glm::scale(model, Scale);
 
@@ -81,6 +81,8 @@ namespace VizEngine
 
 > [!NOTE]
 > Rotation is stored in **radians** internally. Use `GetRotationDegrees()` and `SetRotationDegrees()` for UI.
+
+**Why this order of rotations?** With more than one angle, the result depends on the order. Turn your head to the right, then look up. You nod around the axis through your ears, and this axis has turned together with your head. To get the same with fixed axes, the nod must come first and the turn last. If the nod came last, it would always go around the x axis of the world, and after a quarter turn you would tilt your head to the side instead of looking up. The same holds for an object on the ground: whatever its pitch and roll are, changing the yaw turns it around the vertical axis.
 
 ---
 
@@ -138,8 +140,6 @@ namespace VizEngine
 
         void Bind() const;
         void Unbind() const;
-
-        unsigned int GetIndexCount() const { return m_IndexBuffer->GetCount(); }
 
         // Accessors for Renderer.Draw()
         const VertexArray& GetVertexArray() const { return *m_VertexArray; }
@@ -413,8 +413,6 @@ namespace VizEngine
         VP_CORE_INFO("OpenGL {}", (const char*)glGetString(GL_VERSION));
 
         // Enable features
-        // Blending stays off by default: only transparent draws enable it, and they disable it again
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
 
         // Enable debug output

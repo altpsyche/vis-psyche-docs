@@ -36,11 +36,11 @@ if (!ballsReady)
 """
 NO_IBL = "m_UseIBL = false;"
 
-# The cube as smooth metal. The camera looks down on it, so its sides reflect what is below the horizon
-CUBE_38 = View((5.6, 3.2, 5.6), (3.0, -0.1, 0.0), 32.0)
-METAL_CUBE = """m_LowerHemisphereColor = glm::vec3(1.0f);
+# The sphere as smooth metal. Its lower half reflects what is below the horizon
+SPHERE_38 = View((-1.5, 0.9, -8.4), (-1.5, 0.05, -4.0), 34.0)
+METAL_SPHERE = """m_LowerHemisphereColor = glm::vec3(1.0f);
 for (auto& obj : m_Scene)
-    if (obj.Name == "Cube") { obj.Metallic = 1.0f; obj.Roughness = 0.05f; }
+    if (obj.Name == "Sphere") { obj.Metallic = 1.0f; obj.Roughness = 0.05f; }
 """
 
 
@@ -57,8 +57,8 @@ SHOTS = [
     Shot("38-ibl-on", CH38, SCENE_38),
     Shot("38-spheres-ibl-off", CH38, BALLS_38, BALLS + NO_IBL),
     Shot("38-spheres-ibl-on", CH38, BALLS_38, BALLS),
-    Shot("38-ground-off", CH38, CUBE_38, METAL_CUBE + "m_LowerHemisphereIntensity = 0.0f;"),
-    Shot("38-ground-on", CH38, CUBE_38, METAL_CUBE + "m_LowerHemisphereIntensity = 1.0f;"),
+    Shot("38-ground-off", CH38, SPHERE_38, METAL_SPHERE + "m_LowerHemisphereIntensity = 0.0f;"),
+    Shot("38-ground-on", CH38, SPHERE_38, METAL_SPHERE + "m_LowerHemisphereIntensity = 1.0f;"),
     Shot("38-brdf-lut", CH38, SCENE_38, texture="m_BRDFLut->GetID()"),
     Shot("38-environment", CH38, SKY_38, show("m_SkyboxCubemap")),
     Shot("38-irradiance", CH38, SKY_38, show("m_IrradianceMap")),
