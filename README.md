@@ -74,6 +74,24 @@ The output folder must be outside both repositories. Each boundary gets its own 
 
 The exit code is 1 if an instruction failed or a build failed. "Worked around" means that the file does not have the lines the book shows, but the tool found the place anyway. A reader has the same problem, so fix the chapter. `--strict` makes these count as errors too.
 
+## Taking the Pictures
+
+`build/capture.py` takes the pictures in `images/` from the reader's own program. It rebuilds the code of a chapter with `replay.py`, adds capture code to that copy, and runs it once per picture in a hidden window. It needs a desktop session with OpenGL 4.6, and Pillow (`pip install pillow`) in addition to what `replay.py` needs.
+
+```bash
+# List the pictures and the code each one is taken from
+python build/capture.py --list
+
+# Take all pictures of Chapters 17 and 29, or only one
+python build/capture.py 17 29
+python build/capture.py 29 --only 29-pcf
+
+# Look at them, then copy them to images/
+python build/capture.py 17 29 --copy
+```
+
+The pictures go to `vizpsyche-capture/images/` in the temporary folder of the system, or to the folder given with `--out`. To add a picture, add a `Shot` to the list `SHOTS` in the script: the chapter, the camera, and the settings as C++ code. Two pictures with the same `View` line up exactly.
+
 ## Project Structure
 
 ```
@@ -86,6 +104,7 @@ vis-psyche-docs/
 ├── build/                 # Build system
 │   ├── build.py           # Main build script
 │   ├── replay.py          # Rebuilds the reader's code from the chapters
+│   ├── capture.py         # Takes the pictures in images/
 │   ├── chapters.yaml      # Chapter order manifest
 │   ├── metadata.yaml      # Book metadata (title, author, styling)
 │   ├── requirements.txt   # Python dependencies
