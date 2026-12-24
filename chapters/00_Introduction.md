@@ -15,9 +15,9 @@ This book takes you from an empty folder to a working engine capable of:
 - Interactive camera controls
 - Real-time debug UI
 
-![The finished scene: a yellow duck behind a wicker cube, a black pyramid with a copper pattern, a gold sphere, a metal water bottle and a small glowing orange lamp on a marble floor, with a tall glass pane in front of the pyramid](../images/00-finished-scene.png)
+![The finished scene: flowers in a glass vase, a wicker cube, a yellow duck, a metal water bottle, a black pyramid with a copper pattern, a gold sphere and a small glowing orange lamp on a marble floor, with a tall glass pane in front of the duck](../images/00-finished-scene.png)
 
-This is the scene after Chapter 52, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, and the light of the lamp.
+This is the scene after Chapter 52b, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
 
 ---
 
@@ -141,7 +141,7 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part X** (Ch 32–35) | Outlines, transparency, normal maps, instancing |
 | **Part XI** (Ch 36–42b) | PBR, image-based lighting, bloom, color grading, materials |
 | **Part XII** (Ch 43–50) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering, ambient occlusion, screen-space reflections, GPU timing |
-| **Part XIII** (Ch 51–52) | Entities with components instead of a list of objects, also for lights and the camera |
+| **Part XIII** (Ch 51–52b) | Entities with components instead of a list of objects, also for lights and the camera; cut-out and double-sided surfaces |
 
 ### Architecture Evolution after Part VIII
 
@@ -273,7 +273,8 @@ Part XII: Multi-Path Rendering & Screen-Space Effects
 
 Part XIII: Entity-Component System
 ├── Ch 51: ECS with EnTT
-└── Ch 52: Core Components
+├── Ch 52: Core Components
+└── Ch 52b: Finishing the Material
 
 Appendices
 └── A: Code Reference

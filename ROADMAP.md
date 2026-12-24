@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 52, the engine contains:
+At the end of Chapter 52b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -160,11 +160,12 @@ At the end of Chapter 52, the engine contains:
 |----|-------|--------|--------|
 | 51 | ECS with EnTT | Registry in the scene, handles, components, views, SceneObject as one component | Complete
 | 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; lights and camera as entities, switching entities off | Complete
+| 52b | Finishing the Material | Alpha mask, blending by texture, double-sided surfaces and back-face culling, vertex colors, material presets in the panel | Complete
 | 53 | Systems Architecture | World transforms, hierarchy, order of systems, render system | Planned
 
 **What the planned chapters still need**
 
-- **Ch 53**: every pass reads `Transform` directly. With parents, the passes, the sorting of transparent objects and `LightManager::Collect()` need the world transform. `Scene::GetCamera()` reads the angles of the `Transform`, which is wrong below a turned parent, so `Camera` needs a way to take a matrix. Children of a disabled parent need an inherited state besides `Disabled`, or they lose their own.
+- **Ch 53**: every pass reads `Transform` directly. With parents, the passes, the sorting of transparent objects and `LightManager::Collect()` need the world transform. `Scene::GetCamera()` reads the angles of the `Transform`, which is wrong below a turned parent, so `Camera` needs a way to take a matrix. The Glass Vase in the Sandbox shows what is missing: its two parts do not move together, and the values of its glTF nodes are typed in by hand. Children of a disabled parent need an inherited state besides `Disabled`, or they lose their own.
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 

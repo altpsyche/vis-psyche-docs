@@ -2577,9 +2577,9 @@ At this point, your engine has:
 
 Every entity stands alone. If you want to put the lamp on top of the cube and turn the cube, you have to move the lamp yourself. And our systems run in an order that we wrote by hand, although nothing says which order is right.
 
-**Chapter 53: Systems Architecture** connects entities as parent and child, and puts the systems in order.
+**Chapter 53: Systems Architecture** connects entities as parent and child, and puts the systems in order. Before that, **Chapter 52b: Finishing the Material** takes care of the last point in the list of limits: the fields of `Material` that nothing reads.
 
-> **Next:** Chapter 53: Systems Architecture (planned)
+> **Next:** [Chapter 52b: Finishing the Material](52b_FinishingTheMaterial.md)
 
 > **Previous:** [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
 

@@ -57,6 +57,7 @@ chapters:
   - chapters/50_RenderPathComparison.md
   - chapters/51_ECSWithEnTT.md
   - chapters/52_CoreComponents.md
+  - chapters/52b_FinishingTheMaterial.md
 
 appendices:
   - chapters/A_Reference.md

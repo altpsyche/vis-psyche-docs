@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 52, VizPsyche has:
+As of Chapter 52b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -42,7 +42,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Scene — owns the entities and their components in an `entt::registry` (Ch51)
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51)
 - Model — glTF/GLB model loader (geometry and materials)
-- Material — glTF material struct (baseColor, metallic, roughness, emissive, alpha, textures)
+- Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch52b)
 - Input — static keyboard, mouse, scroll polling
 
 ### Lighting
@@ -66,7 +66,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### Material System (Ch42)
 - RenderMaterial — base material: shader + typed parameter store + texture slots, single `Bind()` call
-- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, emissive (Ch42b), IBL maps, shadow map
+- PBRMaterial — extends RenderMaterial for the defaultlit.shader: albedo, metallic, roughness, AO, alpha, emissive (Ch42b), alpha cutoff (Ch52b), IBL maps, shadow map
 - UnlitMaterial — flat color/texture material, no lighting
 - MaterialFactory — creates named PBR presets (Gold, Chrome, Copper, Plastic) and handles shader caching
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
@@ -129,9 +129,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52) |
-| `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46) |
+| `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch52b) |
 | `Core/Model.h` | glTF/GLB model loader |
-| `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b) |
+| `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b); BindAlpha() for passes that need only the shape (Ch52b) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 
 ### Events
@@ -169,7 +169,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Renderer/RenderMaterial.h` | Base material: shader + parameter store + texture slots (Ch42) |
-| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42); emissive factor (Ch42b) |
+| `Renderer/PBRMaterial.h` | PBR material with IBL, shadow map, metallic-roughness workflow (Ch42); emissive factor (Ch42b); alpha cutoff (Ch52b) |
 | `Renderer/UnlitMaterial.h` | Flat color/texture material, no lighting (Ch42) |
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
@@ -200,6 +200,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
+| `resources/shaders/alpha_test.glsl` | Opacity and cutoff, included by every shader that draws the shape of a normal object (Ch52b) |
 | `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48); SSR in place of the environment reflection (Ch49) |
 | `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path: albedo, normal, material and emissive targets (Ch47) |
 | `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
@@ -208,7 +209,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `resources/shaders/ssao.shader` | Hemisphere samples tested against the depth buffer (Ch48) |
 | `resources/shaders/ssao_blur.shader` | Bilateral blur of the ambient occlusion (Ch48) |
 | `resources/shaders/ssr.shader` | Follows the reflected ray of each pixel through the depth buffer (Ch49) |
-| `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
+| `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass, with cut-outs (Ch52b) |
 | `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
 | `resources/shaders/depth_normal_instanced.shader` | Depth and normal prepass for instanced objects (Ch45) |
@@ -307,14 +308,15 @@ VizEngine (namespace)
 │   ├── EmissiveFactor, Alpha (AlphaMode), AlphaCutoff, DoubleSided
 │   ├── BaseColorTexture, MetallicRoughnessTexture, NormalTexture
 │   ├── OcclusionTexture, EmissiveTexture
+│   ├── BindAlpha(shader), IsTransparent(), GetCutoff() [Ch52b]
 │   └── Has*Texture() helpers
 │
 ├── DirectionalLight (struct, component) [Ch52]
-│   ├── Direction, Ambient, Diffuse, Specular
+│   ├── Direction, Diffuse
 │   └── GetDirection() → normalized
 │
 ├── PointLight (struct, component) [Ch52]
-│   ├── Ambient, Diffuse, Specular — the position is in the Transform [Ch52]
+│   ├── Diffuse — the position is in the Transform [Ch52]
 │   ├── Constant, Linear, Quadratic attenuation
 │   └── Range, GetRange()              [Ch46] — 0 = computed from the attenuation
 │
@@ -360,6 +362,7 @@ VizEngine (namespace)
 │   │   ├── SetAlbedo/Metallic/Roughness/AO/Alpha()
 │   │   ├── SetAlbedoTexture/NormalTexture/MetallicRoughnessTexture/AOTexture/EmissiveTexture()
 │   │   ├── SetEmissiveFactor() [Ch42b]
+│   │   ├── SetAlphaCutoff() [Ch52b]
 │   │   ├── SetIrradianceMap/PrefilteredMap/BRDFLUT()
 │   │   ├── SetUseIBL(), SetLowerHemisphereColor/Intensity()
 │   │   └── SetShadowMap()
@@ -724,6 +727,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
 | EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
 | MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
+| Alpha mask and blend, discard, back-face culling, double-sided surfaces, vertex colors | [52b Finishing the Material](52b_FinishingTheMaterial.md) |
 
 ---
 
