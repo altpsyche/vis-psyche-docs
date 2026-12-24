@@ -232,7 +232,7 @@ namespace VizEngine
 > Note how `Render()` uses `renderer.Draw()` with `mesh->GetVertexArray()` and `mesh->GetIndexBuffer()`. This connects the Mesh, Renderer, and Scene classes.
 
 > [!WARNING]
-> `unlit.shader` always samples a texture. When none is bound, OpenGL returns black, and black times any color is black. So give every object a texture. The next step does this with a default texture.
+> `unlit.shader` always samples a texture. When none is bound, OpenGL returns black, and black times any color is black. So give every object a texture. The next step does this, with the marble for every object that has none of its own.
 
 ---
 
@@ -262,7 +262,35 @@ In the `VIZENGINE_HEADERS` section (Core headers subsection), add:
 
 ## Step 5: Build a Scene in Application.cpp
 
-A ground plane, a pyramid, and a cube replace the single cube. `Scene::Render()` replaces the uniform and draw calls in the main loop.
+A ground plane, a pyramid, and a cube replace the single cube. Each of them gets its own texture: marble, damask and wicker. Damask is a cloth with a woven pattern. Download the two new ones from the folder of your project:
+
+```bash
+# Windows (PowerShell)
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
+
+# Linux
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_baseColor.jpg,ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg}"
+```
+
+`curl` downloads each file in the braces and puts its name in place of `#1`.
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+     COMMAND ${CMAKE_COMMAND} -E copy_directory
+         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF"
+         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ClearcoatWicker/glTF"
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/AlphaBlendModeTest/glTF"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/AlphaBlendModeTest/glTF"
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
+     VERBATIM
+ )
+```
+
+Now build the scene. `Scene::Render()` replaces the uniform and draw calls in the main loop.
 
 **Update `VizEngine/src/VizEngine/Application.cpp`:**
 
@@ -281,39 +309,43 @@ A ground plane, a pyramid, and a cube replace the single cube. `Scene::Render()`
 -        Transform cubeTransform;
 -        cubeTransform.Scale = glm::vec3(2.0f);
 +        // Create shared meshes
-+        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f);
++        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f, 5.0f);  // The texture repeats 5 times
 +        std::shared_ptr<Mesh> pyramidMesh = Mesh::CreatePyramid();
 +        std::shared_ptr<Mesh> cubeMesh = Mesh::CreateCube();
++
++        // Load the textures
++        auto marbleTexture = std::make_shared<Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg");
++        auto damaskTexture = std::make_shared<Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg");
++        auto wickerTexture = std::make_shared<Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 +
 +        // Build the scene
 +        Scene scene;
 +
 +        auto& ground = scene.Add(planeMesh, "Ground");
 +        ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
-+        ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
++        ground.TexturePtr = marbleTexture;
 +
 +        auto& pyramid = scene.Add(pyramidMesh, "Pyramid");
-+        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
++        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
 +        pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-+        pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
++        pyramid.TexturePtr = damaskTexture;
 +
 +        auto& cube = scene.Add(cubeMesh, "Cube");
 +        cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 +        cube.ObjectTransform.Scale = glm::vec3(2.0f);
-+        cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
++        cube.TexturePtr = wickerTexture;
 
          // Create the camera: above the scene, 10 units in front of it, looking slightly down
 ...
          Shader shader("resources/shaders/unlit.shader");
 
 -        // Load the texture
--        Texture texture("resources/textures/uvchecker.png");
-+        // Load the default texture and give it to every object without one
-+        auto defaultTexture = std::make_shared<Texture>("resources/textures/uvchecker.png");
+-        Texture texture("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
++        // Give the marble to every object without a texture
 +        for (auto& obj : scene)
 +        {
 +            if (!obj.TexturePtr)
-+                obj.TexturePtr = defaultTexture;
++                obj.TexturePtr = marbleTexture;
 +        }
 
          Renderer renderer;
@@ -368,7 +400,7 @@ cd build/bin
 cd ../..
 ```
 
-A blue pyramid and an orange cube turn above a dark ground plane.
+A pyramid of black damask with a copper pattern and a cube of wicker turn on a marble floor.
 
 ---
 

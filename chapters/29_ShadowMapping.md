@@ -48,25 +48,22 @@ This chapter builds on **Chapter 27's framebuffers** and uses the texture config
 
 ### Two-Pass Rendering Workflow
 
+```mermaid
+flowchart TD
+    subgraph pass1["Pass 1: light"]
+        matrix["ComputeLightSpaceMatrix()"] --> bind["Bind m_ShadowMapFramebuffer and clear its depth"]
+        bind --> depth["Draw the scene with m_ShadowDepthShader"]
+    end
+    subgraph pass2["Pass 2: camera"]
+        lit["Draw the scene with m_DefaultLitShader"] --> compare{"CalculateShadow(): is something closer to the light?"}
+        compare -->|yes| shadow["Ambient light only"]
+        compare -->|no| full["Ambient, diffuse and specular light"]
+    end
+    depth --> map[("m_ShadowMapDepth")]
+    map --> compare
 ```
-Pass 1: Render from Light (Depth Pass)
-├── Bind shadow map framebuffer
-├── Use shadow depth shader
-├── Set light-space matrices (view + projection)
-├── Render scene → outputs depth values
-└── Unbind framebuffer
 
-Pass 2: Render from Camera (Shading Pass)
-├── Bind default framebuffer (screen)
-├── Use lit shader
-├── Bind shadow map as texture
-├── For each fragment:
-│   ├── Transform position to light space
-│   ├── Sample shadow map depth
-│   ├── Compare fragment depth to shadow map
-│   └── Apply shadow (0.0 = lit, 1.0 = shadowed)
-└── Render scene with shadows
-```
+Pass 1 writes only depth. Pass 2 runs `CalculateShadow()` for each fragment, which compares the distance to the light with the depth stored in `m_ShadowMapDepth`.
 
 ### Light-Space Transformation
 
@@ -433,7 +430,7 @@ Load the shader in `OnCreate()`.
  		// =========================================================================
  		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
 +		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
- 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+ 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ```
 
 ---
@@ -584,6 +581,12 @@ Update `OnRender()` so the shadow pass runs first.
 
 Everything after these lines stays: the offscreen pass and the screen pass from Chapter 27 both draw with the lit shader, so both show the shadows. The screen pass sets the viewport back to the window size, which this chapter needs too, because `m_ShadowMapFramebuffer->Bind()` changed it.
 
+| Before (Chapter 28) | After this step |
+|---|---|
+| ![Cube, duck and pyramid on the ground without shadows](../images/29-no-shadows.png) | ![The same view with shadows: each object darkens the ground next to it, and the head of the duck darkens its back](../images/29-shadows.png) |
+
+Build and run now to see the first shadows. Each object darkens the ground next to it, and the head of the duck throws a shadow on its back.
+
 > [!IMPORTANT]
 > **Texture slot management**: The object texture uses slot 0 (`u_MainTex`). The shadow map uses slot 1 (`u_ShadowMap`). Ensure these don't conflict.
 
@@ -617,6 +620,12 @@ For better quality, use OpenGL's built-in polygon offset during the depth pass.
 > - `units`: Constant offset (4.0 - 8.0 typical)
 > 
 > Start with (2.0, 4.0). If shadow acne persists, increase both. If peter panning occurs, decrease them.
+
+| Without any bias | After this step |
+|---|---|
+| ![Shadow acne: the duck, the cube and the ground are covered with dark lines and dots](../images/29-acne.png) | ![The same view without acne: all lit surfaces are clean](../images/29-acne-fixed.png) |
+
+The left picture shows shadow acne on every surface that the light reaches. It needs a temporary change: `bias` set to `0.0` in `CalculateShadow()`, and no polygon offset. The right picture shows this step, with the slope-scaled bias and the polygon offset.
 
 ---
 
@@ -662,6 +671,12 @@ For better quality, use OpenGL's built-in polygon offset during the depth pass.
 
 > [!NOTE]
 > **PCF Tradeoff**: 3×3 kernel = 9 samples per fragment. Larger kernels (5×5, 7×7) give softer shadows but cost more performance. For real-time applications, 3×3 is a good balance.
+
+| One sample (Step 6) | PCF with 9 samples |
+|---|---|
+| ![Close view of the shadow on the back of the duck: the edge is hard and jagged](../images/29-hard-edge.png) | ![The same edge with PCF: small steps from dark to bright](../images/29-pcf.png) |
+
+This is the edge of the shadow on the back of the duck, seen from very close. With one sample it is hard and jagged. With PCF it changes from dark to bright in small steps.
 
 ---
 
@@ -722,6 +737,10 @@ Add an F3 toggle to the key handler in `OnEvent()`.
 
 > [!TIP]
 > The preview is red, because a depth texture has only one channel and ImGui shows it as red. Dark areas are near the light, bright areas are far from it, and full red (1.0) means nothing was drawn there. This visualization helps debug shadow coverage and resolution issues.
+
+![Sandbox with the Shadow Map Debug panel: a dark red square with three small shapes on a bright red background](../images/29-shadow-map.png)
+
+The panel shows the scene as the light sees it. The large dark square is the ground, and the three small shapes on it are the cube, the duck and the pyramid. The bright red area around it is empty.
 
 ---
 

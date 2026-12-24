@@ -282,16 +282,37 @@ shader.SetInt("u_Texture2", 1);
 
 ## Step 8: Add a Texture File
 
-We use a UV checker image. Every cell looks different, so a wrong UV coordinate is easy to spot.
+The Khronos Group publishes a collection of free [sample models](https://github.com/KhronosGroup/glTF-Sample-Assets) for testing renderers. We load whole models from it in Part V. Until then, we borrow their textures. The first one is a wicker weave. Download it from the folder of your project:
 
-1. Create the folder `VizEngine/src/resources/textures`
-2. Download [uvchecker.png](https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/uvchecker.png) from the engine repository, where it is in `VizEngine/src/resources/textures`
-3. Save it as `VizEngine/src/resources/textures/uvchecker.png`
+```bash
+# Windows (PowerShell)
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/ClearcoatWicker/glTF/wicker_basecolor.png
 
-> [!TIP]
-> Any other PNG image works too, if you save it under the same name.
+# Linux
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/ClearcoatWicker/glTF/wicker_basecolor.png
+```
 
-The build from Chapter 10 copies the whole `resources` folder, so there is nothing to change in CMake.
+`--create-dirs` makes the folders that do not exist yet.
+
+> [!NOTE]
+> Later chapters use more files from this collection, and show the command each time. You can instead add the whole repository as a submodule now, at the same path. Then you already have every file, but it is a very large download:
+>
+> `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
+
+The program looks for files next to the executable, so the build must copy the texture there, as it does with the resources.
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources"
+         "${SANDBOX_OUTPUT_DIR}/resources"
++    # Copy glTF sample assets (only the ones we use, to save space)
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ClearcoatWicker/glTF"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ClearcoatWicker/glTF"
+     VERBATIM
+ )
+```
 
 ---
 
@@ -332,7 +353,7 @@ The fragment shader now samples the texture and multiplies it with the two color
          Shader shader("resources/shaders/unlit.shader");
 
 +        // Load the texture
-+        Texture texture("resources/textures/uvchecker.png");
++        Texture texture("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 +
          // Main loop
          while (!window.WindowShouldClose())
@@ -365,7 +386,7 @@ cd build/bin
 cd ../..
 ```
 
-The quad shows the checker image, tinted by the four corner colors.
+The quad shows the wicker weave, tinted by the four corner colors.
 
 ---
 
@@ -373,6 +394,8 @@ The quad shows the checker image, tinted by the four corner colors.
 
 ```
 VizEngine/
+├── assets/
+│   └── gltf-samples/       # NEW
 ├── vendor/
 │   ├── glfw/
 │   ├── glm/
@@ -382,10 +405,8 @@ VizEngine/
 │       └── stb_image.cpp
 └── src/
     ├── resources/
-    │   ├── shaders/
-    │   │   └── unlit.shader
-    │   └── textures/       # NEW
-    │       └── uvchecker.png
+    │   └── shaders/
+    │       └── unlit.shader
     └── VizEngine/OpenGL/
         ├── Texture.cpp     # NEW
         └── Texture.h       # NEW

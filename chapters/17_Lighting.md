@@ -248,7 +248,7 @@ The light and the camera position are the same for every object, so we set them 
 +        light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
 +        light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
 
-         // Load the default texture and give it to every object without one
+         // Give the marble to every object without a texture
 ...
                  scene[i].ObjectTransform.Rotation.y += 0.5f * deltaTime;
 
@@ -290,6 +290,12 @@ cd ../..
 
 The sides of the cube and the pyramid now have different brightness, and it changes as they turn. Move the **Roughness** slider in the Inspector to change the highlight.
 
+| Before (Chapter 16) | After |
+|---|---|
+| ![Cube and pyramid without lighting: all sides of each object are equally bright](../images/17-unlit.png) | ![The same view with lighting: each side of the cube and the pyramid has a different brightness](../images/17-lit.png) |
+
+Both pictures show the same scene from the same place. On the left, all sides of an object have the same brightness. On the right, the top of the cube is the brightest, and the side that faces away from the light is dark.
+
 ---
 
 ## Roughness Values
@@ -302,6 +308,12 @@ The sides of the cube and the pyramid now have different brightness, and it chan
 | 0.0 | 256 | Small, sharp highlight |
 
 `SceneObject::Roughness` starts at `0.5f`. Adjust per object for the desired look.
+
+| Roughness 0.0 | Roughness 0.6 |
+|---|---|
+| ![Top of the cube with a small bright highlight, next to the Inspector with Roughness at 0.000](../images/17-roughness-low.png) | ![The same view with Roughness at 0.600: the highlight covers most of the top of the cube](../images/17-roughness-high.png) |
+
+A smooth cube has a small highlight, and a rough one has a wide highlight. The camera is behind the cube here and looks down, because the light reflects in that direction.
 
 ---
 

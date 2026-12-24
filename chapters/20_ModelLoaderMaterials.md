@@ -456,7 +456,7 @@ Each glTF primitive carries a `material` index (-1 means none). After pushing th
          }
 ```
 
-A mesh without a texture gets the default texture, as before.
+A mesh without a texture gets the marble, as before.
 
 ---
 

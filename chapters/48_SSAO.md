@@ -1046,7 +1046,7 @@ cd ../..
 
 ### Check it
 
-1. **Look at the SSAO panel.** The preview is red where the surface is open and dark where the cube stands on the ground, under the pyramid, and in the folds of the duck. The texture has one channel, so it shows as red.
+1. **Look at the SSAO panel.** The preview is red where the surface is open and dark where the cube and the pyramid stand on the ground, and in the folds of the duck. The texture has one channel, so it shows as red.
 2. **Toggle Enable SSAO** and watch the ground around the cube. The change is small in the sun and clearer in the shadow, where ambient light matters more.
 3. **Raise IBL Intensity** in the **IBL** panel. There is more ambient light now, so the effect is stronger.
 4. **Turn Blur off.** The 4x4 pattern shows up in the preview.

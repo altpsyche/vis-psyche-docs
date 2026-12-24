@@ -148,7 +148,7 @@ namespace VizEngine
         // Factory methods
         static std::unique_ptr<Mesh> CreatePyramid();
         static std::unique_ptr<Mesh> CreateCube();
-        static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f);
+        static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f, float uvRepeat = 1.0f);
 
     private:
         std::unique_ptr<VertexArray> m_VertexArray;
@@ -271,15 +271,16 @@ namespace VizEngine
         return std::make_unique<Mesh>(vertices, indices);
     }
 
-    std::unique_ptr<Mesh> Mesh::CreatePlane(float size)
+    std::unique_ptr<Mesh> Mesh::CreatePlane(float size, float uvRepeat)
     {
         float half = size / 2.0f;
+        // UVs above 1 repeat the texture (GL_REPEAT, Chapter 11), so it stays sharp on a large plane
         // U grows towards -X. Seen from above, with +Z at the top, that is left to right
         std::vector<Vertex> vertices = {
-            {{-half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 0}},
+            {{-half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {uvRepeat, 0}},
             {{ half, 0.0f, -half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 0}},
-            {{ half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, 1}},
-            {{-half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {1, 1}},
+            {{ half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {0, uvRepeat}},
+            {{-half, 0.0f,  half, 1.0f}, {0, 1, 0}, {1, 1, 1, 1}, {uvRepeat, uvRepeat}},
         };
         // Counter-clockwise when seen from above
         std::vector<unsigned int> indices = { 0, 3, 2, 2, 1, 0 };
@@ -436,7 +437,7 @@ namespace VizEngine
         Shader shader("resources/shaders/unlit.shader");
 
         // Load the texture
-        Texture texture("resources/textures/uvchecker.png");
+        Texture texture("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 
         Renderer renderer;
         float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };
@@ -493,7 +494,7 @@ cd build/bin
 cd ../..
 ```
 
-A cube with the checker image on each face turns in the middle of the window.
+A cube of wicker turns in the middle of the window.
 
 ---
 

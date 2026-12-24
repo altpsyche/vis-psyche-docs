@@ -623,7 +623,7 @@ glTF allows index buffers to use three different integer widths: `uint8` for sma
  #include "GUI/UIManager.h"
 ...
          cube.ObjectTransform.Scale = glm::vec3(2.0f);
-         cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
+         cube.TexturePtr = wickerTexture;
 +
 +        // Load a glTF model and add each of its meshes to the scene
 +        auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
@@ -666,7 +666,7 @@ cd build/bin
 cd ../..
 ```
 
-The duck stands between the camera and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It still shows the default checker texture. Chapter 20 will replace that with the glTF material.
+The duck stands between the camera and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is made of marble, because it has no texture of its own yet. Chapter 20 will replace that with the glTF material.
 
 ---
 

@@ -43,7 +43,14 @@ public:
 		// =========================================================================
 		m_PyramidMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePyramid().release());
 		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
-		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f).release());
+		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f, 5.0f).release());
+
+		// =========================================================================
+		// Load Texture Sets
+		// =========================================================================
+		m_Marble.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg");
+		m_Damask.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg");
+		m_Wicker.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 
 		// =========================================================================
 		// Build Scene
@@ -51,19 +58,19 @@ public:
 		// Add a ground plane
 		auto& ground = m_Scene.Add(m_PlaneMesh, "Ground");
 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
-		ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
+		ground.TexturePtr = m_Marble.BaseColorTexture;
 
 		// Add a pyramid
 		auto& pyramid = m_Scene.Add(m_PyramidMesh, "Pyramid");
-		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
+		pyramid.ObjectTransform.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
 		pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-		pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
+		pyramid.TexturePtr = m_Damask.BaseColorTexture;
 
 		// Add a cube
 		auto& cube = m_Scene.Add(m_CubeMesh, "Cube");
 		cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
-		cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
+		cube.TexturePtr = m_Wicker.BaseColorTexture;
 
 		// =========================================================================
 		// Load glTF Model
@@ -127,7 +134,7 @@ public:
 		// Load Assets
 		// =========================================================================
 		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
-		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+		m_DefaultTexture = m_Marble.BaseColorTexture;
 
 		// Assign default texture to basic objects (created before this point)
 		for (size_t i = 0; i < m_Scene.Size(); i++)
@@ -267,16 +274,14 @@ public:
 		{
 			auto& newObj = m_Scene.Add(m_PyramidMesh, "Pyramid " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-			newObj.Color = glm::vec4(0.5f, 0.5f, 0.9f, 1.0f);
-			newObj.TexturePtr = m_DefaultTexture;
+			newObj.TexturePtr = m_Damask.BaseColorTexture;
 		}
 		uiManager.SameLine();
 		if (uiManager.Button("Add Cube"))
 		{
 			auto& newObj = m_Scene.Add(m_CubeMesh, "Cube " + std::to_string(m_NextObjectID++));
 			newObj.ObjectTransform.Scale = glm::vec3(2.0f);
-			newObj.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
-			newObj.TexturePtr = m_DefaultTexture;
+			newObj.TexturePtr = m_Wicker.BaseColorTexture;
 		}
 		if (m_DuckMesh)
 		{
@@ -343,6 +348,9 @@ private:
 	// Assets
 	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
+	VizEngine::Material m_Marble;
+	VizEngine::Material m_Damask;
+	VizEngine::Material m_Wicker;
 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
 	std::shared_ptr<VizEngine::Mesh> m_CubeMesh;
 	std::shared_ptr<VizEngine::Mesh> m_PlaneMesh;

@@ -161,7 +161,7 @@ Replace the raw OpenGL calls in the main loop.
  #include "OpenGL/VertexArray.h"
  #include "OpenGL/VertexBuffer.h"
 ...
-         Texture texture("resources/textures/uvchecker.png");
+         Texture texture("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 
 +        Renderer renderer;
 +        float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f };

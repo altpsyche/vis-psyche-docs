@@ -2010,7 +2010,7 @@ Remove the setup of the passes that moved. The new block starts after the materi
 -		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
 -		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
  		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
- 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+ 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ...
  		{
  			VP_INFO("Framebuffer created successfully: {}x{}", fbWidth, fbHeight);
@@ -2253,7 +2253,7 @@ All helpers that drew the scene now live in the engine:
 - `CreateBloom()`
 - `ComputeLightSpaceMatrix()`
 
-Only `SetupInstancingDemo()` and `CreateBumpNormalMap()` stay.
+Only `LoadTextureSet()`, `ApplyMaterial()` and `SetupInstancingDemo()` stay.
 
 ### OnEvent — Delegate Resize
 
@@ -2478,28 +2478,24 @@ The bloom and color grading settings follow the same pattern:
  		}
 ```
 
-One control needs a new idea. The renderer uses the normal map of an object if it has one, so there is no switch for it. A **flat** normal map, where every pixel is `(0, 0, 1)`, does the same job: it leaves the normal as it is. The checkbox swaps the two maps in the scene:
+One control needs a new idea. The renderer uses the normal map of an object if it has one, so there is no switch for it. The checkbox changes the scene instead. It looks for objects that use one of our texture sets, and takes their normal map away or gives it back:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
- 		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
- 		m_BumpNormalMap = CreateBumpNormalMap(1024, 16);
-+		m_FlatNormalMap = CreateBumpNormalMap(1, 0);  // One pixel, no bumps
-
- 		// =========================================================================
-...
  		if (uiManager.CollapsingHeader("Normal Mapping (Ch 34)"))
  		{
 -			uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps);
 +			if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
 +			{
-+				// The renderer draws what the scene says, so swap the maps in the scene
-+				auto from = m_EnableNormalMaps ? m_FlatNormalMap : m_BumpNormalMap;
-+				auto to = m_EnableNormalMaps ? m_BumpNormalMap : m_FlatNormalMap;
++				// The renderer draws what the scene says, so change the scene
 +				for (auto& obj : m_Scene)
 +				{
-+					if (obj.NormalTexturePtr == from) obj.NormalTexturePtr = to;
++					for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
++					{
++						if (obj.TexturePtr == material->BaseColorTexture)
++							obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
++					}
 +				}
 +			}
  		}
@@ -2514,11 +2510,6 @@ One control needs a new idea. The renderer uses the normal map of an object if i
 +			m_SceneRenderer->OnImGuiDebug();
 +		}
  	}
-...
- 	bool m_EnableNormalMaps = true;
- 	std::shared_ptr<VizEngine::Texture> m_BumpNormalMap;
-+	std::shared_ptr<VizEngine::Texture> m_FlatNormalMap;
- 	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 ```
 
 ### Member Variables
@@ -2538,7 +2529,7 @@ One control needs a new idea. The renderer uses the normal map of an object if i
  	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 -	std::shared_ptr<VizEngine::Shader> m_OutlineShader;
  	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
- 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
+ 	VizEngine::Material m_Marble;
 ...
  	bool m_ShowFramebufferTexture = true;
 

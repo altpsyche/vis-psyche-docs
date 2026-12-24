@@ -533,13 +533,13 @@ Add the member variables, and load the outline shader in `OnCreate()`. `m_Select
  		m_DefaultLitShader = std::make_shared<VizEngine::Shader>("resources/shaders/defaultlit.shader");
  		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
 +		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
- 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+ 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ...
  	// Assets
  	std::shared_ptr<VizEngine::Shader> m_DefaultLitShader;
 +	std::shared_ptr<VizEngine::Shader> m_OutlineShader;
  	std::shared_ptr<VizEngine::Texture> m_DefaultTexture;
- 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
+ 	VizEngine::Material m_Marble;
 ...
  	std::unique_ptr<VizEngine::Skybox> m_Skybox;
  	bool m_ShowSkybox = true;

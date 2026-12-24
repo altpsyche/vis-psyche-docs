@@ -224,7 +224,7 @@ Transparency is controlled through `SceneObject::Color.a`. No extra infrastructu
  		// =========================================================================
 ```
 
-The glass needs its own texture. A few lines below, `OnCreate()` gives the checker pattern to every object that has none, and a checkered glass is hard to see through. The shader multiplies the texture with the object color. White does not change the color, so the pane is plain blue. One pixel is enough, and the constructor from Chapter 20 creates it from memory.
+The glass needs its own texture. A few lines below, `OnCreate()` gives the marble to every object that has none, and nobody can see through marble veins. The shader multiplies the texture with the object color. White does not change the color, so the pane is plain blue. One pixel is enough, and the constructor from Chapter 20 creates it from memory.
 
 `OnUpdate()` turns every object except the ground. The pane is wide and thin, so it would show only its edge twice per turn. Keep it still:
 

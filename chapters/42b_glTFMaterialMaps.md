@@ -601,29 +601,133 @@ It is a drag control and not a color picker, because the values may go above 1. 
 
 ---
 
-## Step 6: Add the Water Bottle
+## Step 6: Complete the Texture Sets
 
-The duck has a single texture, so it cannot show the new maps. The Water Bottle from the [glTF sample repository](https://github.com/KhronosGroup/glTF-Sample-Assets) uses all five. It is one file of 9 MB with one mesh, and it is in the public domain (CC0).
-
-If you added the whole sample repository as a submodule in **Chapter 18**, you already have it. Otherwise download it, from the folder of your project:
+Our marble, damask, wicker and gold have a third file each, with roughness in G and metalness in B. The red channel is free, so many artists store the occlusion there. Then one file serves as metallic-roughness map and as occlusion map. It is called an **ORM map**. Download the four files:
 
 ```bash
 # Windows (PowerShell)
-mkdir VizEngine\assets\gltf-samples\Models\WaterBottle\glTF-Binary
-curl.exe -L -o VizEngine\assets\gltf-samples\Models\WaterBottle\glTF-Binary\WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
 
 # Linux
-mkdir -p VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary
-curl -L -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg,ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg,ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png,IridescentDishWithOlives/glTF/goldleaf_orm.png}"
 ```
 
-The build copies only the duck so far:
+A set is a material like the ones from a glTF file. So one function loads a set into a `Material`, and `ApplyMaterial()` copies it to an object:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// Load Texture Sets
+ 		// =========================================================================
+-		m_Marble.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg");
+-		m_Damask.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg");
+-		m_Wicker.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
+-		m_Gold.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png");
+-
+-		m_Marble.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_normal.jpg");
+-		m_Damask.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_normal.jpg");
+-		m_Wicker.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_normal.png");
+-		m_Gold.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_nrm.png");
++		// The maps of a set belong together: every bump is where its color is.
++		// The last file of a set holds roughness in G, metalness in B and, for some sets, occlusion in R
++		m_Marble = LoadTextureSet("AlphaBlendModeTest/glTF/MatBed_baseColor.jpg",
++			"AlphaBlendModeTest/glTF/MatBed_normal.jpg",
++			"AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg");
++		m_Damask = LoadTextureSet("ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg",
++			"ChairDamaskPurplegold/glTF/chair_damask_normal.jpg",
++			"ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg");
++		m_Damask.OcclusionTexture = nullptr;  // The red channel of this file is empty
++		m_Wicker = LoadTextureSet("ClearcoatWicker/glTF/wicker_basecolor.png",
++			"ClearcoatWicker/glTF/wicker_normal.png",
++			"ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png");
++		m_Gold = LoadTextureSet("IridescentDishWithOlives/glTF/goldleaf_col.png",
++			"IridescentDishWithOlives/glTF/goldleaf_nrm.png",
++			"IridescentDishWithOlives/glTF/goldleaf_orm.png");
++		m_Gold.OcclusionTexture = nullptr;  // Holds the shadows of the olives in that model
+
+ 		// =========================================================================
+...
+-		ground.TexturePtr = m_Marble.BaseColorTexture;
+-		ground.NormalTexturePtr = m_Marble.NormalTexture;
++		ApplyMaterial(ground, m_Marble);
+
+ 		// Add a pyramid
+...
+-		pyramid.TexturePtr = m_Damask.BaseColorTexture;
+-		pyramid.NormalTexturePtr = m_Damask.NormalTexture;
++		ApplyMaterial(pyramid, m_Damask);
+
+ 		// Add a cube
+...
+-		cube.TexturePtr = m_Wicker.BaseColorTexture;
+-		cube.NormalTexturePtr = m_Wicker.NormalTexture;
++		ApplyMaterial(cube, m_Wicker);
+
+ 		// =========================================================================
+...
+-		sphere.TexturePtr = m_Gold.BaseColorTexture;
+-		sphere.NormalTexturePtr = m_Gold.NormalTexture;
++		ApplyMaterial(sphere, m_Gold);
+
+ 		// Add a transparent glass pane
+...
+-			newObj.TexturePtr = m_Damask.BaseColorTexture;
++			ApplyMaterial(newObj, m_Damask);
+...
+-			newObj.TexturePtr = m_Wicker.BaseColorTexture;
++			ApplyMaterial(newObj, m_Wicker);
+...
+ 	// =========================================================================
+ 	// Helpers
+ 	// =========================================================================
++	// Load a set of maps from the glTF sample models
++	static VizEngine::Material LoadTextureSet(const std::string& color, const std::string& normal, const std::string& orm)
++	{
++		const std::string folder = "assets/gltf-samples/Models/";
++
++		VizEngine::Material material;
++		material.BaseColorTexture = std::make_shared<VizEngine::Texture>(folder + color);
++		material.NormalTexture = std::make_shared<VizEngine::Texture>(folder + normal);
++		material.MetallicRoughnessTexture = std::make_shared<VizEngine::Texture>(folder + orm);
++		material.OcclusionTexture = material.MetallicRoughnessTexture;
++
++		// The maps scale these factors, so 1 keeps the values of the maps
++		material.Roughness = 1.0f;
++		material.Metallic = 1.0f;
++		return material;
++	}
++
+ 	// Copy everything a glTF material holds to an object
+```
+
+Now the gold sphere is metal and reflects the sky. Until this step it was only yellow. The copper pattern on the pyramid is metal too, and the black cloth around it is not. One map decides this for each pixel.
+
+Two sets get no occlusion map. In the file of the damask, the red channel is empty. Read as occlusion, 0 means that no ambient light arrives, and the pyramid would be black in the shadow.
+
+The gold comes from a model of a dish with olives. Its occlusion map holds the dark spots where the olives touch the dish. They make no sense on a sphere, so we leave this map out. Occlusion maps are often made for one model, while the other maps of a set can go anywhere.
+
+---
+
+## Step 7: Add the Water Bottle
+
+Our texture sets have no emissive map. The Water Bottle from the [glTF sample repository](https://github.com/KhronosGroup/glTF-Sample-Assets) uses all five. It is one file of 9 MB with one mesh, and it is in the public domain (CC0).
+
+If you added the whole sample repository as a submodule in **Chapter 11**, you already have it. Otherwise download it, from the folder of your project:
+
+```bash
+# Windows (PowerShell)
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+
+# Linux
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/WaterBottle/glTF-Binary/WaterBottle.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb
+```
+
+The build must copy it too:
 
 **Update `Sandbox/CMakeLists.txt`:**
 
 ```diff
--    # Copy glTF sample assets (only Duck for now to save space)
-+    # Copy glTF sample assets (only the models we use, to save space)
      COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
      COMMAND ${CMAKE_COMMAND} -E copy
          "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"

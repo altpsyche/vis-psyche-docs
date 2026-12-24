@@ -406,8 +406,8 @@ The demo creates a dedicated cube mesh, generates a 10x10 grid of transform matr
 +		VP_INFO("Instancing demo ready: {} instances ({}x{} grid)", m_InstanceCount, gridSize, gridSize);
 +	}
 +
- 	// Generate a normal map: a grid of round bumps
- 	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
+ 	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
+ 	{
 ...
  	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 
@@ -449,7 +449,7 @@ Load the shader in `OnCreate()`, and call `SetupInstancingDemo()` at its end:
  		m_ShadowDepthShader = std::make_shared<VizEngine::Shader>("resources/shaders/shadow_depth.shader");
  		m_OutlineShader = std::make_shared<VizEngine::Shader>("resources/shaders/outline.shader");
 +		m_InstancedShader = std::make_shared<VizEngine::Shader>("resources/shaders/instanced.shader");
- 		m_DefaultTexture = std::make_shared<VizEngine::Texture>("resources/textures/uvchecker.png");
+ 		m_DefaultTexture = m_Marble.BaseColorTexture;
 ...
  			VP_INFO("Skybox ready!");
  		}

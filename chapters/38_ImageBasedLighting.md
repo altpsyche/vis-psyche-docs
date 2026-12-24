@@ -1160,7 +1160,6 @@ Add the new members:
 ```diff
  #include <algorithm>
 +#include <chrono>
- #include <cmath>
  #include <cstdint>
 ...
  	bool m_ShowSkybox = true;

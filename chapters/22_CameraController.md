@@ -110,26 +110,31 @@ namespace VizEngine
         ErrorHandling::HandleErrors();
 
         // Create shared meshes
-        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f);
+        std::shared_ptr<Mesh> planeMesh = Mesh::CreatePlane(20.0f, 5.0f);  // The texture repeats 5 times
         std::shared_ptr<Mesh> pyramidMesh = Mesh::CreatePyramid();
         std::shared_ptr<Mesh> cubeMesh = Mesh::CreateCube();
+
+        // Load the textures
+        auto marbleTexture = std::make_shared<Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg");
+        auto damaskTexture = std::make_shared<Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg");
+        auto wickerTexture = std::make_shared<Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
 
         // Build the scene
         Scene scene;
 
         auto& ground = scene.Add(planeMesh, "Ground");
         ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
-        ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
+        ground.TexturePtr = marbleTexture;
 
         auto& pyramid = scene.Add(pyramidMesh, "Pyramid");
-        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, 0.0f, 0.0f);
+        pyramid.ObjectTransform.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
         pyramid.ObjectTransform.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
-        pyramid.Color = glm::vec4(0.3f, 0.5f, 0.9f, 1.0f);
+        pyramid.TexturePtr = damaskTexture;
 
         auto& cube = scene.Add(cubeMesh, "Cube");
         cube.ObjectTransform.Position = glm::vec3(3.0f, 0.0f, 0.0f);
         cube.ObjectTransform.Scale = glm::vec3(2.0f);
-        cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
+        cube.TexturePtr = wickerTexture;
 
         // Load a glTF model and add each of its meshes to the scene
         auto duck = Model::LoadFromFile("assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb");
@@ -168,12 +173,11 @@ namespace VizEngine
         light.Diffuse = glm::vec3(0.8f, 0.8f, 0.75f);
         light.Specular = glm::vec3(1.0f, 1.0f, 0.95f);
 
-        // Load the default texture and give it to every object without one
-        auto defaultTexture = std::make_shared<Texture>("resources/textures/uvchecker.png");
+        // Give the marble to every object without a texture
         for (auto& obj : scene)
         {
             if (!obj.TexturePtr)
-                obj.TexturePtr = defaultTexture;
+                obj.TexturePtr = marbleTexture;
         }
 
         Renderer renderer;

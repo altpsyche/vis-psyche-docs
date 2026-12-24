@@ -1158,6 +1158,7 @@ Four lights are not enough to see a difference. We add up to 1024 small ones, sp
 
  #include <algorithm>
  #include <chrono>
++#include <cmath>
 ...
  			m_SceneRenderer->SetDirectionalLight(m_Light);
  		}

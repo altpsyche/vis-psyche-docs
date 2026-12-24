@@ -53,8 +53,6 @@ DOWNLOADS = {
     ],
     "11": [
         ("VizEngine/vendor/stb_image/stb_image.h", "VizEngine/vendor/stb_image/stb_image.h"),
-        ("VizEngine/src/resources/textures/uvchecker.png",
-         "VizEngine/src/resources/textures/uvchecker.png"),
     ],
 }
 
@@ -559,7 +557,12 @@ class Replay:
             github = re.match(r"https://github\.com/[^/]+/([^/]+)/raw/[^/]+/(.+)", url)
             path = words[words.index("-o") + 1]
             if github and github[1] in OFFLINE_REPOS:
-                self.take(at, path, Path(OFFLINE_REPOS[github[1]]) / github[2])
+                # {a,b} in the URL means one download each, and #1 in the path is that part
+                braces = re.search(r"\{(.*)\}", github[2])
+                for part in braces[1].split(",") if braces else [""]:
+                    source = github[2].replace(braces[0], part) if braces else github[2]
+                    self.take(at, path.replace("#1", part),
+                              Path(OFFLINE_REPOS[github[1]]) / source)
             else:
                 self.report(at, path, "failed", f"no offline copy of {url}")
         elif name not in ("mkdir", "cd", "cmake", "git", "sudo", "cl") and not name.startswith("."):

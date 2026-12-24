@@ -388,7 +388,7 @@ A curved surface is a good test for tangent frames, because they differ at every
 
 ```diff
          static std::unique_ptr<Mesh> CreateCube();
-         static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f);
+         static std::unique_ptr<Mesh> CreatePlane(float size = 1.0f, float uvRepeat = 1.0f);
 +        static std::unique_ptr<Mesh> CreateSphere(float radius = 1.0f, int segments = 32);
 
      private:
@@ -742,7 +742,7 @@ An object needs a place for its normal map, next to `TexturePtr`:
 
 ### Wiring Normal Texture in the Sandbox
 
-`RenderSingleObject()` binds the normal map and sets the shader flags. Add the members for the demo scene at the same time:
+`RenderSingleObject()` binds the normal map and sets the shader flags. Add the members for the switch and the sphere at the same time:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -765,7 +765,6 @@ An object needs a place for its normal map, next to `TexturePtr`:
 
 +	// Normal mapping
 +	bool m_EnableNormalMaps = true;
-+	std::shared_ptr<VizEngine::Texture> m_BumpNormalMap;
 +	std::shared_ptr<VizEngine::Mesh> m_SphereMesh;
 +
  	// Duck model assets (for spawning)
@@ -797,83 +796,71 @@ Models bring their own normal map, if they have one. Copy it like the base color
 
 ---
 
-## Step 9: A Normal Map to Look At
+## Step 9: Give the Scene Its Normal Maps
 
-The duck has no normal map, so we need another one to see the effect. Normal maps are usually painted or baked in a modelling tool. A regular grid of bumps is simple enough to calculate:
+The duck has no normal map, but our other textures do. An artist makes the maps of a surface together, as a **texture set**. All maps of a set share the same UVs, so every bump is exactly where the color shows it. A normal map from a different set would put bumps where the eye sees none.
 
-**Update `Sandbox/src/SandboxApp.cpp`:**
+Download the normal maps of the marble, the damask and the wicker. We also take a fourth set, gold leaf, for a new sphere:
 
-```diff
- #include <algorithm>
-+#include <cmath>
- #include <cstdint>
- #include <memory>
-...
- 	}
+```bash
+# Windows (PowerShell)
+curl.exe -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
 
-+	// Generate a normal map: a grid of round bumps
-+	std::shared_ptr<VizEngine::Texture> CreateBumpNormalMap(int size, int bumps)
-+	{
-+		std::vector<unsigned char> pixels(static_cast<size_t>(size) * size * 4);
-+
-+		for (int y = 0; y < size; y++)
-+		{
-+			for (int x = 0; x < size; x++)
-+			{
-+				// Position inside the bump cell, from -1 to 1
-+				float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
-+				float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * static_cast<float>(bumps);
-+				float cx = (u - std::floor(u)) * 2.0f - 1.0f;
-+				float cy = (v - std::floor(v)) * 2.0f - 1.0f;
-+
-+				// Flat between the bumps, tilted away from the center on a bump
-+				glm::vec3 normal(0.0f, 0.0f, 1.0f);
-+				float r2 = (cx * cx + cy * cy) / (0.8f * 0.8f);
-+				if (r2 < 1.0f)
-+				{
-+					float tilt = 4.0f * (1.0f - r2);  // Fades out at the edge of the bump
-+					normal = glm::normalize(glm::vec3(cx * tilt, cy * tilt, 1.0f));
-+				}
-+
-+				// [-1,1] -> [0,1] -> byte
-+				size_t i = (static_cast<size_t>(y) * size + x) * 4;
-+				pixels[i + 0] = static_cast<unsigned char>((normal.x * 0.5f + 0.5f) * 255.0f + 0.5f);
-+				pixels[i + 1] = static_cast<unsigned char>((normal.y * 0.5f + 0.5f) * 255.0f + 0.5f);
-+				pixels[i + 2] = static_cast<unsigned char>((normal.z * 0.5f + 0.5f) * 255.0f + 0.5f);
-+				pixels[i + 3] = 255;
-+			}
-+		}
-+
-+		return std::make_shared<VizEngine::Texture>(pixels.data(), size, size, 4);
-+	}
-+
- 	glm::mat4 ComputeLightSpaceMatrix(const VizEngine::DirectionalLight& light)
- 	{
+# Linux
+curl -L --create-dirs -o "VizEngine/assets/gltf-samples/Models/#1" "https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/{AlphaBlendModeTest/glTF/MatBed_normal.jpg,ChairDamaskPurplegold/glTF/chair_damask_normal.jpg,ClearcoatWicker/glTF/wicker_normal.png,IridescentDishWithOlives/glTF/goldleaf_col.png,IridescentDishWithOlives/glTF/goldleaf_nrm.png}"
 ```
 
-A normal on a bump leans away from the center of the bump: to the right on its right side, and up (towards larger V) on its upper side.
+The build copies the folders of the first three sets already. Add the fourth:
 
-Create the sphere mesh and the normal map in `OnCreate()`. Then give the map to the ground, the cube, and a new sphere:
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
+         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/IridescentDishWithOlives/glTF"
++        "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/IridescentDishWithOlives/glTF"
+```
+
+| Color texture | Normal map |
+|---|---|
+| ![Wicker weave with brown strands](../images/34-wicker-color.png) | ![The same weave in light blue: the upper edge of each strand is turquoise, the lower edge is purple](../images/34-wicker-normal.png) |
+
+These are two maps of the wicker set. In the normal map, flat areas have the color `(0.5, 0.5, 1.0)`. More red means that the normal leans to the right, and more green means that it leans up. So the upper edge of a strand is turquoise, and the lower edge is purple.
+
+Create the sphere mesh and load the maps in `OnCreate()`. Then give each object the normal map of its set:
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
  		m_CubeMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateCube().release());
- 		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f).release());
+ 		m_PlaneMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreatePlane(20.0f, 5.0f).release());
 +		m_SphereMesh = std::shared_ptr<VizEngine::Mesh>(VizEngine::Mesh::CreateSphere(1.0f, 32).release());
-+		m_BumpNormalMap = CreateBumpNormalMap(1024, 16);
 
  		// =========================================================================
 ...
- 		ground.ObjectTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
- 		ground.Color = glm::vec4(0.3f, 0.3f, 0.35f, 1.0f);
-+		ground.NormalTexturePtr = m_BumpNormalMap;
+ 		m_Wicker.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png");
++		m_Gold.BaseColorTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png");
++
++		m_Marble.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_normal.jpg");
++		m_Damask.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_normal.jpg");
++		m_Wicker.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_normal.png");
++		m_Gold.NormalTexture = std::make_shared<VizEngine::Texture>("assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_nrm.png");
+
+ 		// =========================================================================
+...
+ 		ground.TexturePtr = m_Marble.BaseColorTexture;
++		ground.NormalTexturePtr = m_Marble.NormalTexture;
 
  		// Add a pyramid
 ...
- 		cube.ObjectTransform.Scale = glm::vec3(2.0f);
- 		cube.Color = glm::vec4(0.9f, 0.5f, 0.3f, 1.0f);
-+		cube.NormalTexturePtr = m_BumpNormalMap;
+ 		pyramid.TexturePtr = m_Damask.BaseColorTexture;
++		pyramid.NormalTexturePtr = m_Damask.NormalTexture;
+
+ 		// Add a cube
+...
+ 		cube.TexturePtr = m_Wicker.BaseColorTexture;
++		cube.NormalTexturePtr = m_Wicker.NormalTexture;
 
  		// =========================================================================
 ...
@@ -882,11 +869,15 @@ Create the sphere mesh and the normal map in `OnCreate()`. Then give the map to 
 +
 +		// Add a sphere
 +		auto& sphere = m_Scene.Add(m_SphereMesh, "Sphere");
-+		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.2f, -4.0f);
-+		sphere.Color = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);
-+		sphere.NormalTexturePtr = m_BumpNormalMap;
++		sphere.ObjectTransform.Position = glm::vec3(-1.5f, 0.0f, -4.0f);
++		sphere.TexturePtr = m_Gold.BaseColorTexture;
++		sphere.NormalTexturePtr = m_Gold.NormalTexture;
 
  		// Add a transparent glass pane
+...
+ 	VizEngine::Material m_Wicker;
++	VizEngine::Material m_Gold;
+ 	std::shared_ptr<VizEngine::Mesh> m_PyramidMesh;
 ```
 
 A checkbox in the **OpenGL Essentials** panel lets us compare:
@@ -923,10 +914,16 @@ cd build/bin
 cd ../..
 ```
 
-1. Ground, cube and sphere are covered with round bumps. The bumps are bright on the side that faces the light. Their outlines stay flat, because the geometry did not change.
-2. Turn off **Enable Normal Maps** in **OpenGL Essentials**. The bumps disappear, and all surfaces are smooth again.
-3. Change the light direction in the **Lighting** panel. The bright sides of the bumps move with the light, on all three objects in the same way.
+1. The strands of the wicker cube look round, and each one is bright on the side that faces the light. The damask of the pyramid shows its threads, the marble has fine cracks, and the gold sphere has creases. The outline of the cube stays straight, because the geometry did not change.
+2. Turn off **Enable Normal Maps** in **OpenGL Essentials**. The colors stay, but every surface looks like a printed photo.
+3. Change the light direction in the **Lighting** panel. The bright sides of the strands move with the light.
 4. Shadows, glass pane, outline and skybox work as before.
+
+| Normal maps off | Normal maps on |
+|---|---|
+| ![Wicker cube with flat sides, like a printed photo](../images/34-normal-maps-off.png) | ![The same cube with round strands, each with its own highlight and shadow side](../images/34-normal-maps-on.png) |
+
+Both pictures use the same meshes and the same light. Only the **Enable Normal Maps** checkbox is different. **Enable Outlines** is off in both, so that the outline of the ground does not cross the picture.
 
 ---
 

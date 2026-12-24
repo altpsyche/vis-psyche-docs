@@ -64,22 +64,15 @@ tinygltf is header-only but needs implementation defines in one file.
 
 ### Step 4: Get a Sample Model
 
-The next chapters load `Duck.glb`, a textured model from the Khronos glTF sample repository. Download only this file:
+The next chapters load `Duck.glb`, a textured model from the Khronos glTF sample repository, where our textures come from. If you added that repository as a submodule in **Chapter 11**, you already have it. Otherwise download it:
 
 ```bash
 # Windows (PowerShell)
-mkdir VizEngine\assets\gltf-samples\Models\Duck\glTF-Binary
-curl.exe -L -o VizEngine\assets\gltf-samples\Models\Duck\glTF-Binary\Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+curl.exe -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
 
 # Linux
-mkdir -p VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary
-curl -L -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
+curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/main/Models/Duck/glTF-Binary/Duck.glb
 ```
-
-> [!NOTE]
-> You can instead add the whole repository as a submodule, at the same path. It has many more models, but it is a very large download:
->
-> `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
 
 Good starter models, each with a single mesh:
 - `Duck.glb` — Simple textured model
@@ -94,9 +87,9 @@ The program looks for files next to the executable, so the build must copy the m
 **Update `Sandbox/CMakeLists.txt`:**
 
 ```diff
-         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources"
-         "${SANDBOX_OUTPUT_DIR}/resources"
-+    # Copy glTF sample assets (only Duck for now to save space)
+     COMMAND ${CMAKE_COMMAND} -E copy_directory
+         "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
+         "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/ChairDamaskPurplegold/glTF"
 +    COMMAND ${CMAKE_COMMAND} -E make_directory "${SANDBOX_OUTPUT_DIR}/assets/gltf-samples/Models/Duck/glTF-Binary"
 +    COMMAND ${CMAKE_COMMAND} -E copy
 +        "${CMAKE_SOURCE_DIR}/VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb"

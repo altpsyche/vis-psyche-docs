@@ -264,9 +264,41 @@ The border color method specifies what color to return when using `GL_CLAMP_TO_B
 
 ---
 
-## Step 4: Practical Examples
+## Step 4: Anisotropic Filtering
 
-Let's see how these methods are used in practice. These are examples to read; you don't add them to the project now.
+Look along the marble floor. Close to the camera it is sharp, but further away the veins turn into a gray blur. Mipmaps cause this. A pixel far away on the floor covers a long, thin strip of the texture. Trilinear filtering must pick one level for the whole strip, and it picks the level for the long side. That level is too small for the short side.
+
+**Anisotropic filtering** takes several samples along the strip instead, from a sharper level. The number is the maximum of samples along it. OpenGL 4.6 guarantees at least 16, and 8 looks good on most surfaces. The cost is small on today's graphics cards, so we turn it on for every texture that has mipmaps.
+
+Two constructors create such textures. Add the line to the one that loads a file:
+
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
+
+```diff
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
++        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);
+
+         // Upload to GPU
+```
+
+And to the one that takes pixels from a glTF file:
+
+**Update `VizEngine/src/VizEngine/OpenGL/Texture.cpp`:**
+
+```diff
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
++        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);
+
+         // Determine format based on channels
+```
+
+---
+
+## Step 5: Practical Examples
+
+Let's see how the three methods are used in practice. These are examples to read; you don't add them to the project now.
 
 ### Example 1: Shadow Map Configuration
 
@@ -309,7 +341,7 @@ floorTile->SetFilter(GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
 
 ---
 
-## Step 5: Build and Run
+## Step 6: Build and Run
 
 ```bash
 # Windows
@@ -325,13 +357,13 @@ cd build/bin
 cd ../..
 ```
 
-The picture has not changed, because nothing calls the new methods yet. To see one at work, add this line temporarily after the default texture is loaded in `OnCreate()`, and move the camera close to the cube:
+The veins of the marble now stay sharp much further away. Nothing calls the three new methods yet. To see one at work, add this line temporarily after the default texture is loaded in `OnCreate()`, and move the camera close to the ground:
 
 ```cpp
 m_DefaultTexture->SetFilter(GL_NEAREST, GL_NEAREST);
 ```
 
-The checker pattern becomes blocky up close, and the ground shimmers in the distance when the camera moves. Remove the line again.
+The marble becomes blocky up close, and it shimmers in the distance when the camera moves. Remove the line again.
 
 ---
 
@@ -345,6 +377,7 @@ The checker pattern becomes blocky up close, and the ground shimmers in the dist
 | Blurry textures up close | Texture resolution too low | Use a larger texture |
 | Texture turns black | Mipmap filter on a texture without mipmaps | Use `GL_LINEAR`, or call `glGenerateMipmap` |
 | Shimmering in distance | No mipmaps | Use `GL_LINEAR_MIPMAP_LINEAR` |
+| Floor blurry in distance | Only trilinear filtering | Set `GL_TEXTURE_MAX_ANISOTROPY` |
 | Visible mip transitions | Only nearest mipmap | Switch to trilinear filtering |
 
 ---
@@ -355,7 +388,7 @@ The checker pattern becomes blocky up close, and the ground shimmers in the dist
 2. **Use `GL_CLAMP_TO_EDGE`** for render targets and UI to prevent bleeding
 3. **Use `GL_CLAMP_TO_BORDER`** for shadow maps with appropriate border color
 4. **Default to trilinear filtering** (`GL_LINEAR_MIPMAP_LINEAR`) for quality
-5. **Consider anisotropic filtering** for surfaces viewed at angles (not covered here)
+5. **Use anisotropic filtering** for surfaces viewed at flat angles
 
 ---
 
@@ -365,6 +398,7 @@ The checker pattern becomes blocky up close, and the ground shimmers in the dist
 
 You have:
 - Implemented `SetFilter()`, `SetWrap()`, and `SetBorderColor()` methods
+- Turned on anisotropic filtering for all textures with mipmaps
 - Understood when to use each filtering and wrap mode
 - Learned practical applications for shadow maps and render targets
 
