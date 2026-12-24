@@ -1129,7 +1129,7 @@ SSAO asks the depth buffer whether a point is hidden. We can ask it more: follow
 
 **Chapter 49: Screen-Space Reflections** does this for the reflected view direction. A shiny floor will then reflect the objects standing on it, and not only the sky.
 
-> **Next:** Chapter 49: Screen-Space Reflections (planned)
+> **Next:** [Chapter 49: Screen-Space Reflections](49_ScreenSpaceReflections.md)
 
 > **Previous:** [Chapter 47: Deferred Rendering](47_DeferredRendering.md)
 

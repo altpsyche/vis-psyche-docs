@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 48, VizPsyche has:
+As of Chapter 49, VizPsyche has:
 
 ![The finished scene with five open panels: SSAO, Render Path, Lighting, HDR and Tone Mapping, and IBL](../images/A-panels.png)
 
@@ -79,6 +79,7 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 - ShadowPass — shadow map generation from directional light perspective
 - DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
 - SSAOEffect — screen-space ambient occlusion with a bilateral blur; the render paths run it before their lighting (Ch48)
+- SSREffect — screen-space reflections from depth, normals and the color of the last frame; replaces the environment map where it finds something (Ch49)
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
@@ -179,6 +180,7 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch44) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
+| `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
@@ -195,13 +197,14 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 |------|---------|
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
-| `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48) |
+| `resources/shaders/pbr_lighting.glsl` | Cook-Torrance PBR with IBL, shadows and light tiles, shared by all paths (Ch47); SSAO in the ambient term (Ch48); SSR in place of the environment reflection (Ch49) |
 | `resources/shaders/gbuffer.shader` | Geometry pass of the deferred path: albedo, normal, material and emissive targets (Ch47) |
 | `resources/shaders/gbuffer_instanced.shader` | Depth and normals of instanced objects for the G-buffer (Ch47) |
 | `resources/shaders/deferred_lighting.shader` | Fullscreen lighting pass of the deferred path (Ch47) |
-| `resources/shaders/view_position.glsl` | View-space position from depth, included by the SSAO shaders (Ch48) |
+| `resources/shaders/view_position.glsl` | View-space position from depth, included by the SSAO shaders (Ch48) and the SSR shader (Ch49) |
 | `resources/shaders/ssao.shader` | Hemisphere samples tested against the depth buffer (Ch48) |
 | `resources/shaders/ssao_blur.shader` | Bilateral blur of the ambient occlusion (Ch48) |
+| `resources/shaders/ssr.shader` | Follows the reflected ray of each pixel through the depth buffer (Ch49) |
 | `resources/shaders/shadow_depth.shader` | Shadow map depth-only pass |
 | `resources/shaders/shadow_depth_instanced.shader` | Shadow map depth-only pass for instanced objects (Ch44) |
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
@@ -383,7 +386,9 @@ VizEngine (namespace)
 │   │   ├── SetEnableDepthPrepass(), GetEnableDepthPrepass() [Ch45]
 │   │   ├── GetDepthPrepass() → DepthNormalPrepass* [Ch45]
 │   │   ├── SetEnableSSAO(), GetEnableSSAO() [Ch48]
-│   │   └── GetSSAO() → SSAOEffect* [Ch48]
+│   │   ├── GetSSAO() → SSAOEffect* [Ch48]
+│   │   ├── SetEnableSSR(), GetEnableSSR() [Ch49]
+│   │   └── GetSSR() → SSREffect* [Ch49]
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
@@ -414,6 +419,13 @@ VizEngine (namespace)
 │   │   ├── Process(camera, renderer, quad, depth, normals) → shared_ptr<Texture>
 │   │   ├── OnResize(width, height), IsValid(), GetTexture()
 │   │   └── Set/Get: Radius, Bias, Power, SampleCount, EnableBlur
+│   │
+│   ├── SSREffect [Ch49]
+│   │   ├── SSREffect(width, height)
+│   │   ├── Process(camera, renderer, quad, depth, normals) → shared_ptr<Texture>
+│   │   ├── StoreFrame(color, camera), ForgetFrame()
+│   │   ├── OnResize(width, height), IsValid(), GetTexture()
+│   │   └── Set/Get: StepCount, MaxDistance, Thickness
 │   │
 │   ├── DepthNormalPrepass [Ch45]
 │   │   ├── DepthNormalPrepass(width, height, depthTexture)
@@ -511,6 +523,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| SSREffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -693,6 +706,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Compute shaders, memory barriers, light range, ForwardPlusRenderPath | [46 Forward+ Rendering](46_ForwardPlusRendering.md) |
 | G-buffer, MRT, position from depth, shader `#include`, DeferredRenderPath | [47 Deferred Rendering](47_DeferredRendering.md) |
 | Ambient occlusion, hemisphere sampling, bilateral blur, SSAOEffect | [48 SSAO](48_SSAO.md) |
+| Reflections, ray marching in screen space, reprojection, SSREffect | [49 Screen-Space Reflections](49_ScreenSpaceReflections.md) |
 
 ---
 
