@@ -10,121 +10,36 @@ files. The repositories are only read, except images/ with --copy.
     python build/capture.py 29 --only 29-pcf      # one picture
     python build/capture.py 17 29 --copy          # copy them to images/ once you like them
 
-To add a picture, add a Shot to SHOTS below. Two pictures that share a View line
+To add a picture, add a Shot to shots/chNN.py. The C++ in it uses the names of the
+reader's code: `scene` and `camera` before Chapter 23, `m_Scene` and `m_Camera`
+after it. Two pictures that share a View line
 up exactly, so use that for a before and after pair. A Shot belongs to a State:
 the reader's code at the end of a chapter, or at a heading inside it, with a
 temporary change if the chapter has no such state. Say so in the caption then.
 """
 import argparse
+import importlib
 import math
 import os
 import re
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image
 
 import replay
-
-WIDTH, HEIGHT = 960, 720   # every picture of the window has this size
-FRAME = 5                  # the frame that is saved: ImGui needs a few to place its windows
-MAX_KB = 900               # warn above this size
-
-APPLICATION = "VizEngine/src/VizEngine/Application.cpp"  # draws the scene before Chapter 23
-SANDBOX = "Sandbox/src/SandboxApp.cpp"                   # draws the scene from Chapter 23 on
-WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
-WINDOW_HEADER = "VizEngine/src/VizEngine/OpenGL/GLFWManager.h"
-GUI = "VizEngine/src/VizEngine/GUI/UIManager.cpp"
-ENGINE = "VizEngine/src/VizEngine/Engine.cpp"
-LIT_SHADER = "VizEngine/src/resources/shaders/defaultlit.shader"
+from shots.common import APPLICATION, ENGINE, FRAME, GUI, HEIGHT, MAX_KB, SANDBOX, WIDTH, WINDOW
 
 
-@dataclass(frozen=True)
-class State:
-    """The reader's code that a picture is taken from."""
-    chapter: str
-    until: str = ""     # stop before this heading of the chapter, such as "## Step 7"
-    changes: tuple = ()  # temporary changes: (path, old text, new text)
-    setup: str = ""     # C++ that runs before every frame, for all pictures of this state
+def load_shots(chapters):
+    """The SHOTS lists of shots/chNN.py, of the given chapters or of all."""
+    files = {replay.chapter_id(path.stem[2:].lstrip("0") or "0"): path.stem
+             for path in sorted((Path(__file__).resolve().parent / "shots").glob("ch*.py"))}
+    return [shot for chapter, name in files.items() if not chapters or chapter in chapters
+            for shot in importlib.import_module(f"shots.{name}").SHOTS]
 
-
-@dataclass(frozen=True)
-class View:
-    position: tuple
-    target: tuple       # the point in the middle of the picture
-    fov: float = 45.0   # degrees
-
-
-@dataclass(frozen=True)
-class Shot:
-    name: str           # NN-short-name, also the file name
-    state: State
-    view: View
-    setup: str = ""     # C++ that runs before every frame, after the setup of the state
-    panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height)
-    texture: str = ""   # C++ expression with a texture ID: save that texture, up to the picture size, not the window
-
-
-# =============================================================================
-# The pictures. The C++ uses the names of the reader's code: `scene` and `camera`
-# before Chapter 23, `m_Scene` and `m_Camera` after it.
-# =============================================================================
-
-# ---- Chapter 17 ----
-
-TURN_17 = "for (size_t i = 1; i < scene.Size(); i++) scene[i].ObjectTransform.Rotation.y = -0.5f;"
-CH16 = State("16", setup=TURN_17)
-CH17 = State("17", setup=TURN_17)
-FRONT_17 = View((0.0, 2.6, -8.5), (0.0, 0.43, 0.0))
-# The light travels along +Z, so the highlight is only visible from the other side of the cube
-CUBE_TOP = View((1.06, 4.89, 1.17), (2.6, 1.0, -0.6))
-INSPECTOR = {"Inspector": (12, 12, 330, 260)}
-
-# ---- Chapter 29 ----
-
-TURN_29 = "for (size_t i = 1; i < m_Scene.Size(); i++) m_Scene[i].ObjectTransform.Rotation.y = -0.5f;"
-BIAS = "float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.001);"
-CH28 = State("28", setup=TURN_29)
-CH29_STEP5 = State("29", until="## Step 6", setup=TURN_29)
-CH29_NO_BIAS = State("29", until="## Step 6", setup=TURN_29,
-                     changes=((LIT_SHADER, BIAS, "float bias = 0.0;"),))
-CH29_STEP6 = State("29", until="## Step 7", setup=TURN_29)
-CH29 = State("29", setup=TURN_29)
-SCENE_29 = View((-2.5, 6.2, -6.4), (0.0, -0.2, 1.1))
-ACNE_29 = View((1.3, 2.6, -2.4), (0.4, 0.4, 2.6), 40.0)
-EDGE_29 = View((0.0, 2.6, 0.2), (0.05, 0.62, 2.5), 16.0)
-PANEL_29 = View((3.0, 6.0, -9.5), (2.9, 0.3, 1.0))  # leaves room for the panel on the left
-
-# ---- Chapter 34 ----
-
-# The outline of the selected ground (Chapter 32) would cross the picture
-NO_OUTLINE = " m_EnableOutlines = false;"
-CH34 = State("34", setup=TURN_29 + NO_OUTLINE)
-BUMPS_34 = View((4.6, 1.9, -3.9), (2.9, 0.0, 0.0), 40.0)  # next to the glass pane, not through it
-
-SHOTS = [
-    Shot("17-unlit", CH16, FRONT_17),
-    Shot("17-lit", CH17, FRONT_17),
-    Shot("17-roughness-low", CH17, CUBE_TOP, "scene[2].Roughness = 0.0f;", INSPECTOR),
-    Shot("17-roughness-high", CH17, CUBE_TOP, "scene[2].Roughness = 0.6f;", INSPECTOR),
-
-    Shot("29-no-shadows", CH28, SCENE_29),
-    Shot("29-shadows", CH29_STEP5, SCENE_29),
-    Shot("29-acne", CH29_NO_BIAS, ACNE_29),
-    Shot("29-acne-fixed", CH29_STEP6, ACNE_29),
-    Shot("29-hard-edge", CH29_STEP6, EDGE_29),
-    Shot("29-pcf", CH29, EDGE_29),
-    Shot("29-shadow-map", CH29, PANEL_29, "m_ShowShadowMap = true;",
-         {"Shadow Map Debug": (20, 20, 360, 420)}),
-
-    Shot("34-normal-maps-off", CH34, BUMPS_34, "m_EnableNormalMaps = false;"),
-    Shot("34-normal-maps-on", CH34, BUMPS_34),
-    Shot("34-wicker-color", CH34, BUMPS_34, texture="m_Wicker.BaseColorTexture->GetID()"),
-    Shot("34-wicker-normal", CH34, BUMPS_34, texture="m_Wicker.NormalTexture->GetID()"),
-]
 
 # =============================================================================
 # Capture code, added to the copy of the reader's code
@@ -349,11 +264,10 @@ def main():
 
     chapters = [replay.chapter_id(c) for c in args.chapters]
     only = args.only.split(",") if args.only else []
-    shots = [s for s in SHOTS
-             if (not chapters or replay.chapter_id(s.name.split("-")[0]) in chapters)
-             and (not only or s.name in only)]
-    unknown = (set(only) - {s.name for s in shots}) | (
-        set(chapters) - {replay.chapter_id(s.name.split("-")[0]) for s in SHOTS})
+    shots = load_shots(chapters)
+    missing = set(chapters) - {replay.chapter_id(s.name.split("-")[0]) for s in shots}
+    shots = [s for s in shots if not only or s.name in only]
+    unknown = (set(only) - {s.name for s in shots}) | missing
     if unknown or not shots:
         parser.error("no picture for: " + ", ".join(sorted(unknown) or ["this selection"]))
     if args.list:

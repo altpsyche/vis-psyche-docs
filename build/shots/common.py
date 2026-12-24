@@ -1,0 +1,47 @@
+"""What every file in this folder uses: the State, View and Shot types, and file paths."""
+from dataclasses import dataclass, field
+
+WIDTH, HEIGHT = 960, 720   # every picture of the window has this size
+FRAME = 5                  # the frame that is saved: ImGui needs a few to place its windows
+MAX_KB = 900               # warn above this size
+
+APPLICATION = "VizEngine/src/VizEngine/Application.cpp"  # draws the scene before Chapter 23
+SANDBOX = "Sandbox/src/SandboxApp.cpp"                   # draws the scene from Chapter 23 on
+WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
+WINDOW_HEADER = "VizEngine/src/VizEngine/OpenGL/GLFWManager.h"
+GUI = "VizEngine/src/VizEngine/GUI/UIManager.cpp"
+ENGINE = "VizEngine/src/VizEngine/Engine.cpp"
+LIT_SHADER = "VizEngine/src/resources/shaders/defaultlit.shader"
+
+
+@dataclass(frozen=True)
+class State:
+    """The reader's code that a picture is taken from."""
+    chapter: str
+    until: str = ""     # stop before this heading of the chapter, such as "## Step 7"
+    changes: tuple = ()  # temporary changes: (path, old text, new text)
+    setup: str = ""     # C++ that runs before every frame, for all pictures of this state
+
+
+@dataclass(frozen=True)
+class View:
+    position: tuple
+    target: tuple       # the point in the middle of the picture
+    fov: float = 45.0   # degrees
+
+
+@dataclass(frozen=True)
+class Shot:
+    name: str           # NN-short-name, also the file name
+    state: State
+    view: View
+    setup: str = ""     # C++ that runs before every frame, after the setup of the state
+    panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height)
+    texture: str = ""   # C++ expression with a texture ID: save that texture, up to the picture size, not the window
+
+
+# A fixed rotation for the objects, so that pictures line up. Before Chapter 23, and after it
+TURN = "for (size_t i = 1; i < scene.Size(); i++) scene[i].ObjectTransform.Rotation.y = -0.5f;"
+M_TURN = "for (size_t i = 1; i < m_Scene.Size(); i++) m_Scene[i].ObjectTransform.Rotation.y = -0.5f;"
+# The outline of the selected ground (Chapter 32) would cross the picture
+NO_OUTLINE = " m_EnableOutlines = false;"
