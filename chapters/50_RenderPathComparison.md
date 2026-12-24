@@ -1417,7 +1417,7 @@ This step is long, but most of it moves code or deletes it. We start with the of
 +			}
 +		};
 +
-+		uiManager.SetNextWindowPlace(10.0f, 10.0f, 340.0f, 700.0f);
++		uiManager.SetNextWindowPlace(10.0f, 10.0f, 380.0f, 700.0f);
 +		uiManager.StartWindow("Settings");
 +		uiManager.Text("F1 stats, F2 compare, F3 debug views");
 +		section("Render Path", &Sandbox::DrawRenderPath, true);
@@ -1428,7 +1428,6 @@ This step is long, but most of it moves code or deletes it. We start with the of
 +		section("IBL", &Sandbox::DrawIBL);
 +		section("HDR & Tone Mapping", &Sandbox::DrawToneMapping);
 +		section("Post-Processing", &Sandbox::DrawPostProcessing);
-+		section("OpenGL Essentials", &Sandbox::DrawOpenGLEssentials);
 +		section("Depth Prepass", &Sandbox::DrawDepthPrepass);
 +		section("SSAO", &Sandbox::DrawSSAO);
 +		section("SSR", &Sandbox::DrawSSR);
@@ -1436,7 +1435,7 @@ This step is long, but most of it moves code or deletes it. We start with the of
 +
 +		if (m_ShowDebugViews)
 +		{
-+			uiManager.SetNextWindowPlace(360.0f, 10.0f, 370.0f, 700.0f);
++			uiManager.SetNextWindowPlace(400.0f, 10.0f, 370.0f, 700.0f);
 +			uiManager.StartWindow("Debug Views");
 +			DrawDebugViews(uiManager);
  			uiManager.EndWindow();
@@ -1582,7 +1581,11 @@ This step is long, but most of it moves code or deletes it. We start with the of
 
 **`DrawDebugViews()`** collects the textures that had a place in four different panels before.
 
-Now cut the panels apart:
+Now cut the panels apart. One of them does not become a section: **OpenGL Essentials**. It has the name of a part of this book, and its controls have little in common. You would look for a setting by what it changes, not by the chapter that added it:
+
+- The **outline** marks the selected object, so it moves to **Scene Objects**.
+- **Normal maps** and the **instancing demo** change the whole scene, so they move to **Scene Controls**.
+- The hint about **transparency** goes away. It only pointed to the color in **Scene Objects**.
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -1590,7 +1593,7 @@ Now cut the panels apart:
  			newObj.Metallic = 0.5f;
  			newObj.Roughness = 0.3f;
  		}
-+	}
++		uiManager.Separator();
  
 -		uiManager.EndWindow();
 -
@@ -1599,6 +1602,12 @@ Now cut the panels apart:
 -		// =========================================================================
 -		uiManager.StartWindow("Lighting");
 -
++		uiManager.Text("Outline of the selected object (F5)");
++		uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
++		uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
++		uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
++	}
++
 +	void DrawLighting(VizEngine::UIManager& uiManager)
 +	{
  		uiManager.Text("Directional Light");
@@ -1626,7 +1635,7 @@ Now cut the panels apart:
  		{
  			m_Camera.SetPosition(camPos);
  		}
-+	}
++		uiManager.Separator();
  
 -		uiManager.EndWindow();
 -
@@ -1634,6 +1643,32 @@ Now cut the panels apart:
 -		// Skybox Panel (toggle skybox with F4)
 -		// =========================================================================
 -		uiManager.StartWindow("Skybox");
++		uiManager.Text("Normal Mapping");
++		if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
++		{
++			// The renderer draws what the scene says, so change the scene
++			for (auto& obj : m_Scene)
++			{
++				for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
++				{
++					if (obj.TexturePtr == material->BaseColorTexture)
++						obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
++				}
++			}
++		}
++
++		// No controls after the instanced object was deleted
++		if (m_InstancedSceneIndex >= 0)
++		{
++			uiManager.Separator();
++			uiManager.Text("Instancing");
++			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
++			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
++			if (m_ShowInstancingDemo)
++				uiManager.Text("%d cubes, drawn in 1 draw call", m_InstanceCount);
++		}
++	}
++
 +	void DrawSkybox(VizEngine::UIManager& uiManager)
 +	{
  		uiManager.Checkbox("Show Skybox", &m_ShowSkybox);
@@ -1694,7 +1729,13 @@ Now cut the panels apart:
  		if (postProcess)
  		{
  			if (uiManager.CollapsingHeader("Bloom"))
-...
+```
+
+The next block starts by deleting **OpenGL Essentials**. The four panels after it lose their preview images, and their code moves one level to the left. The new function `DrawRenderPath()` also holds the controls of the comparison:
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
  					postProcess->SetBrightness(brightness);
  			}
  		}
@@ -1707,23 +1748,52 @@ Now cut the panels apart:
 -		// =========================================================================
 -		uiManager.StartWindow("OpenGL Essentials");
 -
-+	void DrawOpenGLEssentials(VizEngine::UIManager& uiManager)
-+	{
- 		if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
- 		{
- 			uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
-```
-
-The last four panels lose their preview images, and their code moves one level to the left. The new function `DrawRenderPath()` also holds the controls of the comparison:
-
-**Update `Sandbox/src/SandboxApp.cpp`:**
-
-```diff
- 				uiManager.Text("Drawn in 1 draw call");
- 			}
- 		}
-+	}
- 
+-		if (uiManager.CollapsingHeader("Stencil Outlines (Ch 32)"))
+-		{
+-			uiManager.Checkbox("Enable Outlines", &m_EnableOutlines);
+-			uiManager.ColorEdit4("Outline Color", &m_OutlineColor.x);
+-			uiManager.SliderFloat("Outline Scale", &m_OutlineScale, 1.01f, 1.3f);
+-			uiManager.Text("Outline drawn on: %s",
+-				(m_SelectedObject >= 0 && m_SelectedObject < static_cast<int>(m_Scene.Size()))
+-					? m_Scene[static_cast<size_t>(m_SelectedObject)].Name.c_str()
+-					: "None");
+-			uiManager.Text("Toggle: F5");
+-		}
+-
+-		if (uiManager.CollapsingHeader("Transparency (Ch 33)"))
+-		{
+-			uiManager.Text("Set alpha < 1.0 via Color in Scene Objects.");
+-			uiManager.Text("Transparent objects are sorted back-to-front.");
+-		}
+-
+-		if (uiManager.CollapsingHeader("Normal Mapping (Ch 34)"))
+-		{
+-			if (uiManager.Checkbox("Enable Normal Maps", &m_EnableNormalMaps))
+-			{
+-				// The renderer draws what the scene says, so change the scene
+-				for (auto& obj : m_Scene)
+-				{
+-					for (const auto* material : { &m_Marble, &m_Damask, &m_Wicker, &m_Gold })
+-					{
+-						if (obj.TexturePtr == material->BaseColorTexture)
+-							obj.NormalTexturePtr = m_EnableNormalMaps ? material->NormalTexture : nullptr;
+-					}
+-				}
+-			}
+-		}
+-
+-		// No section after the instanced object was deleted
+-		if (m_InstancedSceneIndex >= 0 && uiManager.CollapsingHeader("Instancing (Ch 35)"))
+-		{
+-			uiManager.Checkbox("Show Instancing Demo", &m_ShowInstancingDemo);
+-			uiManager.ColorEdit3("Instance Color", &m_InstanceColor.x);
+-			if (m_ShowInstancingDemo)
+-			{
+-				uiManager.Text("Instances: %d cubes", m_InstanceCount);
+-				uiManager.Text("Drawn in 1 draw call");
+-			}
+-		}
+-
 -		uiManager.EndWindow();
 -
 -		// =========================================================================
@@ -2053,12 +2123,13 @@ cd ../..
 ### Check it
 
 1. **Look at the windows.** The settings are on the left, and the table of GPU times is at the top right. **F1** hides the table, **F3** opens the debug views.
-2. **Press F2.** A black line appears in the middle, and the table gets a second column. The left side is still the path from before.
-3. **Choose Deferred as Path B, and move Seam.** The picture does not change. Only the line moves.
-4. **Clear SSR B.** Now the seam cuts through the reflections. In the table, the row "SSR" of the right side drops to 0.
-5. **Resize the window** while the comparison is on. There are no OpenGL errors in the console.
-6. **Open the debug views** with **F3**. "Side A" and "Side B" each have the views of their own path.
-7. **Set both sides to the same path.** The two columns should be almost equal. What remains is the precision of your measurement.
+2. **Find the old controls.** The outline is in **Scene Objects** now. **Enable Normal Maps** and **Show Instancing Demo** are in **Scene Controls**. Earlier chapters name the panel **OpenGL Essentials** for them.
+3. **Press F2.** A black line appears in the middle, and the table gets a second column. The left side is still the path from before.
+4. **Choose Deferred as Path B, and move Seam.** The picture does not change. Only the line moves.
+5. **Clear SSR B.** Now the seam cuts through the reflections. In the table, the row "SSR" of the right side drops to 0.
+6. **Resize the window** while the comparison is on. There are no OpenGL errors in the console.
+7. **Open the debug views** with **F3**. "Side A" and "Side B" each have the views of their own path.
+8. **Set both sides to the same path.** The two columns should be almost equal. What remains is the precision of your measurement.
 
 | Before | After |
 |---|---|
