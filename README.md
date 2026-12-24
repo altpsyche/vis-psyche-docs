@@ -100,6 +100,13 @@ python build/terminal.py --only 05-log
 python build/terminal.py --only 05-log --copy
 ```
 
+`build/frames.py` takes the RenderDoc pictures. It records one frame of the reader's own program and opens it in RenderDoc on the same kind of private desktop. `build/renderdoc_ui.py` holds the view of each picture and runs inside RenderDoc.
+
+```bash
+python build/frames.py --only 12-draw-call --renderdoc path/to/renderdoc_1.47
+python build/frames.py --only 12-draw-call --copy
+```
+
 ## Project Structure
 
 ```

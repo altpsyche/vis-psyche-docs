@@ -263,6 +263,22 @@ def take(shot, program, target):
     return target.stat().st_size / 1024
 
 
+def build_program(number, state, shots, out, engine, jobs):
+    """Build the reader's program with the settings of these pictures. Returns its path."""
+    tree = readers_tree(state, engine)
+    add_capture_code(tree, state, shots)
+    book = replay.Replay(engine)
+    book.tree = tree
+    folder = out / f"ch{number}"
+    book.write(folder)
+    log = out / "logs" / f"ch{number}.log"
+    result, detail = replay.build(state.chapter, folder, log, jobs, False)
+    print(f"Chapter {state.chapter} {state.until and 'before ' + state.until}: build {result} {detail}")
+    if result != "ok":
+        raise SystemExit(f"error: Chapter {state.chapter} does not build, see {log}")
+    return folder / "build" / "bin" / ("HelloTriangle" if MAIN in tree else "Sandbox")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Take the pictures of the book from the reader's own program.")
@@ -314,21 +330,9 @@ def main():
     states = dict.fromkeys((s.name.split("-")[0], s.state) for s in shots)
     for number, state in states:
         chosen = [s for s in shots if s.state == state and s.name.split("-")[0] == number]
-        tree = readers_tree(state, args.engine.resolve())
-        add_capture_code(tree, state, chosen)
-        book = replay.Replay(args.engine.resolve())
-        book.tree = tree
-        folder = out / f"ch{number}"
-        book.write(folder)
-        result, detail = replay.build(state.chapter, folder, out / "logs" / f"ch{number}.log",
-                                      args.jobs, False)
-        print(f"Chapter {state.chapter} {state.until and 'before ' + state.until}: "
-              f"build {result} {detail}")
-        if result != "ok":
-            return 1
+        program = build_program(number, state, chosen, out, args.engine.resolve(), args.jobs)
         for shot in chosen:
-            program = "HelloTriangle" if MAIN in tree else "Sandbox"
-            size = take(shot, folder / "build" / "bin" / program, pictures / f"{shot.name}.png")
+            size = take(shot, program, pictures / f"{shot.name}.png")
             print(f"  {pictures / shot.name}.png  {size:.0f} KB"
                   + (f"  larger than {MAX_KB} KB" if size > MAX_KB else ""))
     return 0

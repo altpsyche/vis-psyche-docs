@@ -61,6 +61,12 @@ These pictures come from the program of **Chapter 2**, with small temporary chan
 
 On the left, `glDrawArrays` draws `GL_POINTS` with a large `glPointSize`, so we see only the three vertices. In the middle, `glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)` shows the outline of the triangle that primitive assembly built from them. On the right is the normal result: rasterization filled the triangle with fragments, and each fragment got a mix of the three corner colors.
 
+The program [RenderDoc](https://renderdoc.org) can show the same stages with the real numbers. This is one frame of the unchanged program of Chapter 2. **Chapter 12** explains how to record a frame of your own.
+
+![RenderDoc with the call glDrawArrays selected: tables with the three positions before and after the vertex shader, and a red preview of the triangle](../images/07-mesh-viewer.png)
+
+**VS Input** lists the three vertices from the vertex buffer, and **VS Output** the positions that the vertex shader wrote. They are equal, because our vertex shader does not move anything. The preview shows the triangle that primitive assembly builds from them. Its red color comes from RenderDoc.
+
 ---
 
 ## Buffers: GPU Memory

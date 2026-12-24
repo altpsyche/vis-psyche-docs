@@ -214,6 +214,22 @@ To see `Clear()` at work, change `clearColor` for a moment, for example to `floa
 
 The background has the new color, and the quad is the same as before. Set the old color again before you continue.
 
+### Look Inside a Frame
+
+RenderDoc is a free program that records all OpenGL calls of one frame. You can then stop at each call and see what was on the screen. It is not needed for this book, but it helps a lot when a picture is black or wrong.
+
+1. Install it from [renderdoc.org](https://renderdoc.org), or with the package `renderdoc` of your Linux distribution.
+2. Start RenderDoc. If your Linux desktop uses Wayland, start it with `XDG_SESSION_TYPE=x11 qrenderdoc`, because it cannot record Wayland windows.
+3. Open the tab **Launch Application**. For **Executable Path**, choose the `Sandbox` program in your build folder, and click **Launch**.
+4. Press **F12** in the Sandbox window to record a frame, and close the Sandbox.
+5. Double-click the small picture of the frame in RenderDoc.
+
+This is a frame of our program, still with the blue-green color:
+
+![RenderDoc with four events of one frame on the left. glDrawElements is selected, and the right side shows the quad on the blue-green background](../images/12-draw-call.png)
+
+The **Event Browser** on the left lists the frame. `glClear` comes from `Clear()`, `glDrawElements(6)` from `Draw()`, and `glXSwapBuffers` shows the picture on the screen. On Windows, the last one has another name. Click on `glClear`, and the **Texture Viewer** shows only the background. Click on `glDrawElements(6)`, and the quad appears. The **API Inspector** at the bottom lists the smaller calls before the draw call, such as the uniforms and the texture.
+
 ---
 
 ## Why Separate Draw Method?

@@ -613,6 +613,12 @@ cd ../..
 
 This is the grid from above and from the side, with **Show Instancing Demo** on. All 100 cubes come from one draw call. They have no shadows on the floor, because the shadow pass skips instanced objects. **Enable Outlines** is off here, so that the outline of the ground does not cross the picture.
 
+RenderDoc (**Chapter 12**) proves that it is one call:
+
+![RenderDoc with the call glDrawElementsInstanced(36, 100) selected. The picture beside it shows all blue cubes](../images/35-instanced-call.png)
+
+The selected line is `glDrawElementsInstanced(36, 100)`: 36 indices for one cube, 100 times. All cubes appear with this one event. The lines above it draw the ground, the pyramid, the cube, the duck and the sphere, with one call for each. The sky is still missing, because the skybox comes next. **Colour Pass #1** has the same calls for the small offscreen preview. Your own recording also shows the draw calls of the ImGui panels. They are hidden in this picture.
+
 ---
 
 ## Common Issues

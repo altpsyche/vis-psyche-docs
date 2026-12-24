@@ -379,8 +379,8 @@ def write_project(project, tree, engine):
     git(project, "commit", "--allow-empty", "-m", "Reader's code")
 
 
-def open_desktop(names, home, out, project, engine):
-    """Run this file again on a private desktop, for one session."""
+def open_desktop(names, home, out, project, engine, script="terminal.py", binds=()):
+    """Run a script of this folder again on a private desktop, for one session."""
     runtime = f"/run/user/{os.getuid()}"
     duck = engine / "VizEngine/assets/gltf-samples/Models/Duck/glTF"
     kwin = home / ".config/kwinrc"
@@ -389,13 +389,13 @@ def open_desktop(names, home, out, project, engine):
     environment = {"PATH": "/usr/bin", "HOME": "/home/reader", "USER": "reader", "LANG": "C.UTF-8",
                    "XDG_RUNTIME_DIR": runtime, "KWIN_SCREENSHOT_NO_PERMISSION_CHECKS": "1"}
     inside = (f"/usr/bin/env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 /usr/bin/python3 -B "
-              f"/home/tool/terminal.py --inside {names[0]} --out {out} --project {project}")
+              f"/home/tool/{script} --inside {names[0]} --out {out} --project {project}")
     command = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/home", "--tmpfs", "/tmp",
                "--perms", "1777", "--dir", "/tmp/.X11-unix",
                "--perms", "0700", "--tmpfs", runtime,
                "--bind", str(home), "/home/reader", "--ro-bind", str(TOOL), "/home/tool",
                "--ro-bind", str(TOOL.parent / "chapters"), "/home/chapters",
-               "--ro-bind", str(duck), "/home/duck", "--bind", str(out), str(out),
+               "--ro-bind", str(duck), "/home/duck", *binds, "--bind", str(out), str(out),
                "--unshare-pid", "--unshare-ipc", "--proc", "/proc", "--die-with-parent",
                "--chdir", "/home/reader", "--clearenv",
                *[part for item in environment.items() for part in ("--setenv", *item)],

@@ -2613,6 +2613,24 @@ The most important test: **the scene must look exactly the same after refactorin
 
 This picture comes from the new `SceneRenderer`. Check that yours has the same parts: shadows on the marble, the sky, reflections on the bottle and the sphere, and the pyramid behind the glass. Outlines are off here.
 
+You can also check the order of the passes with RenderDoc (**Chapter 12**). This is the same frame:
+
+![RenderDoc with the list of all draw calls of the frame. The skybox call is selected, and the picture shows the scene with the sky, but without the glass pane](../images/43-passes.png)
+
+Compare the list with the flowchart at the start of this chapter:
+
+| Events | Step |
+|---|---|
+| **Depth-only Pass #1** | `ShadowPass` |
+| 134 to 384 | `RenderPath::Execute()`: ground, pyramid, cube, duck, bottle and sphere |
+| 396, selected | `Skybox::Render()` |
+| 451 | `RenderPath::ExecuteTransparent()`: the glass pane, which is not in the picture yet |
+| 458 to 579 | Bloom: one call finds the bright areas, and ten calls blur them |
+| 606 | Tone mapping, to the screen |
+| **Colour Pass #2** | The offscreen preview |
+
+Your numbers will differ, and your list also has the draw calls of the ImGui panels. The colors look too strong here, because the picture is the HDR framebuffer before tone mapping.
+
 ### No OpenGL Errors
 
 With `GL_DEBUG_OUTPUT_SYNCHRONOUS` enabled, any errors will be caught immediately. Common issues during this refactor:

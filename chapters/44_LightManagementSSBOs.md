@@ -1010,6 +1010,12 @@ With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color
 
 You can take the same pictures after **Step 9**, when the project builds again. The camera is behind the scene, where the point lights are. The sun makes the shadows, and the four point lights make them lighter. Look at the shadow of the duck and at the pattern on the pyramid.
 
+RenderDoc (**Chapter 12**) can show the buffer itself:
+
+![RenderDoc with the contents of the light buffer: four rows with the positions and colors of the point lights, and the struct GPUPointLight below](../images/44-light-buffer.png)
+
+Each row is one `GPUPointLight`. The positions are the four entries of `m_PBRLightPositions`, and the color is 3.0 because of the intensity of 3. The length is 192 bytes: 4 lights of 48 bytes. To get this view, select a draw call of the scene, open the buffer in the fragment shader stage of **Pipeline State**, and enter the struct in the **Format** field.
+
 ---
 
 ## Step 8: Instanced Shadows
