@@ -2268,9 +2268,9 @@ This is also the end of Part XII. The renderer has three paths, two screen-space
 
 Look at `SceneObject`. It has a mesh, a transform, eight fields for its material, and a number for instancing. An invisible trigger or a light would carry all of that with it, and every new feature adds another field to every object.
 
-**Chapter 51: ECS with EnTT** starts Part XIII and builds objects from small components instead.
+**Chapter 51: ECS with EnTT** starts Part XIII. It moves the objects into a new storage, where new behavior is a small component of its own instead of another field.
 
-> **Next:** Chapter 51: ECS with EnTT (planned)
+> **Next:** [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
 
 > **Previous:** [Chapter 49: Screen-Space Reflections](49_ScreenSpaceReflections.md)
 

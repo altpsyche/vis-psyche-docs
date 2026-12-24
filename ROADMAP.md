@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 50, the engine contains:
+At the end of Chapter 51, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -29,6 +29,7 @@ At the end of Chapter 50, the engine contains:
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
+| **Entities** | EnTT registry in Scene, SceneObject as a component |
 
 ---
 
@@ -70,7 +71,7 @@ At the end of Chapter 50, the engine contains:
 |-------|-------|-------|----------|--------|
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
-| 3. Engine Systems | ECS, serialization, physics | XIII–XV | 51–64 | (Not Started)
+| 3. Engine Systems | ECS, serialization, physics | XIII–XV | 51–64 | (In Progress)
 | 4. Modern Graphics | Vulkan/D3D12 concepts, NVRHI, render graph | XVI–XVIII | 65–77 | (Not Started)
 | 5. Editor | Scene editor with tooling | XIX | 78–83 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XX–XXI | 84–91 | (Not Started)
@@ -153,12 +154,12 @@ At the end of Chapter 50, the engine contains:
 
 ## Phase 3: Engine Systems
 
-**Part XIII: Entity-Component System** (Not Started)
+**Part XIII: Entity-Component System** (In Progress)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 51 | ECS with EnTT | Entities, components, iteration | Planned
-| 52 | Core Components | Transform, MeshRenderer, Camera, Light | Planned
+| 51 | ECS with EnTT | Registry in the scene, handles, components, views, SceneObject as one component | Complete
+| 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; Camera and Light | Planned
 | 53 | Systems Architecture | Render system, scene renderer, hierarchy | Planned
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
@@ -287,7 +288,7 @@ At the end of Chapter 50, the engine contains:
 | X | OpenGL Essentials | 32–35 | Complete |
 | XI | Physically Based Rendering | 36–42b | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
-| XIII | Entity-Component System | 51–53 | Planned |
+| XIII | Entity-Component System | 51–53 | In Progress |
 | XIV | Engine Infrastructure | 54–59 | Planned |
 | XV | Physics | 60–64 | Planned |
 | XVI | Understanding Modern APIs | 65–70 | Planned |

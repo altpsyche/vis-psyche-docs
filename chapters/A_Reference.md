@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 50, VizPsyche has:
+As of Chapter 51, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -39,8 +39,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Camera — view/projection matrices, FPS-style movement helpers
 - Transform — position, rotation, scale with model matrix
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
-- Scene — scene object collection with range-based iteration
-- SceneObject — mesh + transform + material bundle; supports direct properties (Ch15) and MaterialRef (Ch42); InstanceCount for hardware instancing (Ch35)
+- Scene — owns the entities and their components in an `entt::registry` (Ch51)
+- SceneObject — mesh + transform + material bundle, a component since Ch51; supports direct properties (Ch15) and MaterialRef (Ch42); InstanceCount for hardware instancing (Ch35)
 - Model — glTF/GLB model loader (geometry and materials)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, alpha, textures)
 - Input — static keyboard, mouse, scroll polling
@@ -103,6 +103,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | spdlog | Fast, formatted logging | Ch3 |
 | stb_image | Image loading (LDR + HDR) | Ch11 |
 | tinygltf | glTF/GLB model loading | Ch18 |
+| EnTT | Entities and components | Ch51 |
 
 ---
 
@@ -126,8 +127,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
-| `Core/Scene.h` | Scene object collection manager |
-| `Core/SceneObject.h` | Mesh + transform + material bundle; InstanceCount (Ch35), MaterialRef (Ch42), emissive map and factor (Ch42b) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51) |
+| `Core/SceneObject.h` | Component with mesh, transform and material (Ch51); InstanceCount (Ch35), MaterialRef (Ch42), emissive map and factor (Ch42b) |
 | `Core/Light.h` | DirectionalLight, PointLight; PointLight::Range (Ch46) |
 | `Core/Model.h` | glTF/GLB model loader |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, alpha and texture fields (Ch42b) |
@@ -278,12 +279,12 @@ VizEngine (namespace)
 │   ├── Tangent, Bitangent            [Ch34 — TBN normal mapping]
 │
 ├── Scene
-│   ├── Add(), Remove(), Clear()
-│   ├── operator[](), At(), Size(), Empty()
-│   ├── begin(), end()  [range-based for]
+│   ├── Add() → entt::entity, Remove(entity), Clear() [Ch51]
+│   ├── GetRegistry() → entt::registry& [Ch51]
+│   ├── Size(), Empty() — entities with a SceneObject
 │   └── Update(), Render()
 │
-├── SceneObject (struct)
+├── SceneObject (struct, component) [Ch51]
 │   ├── MeshPtr                        [Ch15]
 │   ├── ObjectTransform                [Ch15]
 │   ├── Color, Roughness, TexturePtr   [Ch15] — direct material (Option 1)
@@ -394,7 +395,8 @@ VizEngine (namespace)
 │   │   ├── SetEnableComparison(), GetEnableComparison() [Ch50]
 │   │   ├── SetComparePath(type), GetComparePathType(), GetComparePathName() [Ch50]
 │   │   ├── SetCompareSSAO(), SetCompareSSR(), SetSeam() and their getters [Ch50]
-│   │   └── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
+│   │   ├── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
+│   │   └── SetSelectedObject(entity) [Ch51] — entt::null = none
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
@@ -495,6 +497,9 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 ### Strategy (Ch43)
 `RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist since Chapter 47, and Forward+ is the default since Chapter 50. A path whose shaders fail to load logs a warning and falls back to Forward.
 
+### Entity-Component System (Ch51)
+An entity is an `entt::entity`, a number with a version. Components are plain structs in the `entt::registry` of the `Scene`, and systems are functions that loop over a view. Store entities, not pointers to components. The Sandbox defines components of its own (`Spin`, `Hover`), which the engine does not know.
+
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
 
@@ -520,7 +525,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Texture (scene textures) | SandboxApp | `shared_ptr` | Until scope ends |
 | Texture (IBL maps) | SandboxApp → SceneRenderer | `shared_ptr` | Until scope ends |
 | Mesh | Scene / SandboxApp | `shared_ptr` | Until last reference gone |
-| SceneObject | Scene | value | Until Scene cleared |
+| SceneObject and other components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
 | Camera | SandboxApp | stack/member | Until SandboxApp destroyed |
 | Transform | SceneObject | value | Until SceneObject destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
@@ -717,6 +722,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | Ambient occlusion, hemisphere sampling, bilateral blur, SSAOEffect | [48 SSAO](48_SSAO.md) |
 | Reflections, ray marching in screen space, reprojection, SSREffect | [49 Screen-Space Reflections](49_ScreenSpaceReflections.md) |
 | GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
+| EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
 
 ---
 
@@ -744,3 +750,6 @@ Run the program from its own folder, because it looks for `resources` and `asset
 13. Create a `MaterialFactory::CreateRustedIron()` preset with an albedo, normal, and metallic-roughness texture
 14. The render paths do not read `SceneObject::MaterialRef` yet. Change `ForwardRenderPath` so that an object with a `MaterialRef` is drawn with that material. The material has its own shader, so it also needs the view, projection and lighting uniforms. Then give two objects the same `PBRMaterial`, change it, and watch both update
 15. Move the small lights of the Sandbox every frame and compare Forward with Forward+ while you raise their number
+
+### Entity-Component System (Ch51)
+16. Add a component `Pulse` to the Sandbox that changes the scale of an object over time, with a system and a checkbox. Like `Hover`, it must leave the object as it was when you remove it

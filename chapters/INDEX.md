@@ -82,6 +82,9 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 49: Screen-Space Reflections](49_ScreenSpaceReflections.md)
 - [Chapter 50: Render Path Comparison](50_RenderPathComparison.md)
 
+### Part XIII: Entity-Component System
+- [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
+
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
 
@@ -96,6 +99,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 | 11 | stb_image | Downloaded |
 | 16 | Dear ImGui (v1.92.8) | Git submodule |
 | 18 | tinygltf (v2.9.7) | Git submodule |
+| 51 | EnTT (v4.0.0) | Git submodule |
 
 ---
 
