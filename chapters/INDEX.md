@@ -80,7 +80,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 47: Deferred Rendering](47_DeferredRendering.md)
 - [Chapter 48: SSAO](48_SSAO.md)
 - [Chapter 49: Screen-Space Reflections](49_ScreenSpaceReflections.md)
-- Chapter 50: Render Path Comparison (planned)
+- [Chapter 50: Render Path Comparison](50_RenderPathComparison.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

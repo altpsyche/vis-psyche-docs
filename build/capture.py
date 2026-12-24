@@ -60,8 +60,12 @@ namespace VizEngine
     static void CaptureFrame(GLFWwindow* window)
     {
         static int frame = 0;
+        static bool saved = false;
         const char* path = std::getenv("CAPTURE_FILE");
-        if (!path || ++frame != @FRAME@) return;
+        const char* seconds = std::getenv("CAPTURE_SECONDS");
+        if (!path || saved || ++frame < @FRAME@) return;
+        if (seconds && glfwGetTime() < std::atof(seconds)) return;
+        saved = true;
 
         int width = 0, height = 0;
         std::vector<unsigned char> pixels;
@@ -192,8 +196,10 @@ def add_capture_code(tree, state, shots):
             if f"int m_Window{name}" in tree[SANDBOX]:
                 copy.change(SANDBOX, rf"int m_Window{name} = \d+;", f"int m_Window{name} = {size};",
                             regex=True)
+        copy.after(ENGINE, '#include "Engine.h"\n', "#include <cstdlib>\n")
         copy.change(ENGINE, "m_DeltaTime = static_cast<float>(currentTime - prevTime);",
-                    "m_DeltaTime = 1.0f / 60.0f;")
+                    'm_DeltaTime = std::getenv("CAPTURE_SECONDS")\n'
+                    "\t\t\t\t\t? static_cast<float>(currentTime - prevTime) : 1.0f / 60.0f;")
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
                     lambda m: m[0] + shot_code(state, shots, "m_Camera"), regex=True)
     else:
@@ -241,12 +247,15 @@ def readers_tree(state, engine):
 def take(shot, program, target):
     """Run the program for one picture. Returns the size of the PNG file in KB."""
     ini = "".join(f"[Window][{name}]\nPos={x},{y}\nSize={w},{h}\nCollapsed=0\n\n"
-                  for name, (x, y, w, h) in shot.panels.items())
+                  for name, (x, y, w, h) in
+                  ((name, place) for name, place in shot.panels.items() if place))
     (program.parent / "imgui.ini").write_text(ini, encoding="utf-8")
     raw = target.with_suffix(".ppm")
     raw.unlink(missing_ok=True)
     env = dict(os.environ, CAPTURE_SHOT=shot.name, CAPTURE_FILE=str(raw),
                CAPTURE_PANELS="|" + "|".join(shot.panels) + "|")
+    if shot.seconds:
+        env["CAPTURE_SECONDS"] = str(shot.seconds)
     result = subprocess.run([str(program)], cwd=program.parent, env=env, timeout=60,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -259,7 +268,8 @@ def take(shot, program, target):
     if not shot.texture and picture.size != (WIDTH, HEIGHT):
         raise SystemExit(f"error: {shot.name} is {picture.width}x{picture.height}, "
                          f"not {WIDTH}x{HEIGHT}. Is the display scaled?")
-    picture.crop((0, 0, min(WIDTH, picture.width), min(HEIGHT, picture.height))).save(target, optimize=True)
+    x, y, w, h = shot.crop or (0, 0, min(WIDTH, picture.width), min(HEIGHT, picture.height))
+    picture.crop((x, y, x + w, y + h)).save(target, optimize=True)
     return target.stat().st_size / 1024
 
 

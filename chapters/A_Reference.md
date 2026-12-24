@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 49, VizPsyche has:
+As of Chapter 50, VizPsyche has:
 
-![The finished scene with five open panels: SSAO, Render Path, Lighting, HDR and Tone Mapping, and IBL](../images/A-panels.png)
+![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox with some of its panels. Each panel controls one part of the engine that is listed below.
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, and **F3** opens the debug views.
 
 ### Core Systems
 - CMake build system (cross-platform ready)
@@ -27,8 +27,9 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 - Texture — 2D image loading, HDR, cubemap, framebuffer attachment
 - Texture3D — 3D LUT for color grading
 - Framebuffer — off-screen render-to-texture
-- Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46)
+- Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46), scissor test (Ch50)
 - ShaderStorageBuffer — SSBO wrapper for arbitrary-length arrays in shaders (Ch44)
+- GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50)
 - GLFWManager — window, context, event routing
 - ErrorHandling — OpenGL debug callback
 - CubemapUtils — equirectangular-to-cubemap, irradiance map, pre-filtered environment map, BRDF LUT generation
@@ -71,7 +72,7 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing
+- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing. Can compare two paths in one window (Ch50)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
@@ -87,7 +88,7 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 - RenderPathType — enum for runtime render path switching (Forward / ForwardPlus / Deferred)
 
 ### GUI
-- UIManager — Dear ImGui integration (begin/end frame, window management)
+- UIManager — Dear ImGui integration (begin/end frame, window management), sections and an overlay (Ch50)
 
 ---
 
@@ -153,8 +154,9 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 | `OpenGL/Texture.h` | Texture wrapper; HDR and cubemap constructors (Ch30) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch43) |
-| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46) |
+| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
+| `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
 | `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
@@ -172,7 +174,7 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
@@ -182,14 +184,14 @@ This is the finished Sandbox with some of its panels. Each panel controls one pa
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Owns scene lights, uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
-| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43) |
+| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
 ### GUI
 
 | File | Purpose |
 |------|---------|
-| `GUI/UIManager.h` | Dear ImGui integration |
+| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50) |
 
 ### Resources (shaders)
 
@@ -388,7 +390,11 @@ VizEngine (namespace)
 │   │   ├── SetEnableSSAO(), GetEnableSSAO() [Ch48]
 │   │   ├── GetSSAO() → SSAOEffect* [Ch48]
 │   │   ├── SetEnableSSR(), GetEnableSSR() [Ch49]
-│   │   └── GetSSR() → SSREffect* [Ch49]
+│   │   ├── GetSSR() → SSREffect* [Ch49]
+│   │   ├── SetEnableComparison(), GetEnableComparison() [Ch50]
+│   │   ├── SetComparePath(type), GetComparePathType(), GetComparePathName() [Ch50]
+│   │   ├── SetCompareSSAO(), SetCompareSSR(), SetSeam() and their getters [Ch50]
+│   │   └── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
 │   │
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
@@ -440,7 +446,7 @@ VizEngine (namespace)
 │   │
 │   └── PostProcessPipeline
 │       ├── PostProcessPipeline(width, height)
-│       ├── Process(hdrColorTexture, renderer, width, height)
+│       ├── Process(hdrColorTexture, renderer, width, height, region = nullptr, timer = nullptr) — the last two [Ch50]
 │       ├── OnResize(width, height)
 │       ├── SetEnableBloom(), SetBloomThreshold/Knee/Intensity/BlurPasses()
 │       ├── SetToneMappingMode/Exposure/Gamma/WhitePoint()
@@ -469,6 +475,7 @@ VizEngine (namespace)
 │   ├── Text(), Button(), Checkbox(), SliderFloat(), ColorEdit4(), ...
 │   ├── Combo() [Ch39], SliderInt() [Ch40]
 │   ├── Image() [Ch27], CollapsingHeader() [Ch32]
+│   ├── SetNextWindowPlace(), StartOverlay(), StartSection(), EndSection() [Ch50]
 │   └── OnEvent() [Ch26]
 │
 └── ErrorHandling (namespace)
@@ -486,7 +493,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist since Chapter 47. A path whose shaders fail to load logs a warning and falls back to Forward.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist since Chapter 47, and Forward+ is the default since Chapter 50. A path whose shaders fail to load logs a warning and falls back to Forward.
 
 ### Template Method (Ch42)
 `RenderMaterial::Bind()` calls the virtual `UploadParameters()`. Derived classes override `UploadParameters()` to add custom uniform logic without reimplementing the bind sequence.
@@ -520,6 +527,8 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Material (glTF) | Model | value (vector) | Until Model destroyed |
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
 | RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
+| RenderPath, SSREffect, GPUTimer of side B (Ch50) | SceneRenderer | `unique_ptr` | Until the comparison is switched off |
+| GPUTimer | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -587,7 +596,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 - No frustum culling (all scene objects submitted every frame)
 - No draw call batching
 - No LOD (Level of Detail)
-- One active render path at a time (Forward, Forward+ or Deferred)
+- The GPU times (Ch50) do not include the CPU or the user interface
 
 ---
 
@@ -707,6 +716,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | G-buffer, MRT, position from depth, shader `#include`, DeferredRenderPath | [47 Deferred Rendering](47_DeferredRendering.md) |
 | Ambient occlusion, hemisphere sampling, bilateral blur, SSAOEffect | [48 SSAO](48_SSAO.md) |
 | Reflections, ray marching in screen space, reprojection, SSREffect | [49 Screen-Space Reflections](49_ScreenSpaceReflections.md) |
+| GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
 
 ---
 

@@ -37,8 +37,10 @@ class Shot:
     state: State
     view: View | None   # None where the reader has no camera
     setup: str = ""     # C++ that runs before every frame, after the setup of the state
-    panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height)
+    panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height), or None for the default place
     texture: str = ""   # C++ expression with a texture ID: save that texture, up to the picture size, not the window
+    seconds: float = 0.0  # run at least this long, with the real time step: the GPU times (Chapter 50) are averages
+    crop: tuple = ()    # keep only this part of the window: (x, y, width, height)
 
 
 # A fixed rotation for the objects, so that pictures line up. Before Chapter 23, and after it

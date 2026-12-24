@@ -17,7 +17,7 @@ This book takes you from an empty folder to a working engine capable of:
 
 ![The finished scene: a yellow duck behind a wicker cube, a black pyramid with a copper pattern, a gold sphere and a metal water bottle on a marble floor, with a tall blue glass pane in front of the pyramid](../images/00-finished-scene.png)
 
-This is the scene after Chapter 49, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, and the transparent glass.
+This is the scene after Chapter 50, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, and the transparent glass.
 
 ---
 
@@ -140,7 +140,7 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part IX** (Ch 27–31) | Framebuffers, shadows, HDR skybox |
 | **Part X** (Ch 32–35) | Outlines, transparency, normal maps, instancing |
 | **Part XI** (Ch 36–42b) | PBR, image-based lighting, bloom, color grading, materials |
-| **Part XII** (Ch 43–49) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering, ambient occlusion, screen-space reflections |
+| **Part XII** (Ch 43–50) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering, ambient occlusion, screen-space reflections, GPU timing |
 
 ### Architecture Evolution after Part VIII
 
@@ -267,7 +267,8 @@ Part XII: Multi-Path Rendering & Screen-Space Effects
 ├── Ch 46: Forward+ Rendering
 ├── Ch 47: Deferred Rendering
 ├── Ch 48: SSAO
-└── Ch 49: Screen-Space Reflections
+├── Ch 49: Screen-Space Reflections
+└── Ch 50: Render Path Comparison
 
 Appendices
 └── A: Code Reference

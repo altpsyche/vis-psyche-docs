@@ -1133,7 +1133,7 @@ You now have three render paths that give the same picture, and two effects that
 
 **Chapter 50: Render Path Comparison** puts two paths next to each other in one window, and measures what each part of a frame costs on the GPU.
 
-> **Next:** Chapter 50: Render Path Comparison (planned)
+> **Next:** [Chapter 50: Render Path Comparison](50_RenderPathComparison.md)
 
 > **Previous:** [Chapter 48: SSAO](48_SSAO.md)
 

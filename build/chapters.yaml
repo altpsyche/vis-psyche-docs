@@ -54,6 +54,7 @@ chapters:
   - chapters/47_DeferredRendering.md
   - chapters/48_SSAO.md
   - chapters/49_ScreenSpaceReflections.md
+  - chapters/50_RenderPathComparison.md
 
 appendices:
   - chapters/A_Reference.md
