@@ -404,6 +404,10 @@ cmake --build build
 
 A window titled "Hello Triangle" displays a pink gradient triangle on a dark background.
 
+![Triangle with a magenta top corner and lighter pink bottom corners on a dark gray background](../images/02-triangle.png)
+
+Look at the colors. We gave a color only to the three corners, and the GPU blended them across the triangle.
+
 - Press **Escape** to close
 - Console shows: `OpenGL Version: 4.6.0 ...`
 

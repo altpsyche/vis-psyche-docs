@@ -640,6 +640,12 @@ cd ../..
 
 With the default values, the picture looks the same as before. Open the **Post-Processing** panel and move the parametric sliders.
 
+| Default values | With grading |
+|---|---|
+| ![Duck, cube and pyramid with pale colors](../images/41-before.png) | ![The same view after grading: strong yellow, blue and brown, and darker shadows](../images/41-after.png) |
+
+The right picture uses **Saturation** 1.2, **Contrast** 1.2 and **Brightness** -0.03. Small changes are enough to give the picture stronger colors and darker shadows.
+
 ---
 
 ## Step 6: Resource Cleanup (RAII)
@@ -675,6 +681,12 @@ Because `m_ColorGradingLUT` is a `unique_ptr<Texture3D>`, cleanup is **automatic
 4. **Contrast = 2**: High contrast, deeper blacks, brighter whites
 5. **Brightness = -0.5**: Darker overall
 6. **Brightness = +0.5**: Brighter overall
+
+| Saturation 0.0 | Contrast 1.5 | Brightness 0.2 |
+|---|---|---|
+| ![Saturation 0: the scene in shades of gray](../images/41-saturation.png) | ![Contrast 1.5: dark areas are nearly black, and the colors are strong](../images/41-contrast.png) | ![Brightness 0.2: everything is lighter, and the black pyramid is gray](../images/41-brightness.png) |
+
+Each picture changes one slider, and the others keep their default values. Compare them with the picture with default values in Step 5. Contrast makes the dark sides of the cube nearly black. Brightness adds the same amount everywhere, so black becomes gray.
 
 **LUT verification**:
 1. **Disable LUT** (`m_EnableColorGrading = false`): Should see only parametric effects

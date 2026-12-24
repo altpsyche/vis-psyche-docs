@@ -332,6 +332,10 @@ cmake --build build
 ./build/bin/Sandbox
 ```
 
+The last lines of the first command show that the project configures again:
+
+![Terminal with the end of the CMake output: the VizPsyche Configuration block, Configuring done, Generating done](../images/04-configure.png)
+
 Expected output:
 
 ```
@@ -342,29 +346,34 @@ Expected output:
 
 An empty dark window opens. Press Escape to close it.
 
+![Terminal listing Sandbox in build/bin and libVizEngine.so in build/lib, then the messages of the running Sandbox](../images/04-run.png)
+
+The build made two files: the program `Sandbox`, and the engine library `libVizEngine.so`. All the `[VizEngine]` messages come from the library. The last two appear after you press Escape. On Windows, both files are in `build\bin\Debug`, and the library is called `VizEngine.dll`.
+
 ---
 
 ## Architecture Diagram
 
+```mermaid
+flowchart TB
+    subgraph exe["Sandbox.exe"]
+        main["main() from EntryPoint.h"]
+        create["CreateApplication()"]
+        sandbox["class Sandbox"]
+    end
+    subgraph dll["VizEngine.dll"]
+        app["class Application (exported)"]
+        run["Application::Run()"]
+        loop["Window, OpenGL and render loop"]
+    end
+    main -->|"1. calls"| create
+    create -->|"creates"| sandbox
+    sandbox -->|"inherits from"| app
+    main -->|"2. calls"| run
+    run --> loop
 ```
-┌─────────────────────────────────────────────────────────┐
-│                      Sandbox.exe                         │
-│  ┌─────────────────────────────────────────────────────┐ │
-│  │ SandboxApp.cpp                                       │ │
-│  │   - #include <VizEngine.h>                           │ │
-│  │   - class Sandbox : public Application               │ │
-│  │   - CreateApplication() returns make_unique<Sandbox>() │ │
-│  └─────────────────────────────────────────────────────┘ │
-│                           │ links to                     │
-│                           ▼                              │
-│  ┌─────────────────────────────────────────────────────┐ │
-│  │                   VizEngine.dll                      │ │
-│  │   - Application base class (exported)                │ │
-│  │   - OpenGL/GLFW initialization                       │ │
-│  │   - Window + render loop                             │ │
-│  └─────────────────────────────────────────────────────┘ │
-└─────────────────────────────────────────────────────────┘
-```
+
+`main()` is written in an engine header, but `SandboxApp.cpp` includes that header. So `main()` is compiled into `Sandbox.exe`, and only the exported class comes from `VizEngine.dll`.
 
 ---
 

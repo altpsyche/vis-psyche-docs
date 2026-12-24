@@ -1004,6 +1004,12 @@ Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a 
 
 With this, `m_SceneRenderer->AddPointLight(VizEngine::PointLight(position, color))` adds one light in one line. Note that it stores 80% of the color as `Diffuse`. The Sandbox sets `Diffuse` directly, because it wants the exact value.
 
+| Point lights at intensity 0 | Point lights at intensity 3 |
+|---|---|
+| ![The scene from behind: the ground in the shadow and the dark sides of the objects have a blue-gray color](../images/44-point-lights-off.png) | ![The same view with point lights: the shadows are lighter, and the pattern of the pyramid is easy to see](../images/44-point-lights-on.png) |
+
+You can take the same pictures after **Step 9**, when the project builds again. The camera is behind the scene, where the point lights are. The sun makes the shadows, and the four point lights make them lighter. Look at the shadow of the duck and at the pattern on the pyramid.
+
 ---
 
 ## Step 8: Instanced Shadows
@@ -1232,7 +1238,15 @@ cd ../..
 
 Turn on **Show Instancing Demo** in the OpenGL Essentials panel and press F3. The shadow map now shows the grid of cubes.
 
-A grid of cube shadows appears on the ground. Only the directional light casts shadows; the point lights and the IBL fill them with some light. For darker shadows, raise **Sun Intensity** in the Lighting panel. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
+A grid of cube shadows appears on the ground.
+
+| Without this step | With instanced shadows |
+|---|---|
+| ![A grid of light blue cubes floats above the scene, and the ground below has no shadows from them](../images/44-cubes-before.png) | ![The same view: the cubes now have shadows on the marble ground](../images/44-cubes-after.png) |
+
+Without the shadows, it is hard to say how high the cubes are. With them, each cube has its place above the ground.
+
+Only the directional light casts shadows; the point lights and the IBL fill them with some light. For darker shadows, raise **Sun Intensity** in the Lighting panel. Cubes near the corners of the grid may cast none, because the light's orthographic box only reaches 15 units to each side. Depth clamping does not help there: it covers the near and far planes, not the sides.
 
 The cubes cast shadows but do not receive them. `instanced.shader` has its own simple lighting and does not sample the shadow map.
 

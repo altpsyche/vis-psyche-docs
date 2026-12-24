@@ -483,6 +483,12 @@ cd ../..
 4. Lower the alpha of the outline color in **OpenGL Essentials**. The outline becomes translucent.
 5. Shadows, skybox, and the previews (**F2**, **F3**) still work.
 
+| Wrong: glass drawn first | Right: glass drawn last |
+|---|---|
+| ![The pane is a solid dark blue rectangle that hides the tail of the duck, the top of the pyramid and the sky](../images/33-glass-first.png) | ![The same view with a clear blue pane: they are visible through it](../images/33-glass-last.png) |
+
+The right picture shows this chapter. The left one needs a temporary change: `RenderTransparentObjects()` runs before `RenderSceneObjects()`, and the glass writes depth. The glass then blends with the clear color, because nothing else is there yet. After that, the depth test rejects everything behind the pane. The outline is turned off in both pictures.
+
 > [!NOTE]
 > In the offscreen preview the glass can look slightly different. Blending also changes the alpha stored in the framebuffer texture, and ImGui uses that alpha when it draws the image.
 

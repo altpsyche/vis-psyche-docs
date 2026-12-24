@@ -150,6 +150,12 @@ glTF Document
 - Index accessor
 - Material index
 
+The sample repository also has the duck as a `.gltf` file, in `Models/Duck/glTF/`. It is JSON text, so you can read it in an editor:
+
+![Editor with Duck.gltf open at the meshes and accessors, beside the files Duck0.bin and DuckCM.png](../images/18-gltf.png)
+
+The one primitive names an accessor for each vertex attribute, and `"indices": 0` points to the first accessor. That accessor describes 12636 indices, and `"bufferView": 0` says where they are in `Duck0.bin`. Component type 5123 is `UNSIGNED_SHORT`. The texture is a separate file, `DuckCM.png`.
+
 ---
 
 ## Loading with tinygltf

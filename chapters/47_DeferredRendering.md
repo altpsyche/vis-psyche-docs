@@ -2212,6 +2212,22 @@ cd ../..
 6. **Select an object.** The outline is still there, because the geometry pass writes the shared depth buffer.
 7. **Resize the window.** The scene and the G-Buffer panel follow.
 
+The panel shows the four textures in a small size. Here they are in full size:
+
+| Albedo | World normals |
+|---|---|
+| ![The scene in flat colors, without light or shadows, on a black background](../images/47-albedo.png) | ![The same view with normals as colors: green ground, red and purple cube](../images/47-normals.png) |
+
+| Roughness (red), AO (green), metallic (blue) | Emissive |
+|---|---|
+| ![The same view in strong colors: green ground, yellow duck, turquoise sphere and bottle](../images/47-material.png) | ![Black picture with small blue digits: 2:10 pm and 61 degrees](../images/47-emissive.png) |
+
+The glass pane is in none of them. In the material texture, metal is turquoise, because its blue channel is full: the sphere, the body of the bottle and the pattern on the pyramid. The duck is yellow, which means rough, open and not metal. The emissive picture uses another camera, close to the display of the Water Bottle. From the first camera, the digits would be only a few pixels wide.
+
+![The finished picture from Deferred: the same scene with light, shadows, reflections, the sky and the glass pane](../images/47-final.png)
+
+This is the result of the lighting pass and the passes after it. The light and the shadows are calculated from the four textures and the depth. The sky and the glass pane come later.
+
 Unlike Forward+, this path does not match Forward to the last bit. Eight-bit colors and roughness are rounded, and the position is recalculated from the depth. In our tests, fewer than 200 of two million pixels differed by more than one step of 255.
 
 ### Which path is the fastest?

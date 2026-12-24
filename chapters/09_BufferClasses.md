@@ -547,6 +547,10 @@ The window is still empty, but the log shows the new objects:
 
 Press Escape. The three "deleted" messages prove that the destructors run.
 
+![Terminal with the log: three created lines for the buffers, then a key press and three deleted lines](../images/09-log.png)
+
+Compare the order. C++ destroys local objects in the reverse order of their creation, so the index buffer is created last and deleted first. All three are gone before `GLFW terminated`, because `window` is the first object that `Run()` creates and the last one it destroys.
+
 ---
 
 ## Project Structure After This Chapter

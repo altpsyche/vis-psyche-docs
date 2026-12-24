@@ -880,10 +880,20 @@ cd ../..
 Open the **Depth Prepass** panel and turn on **Enable Depth Prepass**.
 
 1. **The scene looks the same.** That is the goal: the prepass changes how much work is done, not the result.
-2. **The preview shows the normals as colors.** The ground is pure green, because its normal is (0, 1, 0). Faces that point along +X are red, and along +Z blue. Negative components show as black.
+2. **The preview shows the normals as colors.** The ground is almost pure green, because its normal is (0, 1, 0) and the bumps of the marble are very low. Faces that point along +X are red, and along +Z blue. Negative components show as black.
 3. **Select the cube and lower its alpha.** It disappears from the preview, and you can see the objects behind it in the scene.
 4. **Turn on Show Instancing Demo.** The grid of cubes appears in the preview.
 5. **Resize the window.** The scene and the preview both follow.
+
+![Sandbox with the Depth Prepass panel: a small picture of the same scene, with green ground and colored objects](../images/45-panel.png)
+
+The panel shows the same view as the window behind it, but with normals instead of light. These are the two results of the prepass in full size:
+
+| World-space normals | Depth |
+|---|---|
+| ![Normals as colors: green ground, a duck that changes from green to blue and red, and a purple cube with the weave of the wicker](../images/45-normals.png) | ![Distance as gray: near objects are dark, the far end of the ground is white, and the background is black](../images/45-depth.png) |
+
+In the left picture, find the weave on the cube: it comes from the normal map. The pane of glass is missing, because transparent objects are skipped. The depth picture needs a temporary change, because the depth buffer cannot be shown directly. Here `depth_normal.shader` writes the distance to the camera into its output instead of the normal. Dark means near, and white means 25 units away. The background is black, because nothing was drawn there.
 
 If you compare the two images pixel by pixel, a few pixels can differ. Where two surfaces have exactly the same depth, `GL_LESS` keeps the one drawn first and `GL_LEQUAL` the one drawn last. You find such pixels where surfaces touch.
 

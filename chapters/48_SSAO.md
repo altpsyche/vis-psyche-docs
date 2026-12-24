@@ -86,11 +86,14 @@ A common shortcut is to multiply the finished image with the AO. This is wrong: 
 
 So the AO must exist **before** the lighting runs, and each path has depth and normals at a different time:
 
-```
-Forward, Forward+                    Deferred
-1. Prepass: depth, normals           1. Geometry pass: depth, normals, material
-2. SSAO                              2. SSAO
-3. Main pass reads the AO            3. Lighting pass reads the AO
+```mermaid
+flowchart LR
+    subgraph forward["Forward, Forward+"]
+        prepass["Prepass: depth, normals"] --> ssao1["SSAO"] --> main["Main pass reads the AO"]
+    end
+    subgraph deferred["Deferred"]
+        geometry["Geometry pass: depth, normals, material"] --> ssao2["SSAO"] --> lighting["Lighting pass reads the AO"]
+    end
 ```
 
 This is why SSAO is not a part of `PostProcessPipeline`. The render paths call it.
@@ -1053,6 +1056,22 @@ cd ../..
 5. **Move the Radius slider.** The dark areas grow and shrink.
 6. **Switch the path.** The image stays the same in all three.
 7. **Lower the alpha of the cube.** It disappears from the preview, and the ground below it is open again.
+
+![Sandbox with the SSAO panel: the preview is red, with dark lines where the objects stand on the ground](../images/48-panel.png)
+
+The preview is dark at the foot of each object and red everywhere else. To see the effect in the scene, look at the ground under the duck:
+
+| SSAO off | SSAO on |
+|---|---|
+| ![The duck from behind: the ground in its shadow has the same brightness everywhere, up to the edge of the duck](../images/48-ssao-off.png) | ![The same view: the ground gets darker close to the duck, and the duck is darker at its lower edge](../images/48-ssao-on.png) |
+
+Both pictures use an **IBL Intensity** of 1.0 instead of 0.3, so that the effect is easy to see. On the left, the duck seems to float over its shadow. On the right, it stands on the ground. There is also a soft dark line between its head and its body.
+
+| Blur off | Blur on |
+|---|---|
+| ![Close view of the occlusion texture under the duck, with a pattern of fine dots in the dark area](../images/48-raw.png) | ![The same texture after the blur: the dots are gone, and the edge of the duck is still sharp](../images/48-blurred.png) |
+
+This is the occlusion texture at the lower edge of the duck, seen from very close. **Samples** is set to 4 here, because the pattern is hard to see with 16. The blur removes the dots, but the edge of the duck stays sharp.
 
 ### What does it cost?
 

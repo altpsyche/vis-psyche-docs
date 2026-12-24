@@ -113,9 +113,15 @@ The `sin(theta)` term corrects for the solid angle: near the pole, the samples a
 ### Visual Description
 
 The irradiance map looks like a **heavily blurred** version of the environment:
-- Sharp sun → soft bright region
-- Blue sky → blue-tinted hemisphere
-- Ground plane → brown/green tinting from below
+- The bright part of the sky → soft bright region
+- Clouds and the horizon → gone, only a smooth change of color is left
+- The darker area below the horizon → slightly darker color from below
+
+| Environment cubemap | Irradiance map |
+|---|---|
+| ![Evening sky with violet clouds and a dark horizon](../images/38-environment.png) | ![The same direction in the irradiance map: a smooth blue and violet gradient without any detail](../images/38-irradiance.png) |
+
+Both pictures look in the same direction. All objects are hidden, and the skybox draws the irradiance map instead of the sky in the right picture. This is a temporary change, only to look at the map.
 
 Resolution: 32×32 per face is sufficient because irradiance varies slowly (low-frequency signal).
 
@@ -194,6 +200,12 @@ The pre-filtered environment map mipmap chain:
 - **Mip 2-3**: Progressively softer (brushed metal)
 - **Mip 4**: Very blurry (matte finish)
 
+| Mip 1 (roughness 0.25) | Mip 2 (roughness 0.5) | Mip 4 (roughness 1.0) |
+|---|---|---|
+| ![Blurred evening sky: the clouds are gone, the dark band at the horizon is still visible](../images/38-prefiltered-1.png) | ![More blur: only a soft change from light blue to dark violet](../images/38-prefiltered-2.png) | ![The strongest blur: an almost even blue and violet color](../images/38-prefiltered-4.png) |
+
+These are three levels of our map, in the same direction as the pictures of the irradiance map above. The skybox pass shows them with a temporary `textureLod()` in `skybox.shader`. The clouds are gone at mip 1, and the horizon is gone at mip 4.
+
 Resolution: 512×512 base with 5 mip levels.
 
 ---
@@ -226,6 +238,10 @@ The BRDF LUT is a distinctive red and green gradient:
 - **Bottom-right** (smooth, seen straight on): Bright red. The scale is near 1 and the bias near 0, so the reflection is $F_0$
 - **Bottom-left** (smooth, grazing angle): Green. The bias is high, so every material reflects strongly (Fresnel)
 - **Top** (rough): Dark red. Both values are lower, and the angle matters less
+
+![Square with a color gradient: bright red at the bottom right, green in the bottom left corner, dark red at the top](../images/38-brdf-lut.png)
+
+This is the texture that `GenerateBRDFLUT()` creates later in this chapter. NdotV grows from left to right, and the roughness grows from bottom to top.
 
 This texture is **environment-independent**—generate once, use forever.
 
@@ -300,7 +316,8 @@ void main()
             // Sample environment and weight by cos(theta) * sin(theta)
             // cos(theta) = Lambert's law
             // sin(theta) = solid angle correction (more area near equator)
-            irradiance += texture(u_EnvironmentMap, sampleVec).rgb * 
+            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
+            irradiance += textureLod(u_EnvironmentMap, sampleVec, 0.0).rgb * 
                           cos(theta) * sin(theta);
             nrSamples++;
         }
@@ -312,6 +329,8 @@ void main()
     FragColor = vec4(irradiance, 1.0);
 }
 ```
+
+`textureLod()` with level 0 always reads the sharp environment. `texture()` compares the sample directions of neighboring pixels to choose a mip level. Close to the poles these directions change a lot from pixel to pixel, so it would choose a very blurry level and leave a visible square in the map. The next shader has the same problem where its `up` vector switches.
 
 ---
 
@@ -425,7 +444,8 @@ void main()
         if (NdotL > 0.0)
         {
             // Sample environment at reflected direction
-            prefilteredColor += texture(u_EnvironmentMap, L).rgb * NdotL;
+            // Mip 0: texture() would pick a blurry mip where the basis turns quickly
+            prefilteredColor += textureLod(u_EnvironmentMap, L, 0.0).rgb * NdotL;
             totalWeight += NdotL;
         }
     }
@@ -1330,6 +1350,12 @@ cd ../..
 
 The log shows `IBL maps generated in ...ms`. The parts of the scene that were nearly black now get light from the sky. Open the **IBL** panel and switch **Use IBL** off and on to compare.
 
+| **Use IBL** off | **Use IBL** on |
+|---|---|
+| ![Duck, cube and pyramid in dim light, with dark sides and dark shadows](../images/38-ibl-off.png) | ![The same view with light from the sky: the sides that face away from the sun and the shadows are brighter, with a violet tint](../images/38-ibl-on.png) |
+
+Look at the lower half of the duck and at the shadows. The sun does not reach them, so without IBL they get almost no light. With IBL they get the violet light of the sky.
+
 ---
 
 ## Testing and Validation
@@ -1353,6 +1379,12 @@ Create a few spheres with the **Add Sphere** button, and give them different met
 - **Metallic=0, Roughness=1.0**: Matte surface with diffuse environment color
 - **Metallic=1, Roughness=0.05**: Mirror showing the sharp environment
 - **Metallic=1, Roughness=1.0**: Rough metal with blurred tinted reflection
+
+| **Use IBL** off | **Use IBL** on |
+|---|---|
+| ![Four spheres: two red ones and two golden ones. The smooth golden sphere is almost black with five small highlights](../images/38-spheres-ibl-off.png) | ![The same spheres with IBL: the smooth golden sphere reflects the sky and the horizon](../images/38-spheres-ibl-on.png) |
+
+The upper spheres are plastic, the lower ones are gold. The left ones have a roughness of 0.05, the right ones 1.0. The smooth gold sphere changes the most: it is almost black without IBL, and with IBL it shows the horizon and the sky behind the camera. The smooth plastic sphere gets a brighter edge from the Fresnel effect. The other objects are deleted here, and the sun shines from the front, with a **Direction** of (-0.2, -0.4, -1.0).
 
 ### Performance
 

@@ -5,6 +5,7 @@ WIDTH, HEIGHT = 960, 720   # every picture of the window has this size
 FRAME = 5                  # the frame that is saved: ImGui needs a few to place its windows
 MAX_KB = 900               # warn above this size
 
+MAIN = "src/main.cpp"                                     # the whole program in Chapter 2
 APPLICATION = "VizEngine/src/VizEngine/Application.cpp"  # draws the scene before Chapter 23
 SANDBOX = "Sandbox/src/SandboxApp.cpp"                   # draws the scene from Chapter 23 on
 WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
@@ -34,7 +35,7 @@ class View:
 class Shot:
     name: str           # NN-short-name, also the file name
     state: State
-    view: View
+    view: View | None   # None where the reader has no camera
     setup: str = ""     # C++ that runs before every frame, after the setup of the state
     panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height)
     texture: str = ""   # C++ expression with a texture ID: save that texture, up to the picture size, not the window

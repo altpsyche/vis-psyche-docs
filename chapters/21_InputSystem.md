@@ -468,7 +468,21 @@ cd build/bin
 cd ../..
 ```
 
-The camera moves as before, and Escape still closes the window. Chapter 22 adds the scroll wheel and more keys.
+The camera moves as before, and Escape still closes the window.
+
+| Before | After one second of W |
+|---|---|
+| ![The cube, the duck and the pyramid, small and far away](../images/21-before-w.png) | ![The same objects from closer: the duck is twice as large](../images/21-after-w.png) |
+
+The camera moves 5 units per second, so holding **W** for one second brings it 5 units closer. For these pictures no key was pressed: we moved the camera with `camera.MoveForward(5.0f)`, which gives the same result.
+
+The log shows a real key press. Here we started the Sandbox and pressed **W** once:
+
+![Terminal with the end of the start-up log, and a few seconds later the line Key pressed: 87](../images/21-log.png)
+
+`Key pressed: 87` comes from `KeyCallback`, and 87 is the value of `KeyCode::W`.
+
+Chapter 22 adds the scroll wheel and more keys.
 
 ---
 

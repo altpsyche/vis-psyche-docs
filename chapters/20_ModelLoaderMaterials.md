@@ -476,7 +476,11 @@ cd build/bin
 cd ../..
 ```
 
-The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value.
+| Chapter 19: geometry only | This chapter: with its material |
+|---|---|
+| ![The duck in white marble, with small bright highlights](../images/19-duck-geometry.png) | ![The same view: the duck is yellow, with an orange beak and a black and white eye](../images/20-duck-material.png) |
+
+The duck renders yellow with its embedded texture and a highlight that follows its glTF roughness value. The shape is the same in both pictures. The colors of the body, the beak and the eye all come from one texture.
 
 ---
 

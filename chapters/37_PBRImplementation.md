@@ -761,6 +761,12 @@ cd ../..
 
 The scene shows the same objects as before. It is darker, because the ambient term is only 3% of the base color. **Chapter 38** replaces it with light from the environment. Shadows, bumps, the glass pane, the outline and the offscreen preview work as before.
 
+| Before (Chapter 36) | After this step |
+|---|---|
+| ![Duck, cube and pyramid with Blinn-Phong lighting: bright marble floor and strong highlights on the duck](../images/37-before.png) | ![The same view with the PBR shader: the floor is gray, and the duck and the cube are darker with soft highlights](../images/37-after.png) |
+
+Both pictures use the same objects, the same camera and the same sun. The sky does not change, because the skybox has its own shader.
+
 ---
 
 ## Step 4: Testing Material Variations
@@ -818,6 +824,18 @@ Test the dielectric-to-metal transition:
 - **metallic=0.0**: Plastic-like, colorless highlights
 - **metallic=0.5**: Transition (rarely used in practice)
 - **metallic=1.0**: Metal-like, tinted (orange) reflections
+
+### The Three Tests in One Picture
+
+![Three rows of five spheres: red plastic and gold with growing roughness, and a pale orange row that changes from plastic to metal](../images/37-materials.png)
+
+Each row is one test, from the lowest value on the left to the highest on the right:
+
+- **Top**: red dielectric, **Roughness** from 0.05 to 1.0. The highlights grow and fade.
+- **Middle**: gold, **Roughness** from 0.05 to 1.0. The left sphere is almost black between its highlights.
+- **Bottom**: orange, **Metallic** from 0.0 to 1.0. The base color gets darker, and the highlights change from white to a warm yellow. The tone mapping and the gamma correction in the shader make the orange paler than the color in the panel.
+
+Each sphere has five highlights, one for the sun and four for the point lights. The other objects are deleted here. To make the highlights easier to see, the point light **Intensity** is 100, and the sun shines from the front, with a **Direction** of (-0.2, -0.4, -1.0).
 
 ### Using the ImGui Controls
 

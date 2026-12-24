@@ -6,6 +6,10 @@
 
 As of Chapter 48, VizPsyche has:
 
+![The finished scene with five open panels: SSAO, Render Path, Lighting, HDR and Tone Mapping, and IBL](../images/A-panels.png)
+
+This is the finished Sandbox with some of its panels. Each panel controls one part of the engine that is listed below.
+
 ### Core Systems
 - CMake build system (cross-platform ready)
 - DLL architecture with proper exports

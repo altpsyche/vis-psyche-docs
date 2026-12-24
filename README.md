@@ -90,7 +90,15 @@ python build/capture.py 29 --only 29-pcf
 python build/capture.py 17 29 --copy
 ```
 
-The pictures go to `vizpsyche-capture/images/` in the temporary folder of the system, or to the folder given with `--out`. To add a picture, add a `Shot` to the list `SHOTS` in the script: the chapter, the camera, and the settings as C++ code. Two pictures with the same `View` line up exactly.
+The pictures go to `vizpsyche-capture/images/` in the temporary folder of the system, or to the folder given with `--out`. To add a picture, add a `Shot` to the list `SHOTS` in `build/shots/chNN.py`: the chapter, the camera (`None` where the reader has none yet), and the settings as C++ code. Two pictures with the same `View` line up exactly.
+
+`build/terminal.py` takes the pictures of terminals, editors and window frames. It types the reader's commands into a real terminal on a private desktop without a screen, so nothing of your own desktop is visible. It works only on Linux, and the top of the script lists the programs it needs.
+
+```bash
+python build/terminal.py --list
+python build/terminal.py --only 05-log
+python build/terminal.py --only 05-log --copy
+```
 
 ## Project Structure
 

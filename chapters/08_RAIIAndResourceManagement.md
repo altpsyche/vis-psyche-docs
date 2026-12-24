@@ -143,6 +143,12 @@ private:
 };
 ```
 
+Now a copy is a compile error. To see it, save this class in a small test file and add the two lines from "The Problem with Copies". This is what GCC says:
+
+![Terminal with a GCC error: use of deleted function VertexBuffer(const VertexBuffer&), at the line VertexBuffer b = a](../images/08-copy.png)
+
+The error points to the line with the copy, and the note below it points to the line where we deleted the copy constructor. The compiler finds the mistake before the program can run.
+
 ---
 
 ## Move Semantics Explained

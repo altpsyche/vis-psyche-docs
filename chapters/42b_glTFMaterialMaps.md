@@ -703,6 +703,12 @@ A set is a material like the ones from a glTF file. So one function loads a set 
 
 Now the gold sphere is metal and reflects the sky. Until this step it was only yellow. The copper pattern on the pyramid is metal too, and the black cloth around it is not. One map decides this for each pixel.
 
+| Before this step | After this step |
+|---|---|
+| ![A dull yellow ball next to the black pyramid with its copper pattern](../images/42b-sets-without-orm.png) | ![The same view: the ball is now shiny gold and reflects the sky, and the pyramid looks almost the same](../images/42b-sets-with-orm.png) |
+
+The color textures are the same in both pictures. The sphere shows the largest change. On the pyramid the change is small in this light.
+
 Two sets get no occlusion map. In the file of the damask, the red channel is empty. Read as occlusion, 0 means that no ambient light arrives, and the pyramid would be black in the shadow.
 
 The gold comes from a model of a dish with olives. Its occlusion map holds the dark spots where the olives touch the dish. They make no sense on a sphere, so we leave this map out. Occlusion maps are often made for one model, while the other maps of a set can go anywhere.
@@ -799,9 +805,29 @@ The duck has no extra maps and a metallic factor of 0. Its shape and highlights 
 
 It stands on the ground in front of the cube, and turns like the other objects. The brass-colored body reflects the environment. The red cap and the black sleeve do not, because the map says they are not metal.
 
+![Water bottle with a brass-colored metal body, a red cap, a red mountain logo and a black sleeve with windows](../images/42b-bottle.png)
+
+This is the bottle with all five maps. Rotation is off, and the logo faces the camera.
+
 The emissive map is almost completely black. The only bright part is a small display below the large logo. Set **Rotation Speed** to 0 while the logo faces you, and fly closer until you can read the time on it. The display is just as bright when it is in the shadow.
 
-To see what each map adds, pass `nullptr` to one setter in `RenderSingleObject()` at a time:
+The next pictures show what each map holds. They need a temporary change in `RenderSingleObject()`: for the bottle, all other setters for maps get `nullptr`, and the emissive factor is 0. Where the metallic-roughness map is missing, metallic is 0 and roughness is 0.5.
+
+| Base color map only | Metallic-roughness map only |
+|---|---|
+| ![The bottle in its colors, but like painted plastic without reflections](../images/42b-only-color.png) | ![A white bottle: the body is shiny metal, while the cap, the logo and the sleeve are dull](../images/42b-only-metal.png) |
+
+The left bottle has the right colors, but its body looks like plastic. The right bottle has no colors, but you can see which parts are metal. Only the two maps together give a brass bottle with a painted logo.
+
+The other three maps hold small details, so the camera is closer to the sleeve:
+
+| Normal map only | Occlusion map only | Emissive map only |
+|---|---|---|
+| ![White sleeve with a frame for the display, a pressed logo at the side and small raised letters at the bottom](../images/42b-only-normal.png) | ![White sleeve without small details, a little darker inside the edges of the window](../images/42b-only-occlusion.png) | ![Black sleeve on which only the blue digits of the display glow](../images/42b-only-emissive.png) |
+
+The normal map adds the frame of the display, the small logo and the letters at the bottom. The occlusion map is the weakest one: it only darkens the grooves around the window. For the emissive map, the factor is back at 1 and the color of the bottle is black, so the digits are the only light part.
+
+You can also do the opposite. Pass `nullptr` to one setter in `RenderSingleObject()` at a time:
 
 | Setter | Without the map |
 |--------|-----------------|
@@ -813,6 +839,12 @@ To see what each map adds, pass `nullptr` to one setter in `RenderSingleObject()
 ### Emissive and bloom
 
 With a factor of 1.0, the display adds less than 1.0 to the picture, and the bloom threshold is 1.5. So it does not bloom yet. Select **Water Bottle** in the **Scene Objects** panel and set the three **Emissive** values to 50. The display now has a soft glow around it. It needs such a high factor because it covers only a few pixels.
+
+| Emissive 1 | Emissive 50 |
+|---|---|
+| ![Close view of the sleeve: the display shows 2:10 pm and 61 degrees in soft blue](../images/42b-display.png) | ![The same display with almost white digits and a blue glow around them](../images/42b-display-bloom.png) |
+
+The digits on the left are bright, but nothing around them changes. On the right, the bloom spreads their light over the black frame.
 
 Then select the pyramid and set its **Emissive** to `0, 0.5, 0`. It has no emissive map, so all of it turns green. At `0, 5, 0` it glows, and here 5 is enough, because the area is large. No other object changes.
 

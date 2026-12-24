@@ -405,7 +405,13 @@ cd build/bin
 cd ../..
 ```
 
-You should see the ground, the pyramid, the cube and the duck, with everything except the ground turning. Three panels overlap at first; drag them apart. ImGui stores their positions in `imgui.ini`. Check that:
+You should see the ground, the pyramid, the cube and the duck, with everything except the ground turning. Three panels overlap at first; drag them apart. ImGui stores their positions in `imgui.ini`.
+
+![Sandbox with a duck, a wicker cube and a black pyramid with a copper pattern on a marble floor, and the panels Scene Objects, Lighting and Scene Controls](../images/24-migrated-scene.png)
+
+The picture shows the scene of Chapter 22 again, now drawn by the `Sandbox` class. The duck is selected in **Scene Objects**, so the controls below the list belong to it. The panels are moved apart, and the camera stands a little closer than at the start.
+
+Check that:
 
 1. **W/A/S/D**, **Q/E**, the right mouse button and the scroll wheel move the camera as in Chapter 22
 2. A click on a name in **Scene Objects** selects that object, and the controls below change it

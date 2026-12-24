@@ -352,6 +352,14 @@ cd ../..
 
 The cube looks the same as before, but now you can fly around it.
 
+The first value in the constructor is the field of view. Change the `45.0f` in `Camera camera(45.0f, ...)` for a moment to see what it does:
+
+| Field of view of 25 degrees | Field of view of 70 degrees |
+|---|---|
+| ![The wicker cube fills the middle of the picture](../images/14-fov-narrow.png) | ![The same cube is small, with a lot of empty space around it](../images/14-fov-wide.png) |
+
+The camera stands at the same place in both pictures. A narrow field of view shows a small part of the world, so the cube looks large. A wide one shows more of the world, so the cube looks small. Set it back to `45.0f` before you continue.
+
 ---
 
 ## Radians vs Degrees

@@ -247,6 +247,12 @@ Before proceeding, verify each tool:
 | Project directory | `cd C:\dev\VizPsyche` or `cd ~/dev/VizPsyche` | Directory exists |
 | Git initialized | `git status` | Shows "On branch main/master" |
 
+This is a Linux terminal where every check passes:
+
+![Terminal with the versions of g++, CMake and Git, and git status reporting a clean working tree](../images/01-versions.png)
+
+Your versions will differ. They only have to be at least as new as the ones in the table.
+
 ---
 
 ## Common Issues

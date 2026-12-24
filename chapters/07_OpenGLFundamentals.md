@@ -32,36 +32,16 @@ Rendering means:
 
 When you call `glDrawArrays()` or `glDrawElements()`, data flows through this pipeline:
 
-```
-Vertex Data (in VRAM)
-       │
-       ▼
-┌──────────────────┐
-│  Vertex Shader   │  ← Runs once per vertex (programmable)
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│ Primitive Assembly│  ← Groups vertices into triangles
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│   Rasterization  │  ← Converts triangles to fragments (pixels)
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│ Fragment Shader  │  ← Runs once per fragment (programmable)
-└──────────────────┘
-       │
-       ▼
-┌──────────────────┐
-│  Tests & Blend   │  ← Depth test, blending, stencil
-└──────────────────┘
-       │
-       ▼
-    Framebuffer (screen)
+```mermaid
+flowchart TB
+    data["Vertex data in VRAM"]
+    vs["Vertex Shader<br/>runs once per vertex (programmable)"]
+    pa["Primitive Assembly<br/>groups vertices into triangles"]
+    ra["Rasterization<br/>converts triangles to fragments (pixels)"]
+    fs["Fragment Shader<br/>runs once per fragment (programmable)"]
+    tb["Tests and Blending<br/>depth test, stencil test, blending"]
+    fb["Framebuffer (screen)"]
+    data --> vs --> pa --> ra --> fs --> tb --> fb
 ```
 
 ### What You Control
@@ -70,6 +50,16 @@ Vertex Data (in VRAM)
 - **Fragment Shader** — Written in GLSL, determines pixel colors
 
 Everything else is handled by the GPU hardware.
+
+### See the Stages
+
+These pictures come from the program of **Chapter 2**, with small temporary changes. The three corners are red, green, and blue, as in the vertex data in the next section.
+
+| Vertices | Triangle | Fragments |
+|---|---|---|
+| ![Three small squares on a dark background: red, green and blue](../images/07-vertices.png) | ![Thin outline of a triangle whose color changes along each edge](../images/07-wireframe.png) | ![Filled triangle that blends from red, green and blue corners](../images/07-interpolated.png) |
+
+On the left, `glDrawArrays` draws `GL_POINTS` with a large `glPointSize`, so we see only the three vertices. In the middle, `glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)` shows the outline of the triangle that primitive assembly built from them. On the right is the normal result: rasterization filled the triangle with fragments, and each fragment got a mix of the three corner colors.
 
 ---
 
@@ -259,23 +249,19 @@ glUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(mvp));
 
 A vertex passes through multiple coordinate spaces:
 
-```
-Local Space (model coordinates)
-       │  × Model Matrix
-       ▼
-World Space (scene coordinates)
-       │  × View Matrix
-       ▼
-View Space (camera-relative)
-       │  × Projection Matrix
-       ▼
-Clip Space (what the vertex shader writes to gl_Position)
-       │  ÷ w (perspective divide, done by the GPU)
-       ▼
-Normalized Device Coordinates (-1 to 1 on each axis)
-       │  Viewport transform (done by the GPU)
-       ▼
-Screen Space (pixel coordinates)
+```mermaid
+flowchart TB
+    local["Local Space<br/>model coordinates"]
+    world["World Space<br/>scene coordinates"]
+    view["View Space<br/>relative to the camera"]
+    clip["Clip Space<br/>what the vertex shader writes to gl_Position"]
+    ndc["Normalized Device Coordinates<br/>-1 to 1 on each axis"]
+    screen["Screen Space<br/>pixel coordinates"]
+    local -->|"× Model Matrix"| world
+    world -->|"× View Matrix"| view
+    view -->|"× Projection Matrix"| clip
+    clip -->|"÷ w (perspective divide, done by the GPU)"| ndc
+    ndc -->|"Viewport transform (done by the GPU)"| screen
 ```
 
 The **MVP matrix** combines all three transformations:

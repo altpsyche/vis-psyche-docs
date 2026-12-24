@@ -15,6 +15,10 @@ This book takes you from an empty folder to a working engine capable of:
 - Interactive camera controls
 - Real-time debug UI
 
+![The finished scene: a yellow duck behind a wicker cube, a black pyramid with a copper pattern, a gold sphere and a metal water bottle on a marble floor, with a blue glass pane above them](../images/00-finished-scene.png)
+
+This is the scene after Chapter 48, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, and the transparent glass.
+
 ---
 
 ## Why Build an Engine from Scratch?
@@ -141,32 +145,29 @@ Browse the documentation and reference it when modifying the existing codebase. 
 
 The codebase architecture evolves as you learn:
 
+```mermaid
+flowchart TD
+    subgraph before["Parts I to VII: everything in one place"]
+        run["Application::Run(): window setup, game loop, rendering, cleanup"]
+    end
+    subgraph after["Part VIII: separate jobs"]
+        engine["Engine: window, OpenGL, ImGui, game loop"]
+        subgraph app["Application: your program"]
+            create["OnCreate(): setup"]
+            update["OnUpdate(): game logic"]
+            render["OnRender(): rendering"]
+            destroy["OnDestroy(): cleanup"]
+        end
+        engine -->|calls| create
+        create --> update
+        update --> render
+        render -->|next frame| update
+        render -->|window closed| destroy
+    end
+    before --> after
 ```
-Parts I-VII: Monolithic Application
-┌─────────────────────────────────────┐
-│ Application::Run()                  │
-│   - Window setup                    │
-│   - Game loop                       │
-│   - Rendering                       │   ← Everything in one place
-│   - Cleanup                         │      (easier to understand)
-└─────────────────────────────────────┘
 
-Part VIII: Separated Concerns
-┌─────────────────────────────────────┐
-│ Engine (owns infrastructure)        │
-│   - Window, OpenGL, ImGui           │
-│   - Game loop                       │
-└──────────────┬──────────────────────┘
-               │ calls
-               ▼
-┌─────────────────────────────────────┐
-│ Application (your game logic)       │
-│   - OnCreate()   → setup            │
-│   - OnUpdate()   → game logic       │   ← Reusable, testable
-│   - OnRender()   → rendering        │
-│   - OnDestroy()  → cleanup          │
-└─────────────────────────────────────┘
-```
+One class is easier to understand at first. Two classes with separate jobs are easier to reuse and to test.
 
 > [!NOTE]
 > This evolution is intentional. You first learn the complete pipeline in one place, then refactor for scalability. Each stage is correct for its learning goal.

@@ -279,6 +279,12 @@ cd ../..
 
 Two panels appear over the scene. They start at the same place, so drag one of them aside. Drag the values in the Inspector and the cube follows.
 
+| Start values | Position Y at 1, light blue Color |
+|---|---|
+| ![The Debug and Inspector panels on the left, the brown wicker cube on the floor on the right](../images/16-panels.png) | ![The Inspector shows the new values, and the cube floats above the floor and is green-gray](../images/16-inspector.png) |
+
+Compare the numbers in the Inspector with the cube. The second value of **Position** moves it up. **Color** is multiplied with the texture, so light blue turns the brown wicker green-gray. For these pictures we set the values in the code, and moved the camera to the side, so that the panels do not cover the cube.
+
 ImGui saves the panel positions in a file named `imgui.ini` next to the executable. The `.gitignore` from Chapter 1 already ignores it.
 
 ---

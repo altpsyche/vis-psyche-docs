@@ -610,6 +610,16 @@ cd ../..
 8. **Check the preview**: The skybox also appears in the Offscreen Render panel (F2)
 9. **Performance**: Conversion should happen once at startup (< 1 second)
 
+| Before (Chapter 30) | After |
+|---|---|
+| ![Duck, cube and pyramid on the marble floor in front of a plain dark blue background](../images/31-no-skybox.png) | ![The same view with the skybox: a pink and purple evening sky behind the objects](../images/31-skybox.png) |
+
+The plain clear color is gone, and the evening sky fills the background. It gets white on the left, near the sun. These values are above 1.0, and the screen cannot show them yet.
+
+![The scene from the other side: the duck looks toward the camera, in front of a purple sky with a few dark clouds](../images/31-skybox-other-side.png)
+
+This is the same scene from the opposite side. The camera looks away from the sun here, so another part of the sky appears, with a few clouds.
+
 ---
 
 ## Milestone

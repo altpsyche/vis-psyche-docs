@@ -8,7 +8,7 @@ Extract the monolithic render pipeline from SandboxApp into a composable SceneRe
 
 ## Introduction
 
-In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1470 lines** and growing.
+In **Chapter 42**, we built a Material System that encapsulates shaders, parameters, and textures. Our PBRMaterial provides a clean `Bind()` interface for surface properties. But there's a bigger problem: **SandboxApp.cpp has about 1490 lines** and growing.
 
 **The problem**: All rendering logic lives in one monolithic `OnRender()` method:
 
@@ -47,7 +47,7 @@ void Sandbox::OnRender()
 **The solution**: A **SceneRenderer** orchestrator with a **Strategy Pattern** for swappable render paths:
 
 ```cpp
-// Before: about 1470 lines in SandboxApp
+// Before: about 1490 lines in SandboxApp
 void OnRender() {
     // Shadow pass...
     // Main render...
@@ -78,7 +78,7 @@ By the end of this chapter, you'll have:
 | **RenderPassData** | Shared data structures for the multi-pass pipeline |
 | **Framebuffer MRT Support** | `SetDrawBuffers()` for Multiple Render Targets |
 | **Renderer const fix** | `Clear()` accepts `const float[]` for safe pass data usage |
-| **Reduced SandboxApp** | From ~1470 lines to ~1170 lines (scene setup + UI only) |
+| **Reduced SandboxApp** | From ~1490 lines to ~1190 lines (scene setup + UI only) |
 
 **Architectural Impact**: This chapter establishes the rendering architecture for all of Part XII. Every future rendering technique (Forward+, Deferred, SSAO, SSR) plugs into this framework as either a new `RenderPath` or a new pass in the `SceneRenderer` pipeline.
 
@@ -90,24 +90,17 @@ By the end of this chapter, you'll have:
 
 The core idea is **polymorphic render paths**. The SceneRenderer doesn't know *how* the scene is rendered—it delegates to whichever `RenderPath` is active:
 
+```mermaid
+flowchart TD
+    shadow["ShadowPass::Process()"] -->|ShadowData| execute["RenderPath::Execute(): opaque objects"]
+    execute --> sky["Skybox::Render()"]
+    sky --> transparent["RenderPath::ExecuteTransparent()"]
+    transparent --> outline["RenderStencilOutline()"]
+    outline -->|HDR framebuffer| post["PostProcessPipeline::Process()"]
+    post --> screen["Screen"]
 ```
-SceneRenderer (orchestrator)
-    │
-    ├── ShadowPass::Process()           → ShadowData
-    │
-    ├── RenderPath::Execute(data)       → Opaque objects in the HDR framebuffer
-    │       ├── ForwardRenderPath          (Chapter 43)
-    │       ├── ForwardPlusRenderPath      (Chapter 46)
-    │       └── DeferredRenderPath         (Chapter 47)
-    │
-    ├── Skybox::Render()                → Skybox on HDR buffer
-    │
-    ├── RenderPath::ExecuteTransparent(data) → Transparent objects over both
-    │
-    ├── RenderStencilOutline()          → Stencil outlines
-    │
-    └── PostProcessPipeline::Process()  → Screen output
-```
+
+`SceneRenderer` calls these steps in every frame. Only the two `RenderPath` steps depend on the active path. This chapter writes the first path, `ForwardRenderPath`. **Chapter 46** and **Chapter 47** add two more.
 
 **Frame execution order**:
 1. Shadow pass (shared across all paths)
@@ -2615,6 +2608,10 @@ The most important test: **the scene must look exactly the same after refactorin
    - Transparency sorting (back-to-front)
    - Offscreen preview (F2) renders correctly
    - Shadow map debug view (F3) shows depth texture
+
+![The scene from the front: wicker cube, duck, glass pane, pyramid, water bottle and gold sphere, with shadows and reflections](../images/43-scene-renderer.png)
+
+This picture comes from the new `SceneRenderer`. Check that yours has the same parts: shadows on the marble, the sky, reflections on the bottle and the sphere, and the pyramid behind the glass. Outlines are off here.
 
 ### No OpenGL Errors
 

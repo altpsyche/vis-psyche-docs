@@ -609,6 +609,10 @@ cd ../..
 3. Change **Instance Color**. All cubes change together.
 4. Delete the pyramid in **Scene Objects**. The grid stays visible and the checkbox still works.
 
+![Ten rows of ten light blue cubes float above the marble floor with the cube, the duck and the pyramid](../images/35-instancing.png)
+
+This is the grid from above and from the side, with **Show Instancing Demo** on. All 100 cubes come from one draw call. They have no shadows on the floor, because the shadow pass skips instanced objects. **Enable Outlines** is off here, so that the outline of the ground does not cross the picture.
+
 ---
 
 ## Common Issues

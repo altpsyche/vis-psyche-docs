@@ -89,38 +89,23 @@ We'll split responsibilities:
 | **Engine** | Window, OpenGL context, ImGui, game loop, subsystems |
 | **Application** | Scene setup, game logic, custom rendering, UI panels |
 
+```mermaid
+flowchart TD
+    init["Engine::Init()"] --> create["OnCreate()"]
+    create --> check{"m_Running and window open?"}
+    check -->|yes| input["PollEvents() and ProcessInput()"]
+    subgraph frame["One frame"]
+        input --> update["OnUpdate(m_DeltaTime)"]
+        update --> render["OnRender()"]
+        render --> gui["OnImGuiRender()"]
+        gui --> swap["SwapBuffers()"]
+    end
+    swap --> check
+    check -->|no| destroy["OnDestroy()"]
+    destroy --> shutdown["Engine::Shutdown()"]
 ```
-┌─────────────────────────────────────────────────────┐
-│                      Engine                          │
-│  ┌─────────────┐ ┌──────────┐ ┌─────────────┐       │
-│  │ GLFWManager │ │ Renderer │ │  UIManager  │       │
-│  └─────────────┘ └──────────┘ └─────────────┘       │
-│                                                      │
-│  ┌──────────────────────────────────────────────┐   │
-│  │               Game Loop                       │   │
-│  │  while (running && !windowClosed)             │   │
-│  │  {                                            │   │
-│  │      ProcessInput();                          │   │
-│  │      app->OnUpdate(deltaTime);                │   │
-│  │      app->OnRender();                         │   │
-│  │      app->OnImGuiRender();                    │   │
-│  │      SwapBuffers();                           │   │
-│  │  }                                            │   │
-│  └──────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────────┐
-│                   Application                        │
-│  (Sandbox, Editor, or any game)                     │
-│                                                      │
-│  OnCreate()      → Load assets, build scene         │
-│  OnUpdate(dt)    → Camera controller, game logic    │
-│  OnRender()      → Set uniforms, render scene       │
-│  OnImGuiRender() → UI panels                        │
-│  OnDestroy()     → Cleanup                          │
-└─────────────────────────────────────────────────────┘
-```
+
+This is `Engine::Run()`. The boxes that start with `On` are the hooks of the **Application**, such as the Sandbox. The **Engine** does everything else, and it owns the `GLFWManager`, the `Renderer` and the `UIManager`. The application does not call the loop. The loop calls the application.
 
 ---
 
@@ -810,7 +795,7 @@ namespace VizEngine
 ```
 
 > [!IMPORTANT]
-> **Why wrappers?** ImGui is compiled into the engine DLL, and its include path is private to the engine. A Sandbox that calls `ImGui::` functions directly does not compile, because it cannot find `imgui.h`. Adding the path is not enough: the DLL does not export the ImGui functions from the DLL, so the linker cannot find them. Compiling ImGui into the Sandbox as well would give the program two copies of its global state, and the second copy has no context. The wrappers avoid all of this, because every ImGui call stays inside the DLL.
+> **Why wrappers?** ImGui is compiled into the engine DLL, and its include path is private to the engine. A Sandbox that calls `ImGui::` functions directly does not compile, because it cannot find `imgui.h`. Adding the path is not enough: the DLL does not export the ImGui functions, so the linker cannot find them. Compiling ImGui into the Sandbox as well would give the program two copies of its global state, and the second copy has no context. The wrappers avoid all of this, because every ImGui call stays inside the DLL.
 
 Three things from the old `UIManager` are gone:
 
@@ -953,6 +938,12 @@ cd ../..
 ```
 
 You should see an 800 x 800 window with a dark background and one panel. The panel shows the frame time, changes the background color, and its **Quit** button ends the game loop. With VSync on, the frame time is close to the refresh time of your screen (16.7 ms at 60 Hz).
+
+| Start of the program | Another Clear Color |
+|---|---|
+| ![Dark window with the Engine panel: frame time, Clear Color and a Quit button](../images/23-engine-panel.png) | ![The same panel with new color values, and a blue-green window](../images/23-clear-color.png) |
+
+The panel comes from `OnImGuiRender()`, and the background from `OnRender()`. Both use `m_ClearColor`, so a new color in the panel changes the whole window in the next frame. For the right picture we set the color in the code.
 
 ---
 

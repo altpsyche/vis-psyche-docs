@@ -60,6 +60,12 @@ Original Texture    GL_NEAREST       GL_LINEAR
 
 `GL_NEAREST` samples the single closest texel—fast but blocky. `GL_LINEAR` interpolates the four surrounding texels—smoother but slightly blurrier.
 
+| `GL_NEAREST` | `GL_LINEAR` |
+|---|---|
+| ![Copper pattern of the pyramid from very close: the edges are made of small squares](../images/28-nearest.png) | ![The same part of the pattern with smooth, slightly soft edges](../images/28-linear.png) |
+
+This is the pattern on the pyramid, seen from very close. Look at the edges of the curls. On the left, each texel is a small square with one color. On the right, the colors blend from one texel to the next. The left picture needs a temporary call of `SetFilter()`, which you add in Step 1, on the texture of the pyramid.
+
 #### Minification Filter
 
 When a texture is **shrunk smaller** than its native resolution (camera far from surface):
@@ -97,6 +103,16 @@ GL_MIRRORED_REPEAT: [BA|ABCD|DC]
 GL_CLAMP_TO_EDGE:   [AA|ABCD|DD]
 GL_CLAMP_TO_BORDER: [##|ABCD|##]  (# = border color)
 ```
+
+| `GL_REPEAT` | `GL_MIRRORED_REPEAT` |
+|---|---|
+| ![Wall with a copper pattern on black: the pattern continues over the whole wall](../images/28-repeat.png) | ![The same wall: in every second row of tiles the pattern stands on its head](../images/28-mirrored-repeat.png) |
+
+| `GL_CLAMP_TO_EDGE` | `GL_CLAMP_TO_BORDER` |
+|---|---|
+| ![The texture appears once in the middle, and the colors of its edge run outward as long stripes](../images/28-clamp-to-edge.png) | ![The texture appears once in the middle, and a plain copper color fills the rest](../images/28-clamp-to-border.png) |
+
+All four pictures show the same wall with the texture of the pyramid. The coordinates 0 to 1 are in the middle, and everything around is outside this range. With `GL_REPEAT` the pattern fits together at the tile edges. With `GL_MIRRORED_REPEAT` each tile is a mirror image of its neighbors. The Sandbox has no such wall: the pictures need a temporary change that adds it and moves its texture coordinates. The copper color is the border color.
 
 #### When to Use Each
 
@@ -357,7 +373,15 @@ cd build/bin
 cd ../..
 ```
 
-The veins of the marble now stay sharp much further away. Nothing calls the three new methods yet. To see one at work, add this line temporarily after the default texture is loaded in `OnCreate()`, and move the camera close to the ground:
+The veins of the marble now stay sharp much further away.
+
+| Before (Chapter 27) | With anisotropic filtering |
+|---|---|
+| ![Marble floor seen at a flat angle: the veins are blurred in front of the objects and gone at the horizon](../images/28-trilinear.png) | ![The same view: the veins are sharp and visible much further away](../images/28-anisotropic.png) |
+
+The camera is close to the ground and looks along it. Compare the floor just in front of the cube and the pyramid. On the left it is a pale blur, on the right you can follow single veins.
+
+Nothing calls the three new methods yet. To see one at work, add this line temporarily after the default texture is loaded in `OnCreate()`, and move the camera very close to the ground:
 
 ```cpp
 m_DefaultTexture->SetFilter(GL_NEAREST, GL_NEAREST);

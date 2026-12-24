@@ -862,7 +862,21 @@ cd build/bin
 cd ../..
 ```
 
-Resize the window. The objects keep their proportions now; before this chapter they stretched. Press **F1** and look for `F1 pressed` in the console. The scroll wheel must still zoom.
+Resize the window. The objects keep their proportions now; before this chapter they stretched.
+
+| Before (Chapter 24) | After |
+|---|---|
+| ![Duck, cube and pyramid in a wide window: all of them are stretched to the sides](../images/25-stretched.png) | ![The same view with the correct aspect ratio: the duck is round and the cube is a cube again](../images/25-resized.png) |
+
+Both windows have a size of 960 x 720. On the left, the camera still uses the aspect ratio 1:1 from its constructor, so everything is too wide. On the right, `OnEvent()` received a `WindowResizeEvent` and gave the camera the new aspect ratio.
+
+Press **F1** and look for `F1 pressed` in the console. The scroll wheel must still zoom.
+
+To see every event, add this line at the start of `OnEvent()` for a moment: `VP_TRACE("{}", e.ToString());`. Then press **W** and **F1**, click, scroll, and resize the window:
+
+![Terminal with one log line per event: keys 87 and 290, F1 pressed, a mouse click, the scroll wheel and a new window size](../images/25-log.png)
+
+The numbers are the key codes: 87 is **W**, and 290 is **F1**. Between the two events of **F1** is the message from our handler. Remove the line again, because every mouse movement also writes one.
 
 ---
 

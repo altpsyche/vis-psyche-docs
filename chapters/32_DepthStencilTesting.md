@@ -481,47 +481,30 @@ Now we combine everything into a practical rendering technique. The **stencil ou
 
 ### The Algorithm
 
-```
-Pass 1: Mark the Object in the Stencil Buffer
-──────────────────────────────────────────────
-1. Clear the stencil buffer
-2. Enable stencil test
-3. Set stencil func: GL_ALWAYS, ref=1, mask=0xFF
-   → Every fragment that passes depth will write 1 to stencil
-4. Set stencil op: GL_KEEP, GL_KEEP, GL_REPLACE
-   → On depth+stencil pass, replace stencil with ref (1)
-5. Set depth func: GL_LEQUAL
-   → Allow re-rendering at the same depth as the original draw
-6. Turn color writes and depth writes off
-   → The object is already on screen, only the stencil buffer may change
-7. Render the selected object with the same shader and matrices
-8. Restore color writes and depth func GL_LESS
-
-Pass 2: Draw the Outline Where Stencil != 1
-──────────────────────────────────────────────
-1. Set stencil func: GL_NOTEQUAL, ref=1, mask=0xFF
-   → Only draw where stencil is NOT 1 (outside the object)
-2. Set stencil mask: 0x00
-   → Don't modify stencil buffer during this pass
-3. Keep depth writes off
-   → The outline does not hide anything that is drawn later
-4. Render a scaled-up version of the object with the outline shader
-5. Restore all state
+```mermaid
+flowchart TD
+    subgraph mark["Pass 1: mark the object"]
+        setup1["ClearStencil(), EnableStencilTest()"] --> func1["SetStencilFunc(GL_ALWAYS, 1, 0xFF), GL_REPLACE writes the 1"]
+        func1 --> depth1["SetDepthFunc(GL_LEQUAL), color and depth writes off"]
+        depth1 --> draw1["RenderSingleObject()"]
+    end
+    subgraph border["Pass 2: draw the outline"]
+        func2["SetStencilFunc(GL_NOTEQUAL, 1, 0xFF)"] --> mask2["Stencil and depth writes off, color writes on"]
+        mask2 --> draw2["Draw the object scaled up, with m_OutlineShader"]
+        draw2 --> restore["Restore all state"]
+    end
+    draw1 --> func2
 ```
 
-The result: a colored border appears around the object's silhouette. The border width is controlled by the scale factor -- a scale of `1.05` produces a thin outline, while `1.3` produces a thick one. The depth test stays on, so an object in front of the selected one also covers its outline.
+Pass 1 writes a 1 for each visible pixel of the object. It draws the object once more in the same place, so the depth test must accept equal depth. The object is already on screen, so color and depth stay as they are. Pass 2 draws a larger copy of the object, but only where the stencil is not 1. It does not write depth, so the outline hides nothing that is drawn later.
 
-```
-┌─────────────────────────────┐
-│                             │
-│     █████████████████       │
-│     █░░░░░░░░░░░░░░░█       │  ░ = Original object (stencil = 1)
-│     █░░░░░░░░░░░░░░░█       │  █ = Scaled-up outline (stencil != 1)
-│     █░░░░░░░░░░░░░░░█       │
-│     █████████████████       │  ← Outline visible only OUTSIDE original
-│                             │
-└─────────────────────────────┘
-```
+| Stencil buffer after Pass 1 | Result after Pass 2 |
+|---|---|
+| ![Black window with one white area in the shape of the cube](../images/32-stencil.png) | ![The cube with an orange border, next to the duck and the pyramid](../images/32-outline.png) |
+
+On the left, white stands for a stencil value of 1 and black for 0. The Sandbox cannot show this buffer, so a temporary change paints it after Pass 1. On the right, the larger cube is visible only outside the white area. This is the orange border.
+
+The border width is controlled by the scale factor -- a scale of `1.05` produces a thin outline, while `1.3` produces a thick one. The depth test stays on, so an object in front of the selected one also covers its outline.
 
 ### Implementation
 
@@ -818,6 +801,10 @@ cd ../..
 4. Change the outline color and the scale in **OpenGL Essentials**.
 5. Press **F5**. The outline turns off and on.
 6. Shadows and skybox look the same as before.
+
+![The cube is selected and has an orange border. The duck stands in front of it, and the border stops at the head of the duck](../images/32-outline-covered.png)
+
+This is step 3. The cube is selected, and the duck stands in front of it. The border stops where the head of the duck begins.
 
 ---
 

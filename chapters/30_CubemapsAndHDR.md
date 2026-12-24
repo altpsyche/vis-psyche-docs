@@ -126,12 +126,19 @@ Equirectangular (2D image)        Sphere (3D)           Cubemap (6 faces)
 ```
 
 **Conversion process:**
-1. For each cubemap face (6 iterations):
-   - Render a cube from its center, looking in that direction
-   - In fragment shader: compute direction vector for each pixel
-   - Convert direction to equirectangular UV coordinates
-   - Sample the equirectangular map
-   - Write to cubemap face texture
+
+```mermaid
+flowchart TD
+    hdr["HDR file"] --> source["Texture(filepath, true)"]
+    source --> attach
+    subgraph convert["CubemapUtils::EquirectangularToCubemap(), for each of the 6 faces"]
+        attach["Attach the face to the framebuffer"] --> draw["Draw a cube from its center, looking in the direction of the face"]
+        draw --> uv["Fragment shader: turn the direction of the pixel into UV coordinates"]
+        uv --> sample["Sample the HDR texture and write the color to the face"]
+    end
+    sample --> mips["After the last face: glGenerateMipmap()"]
+    mips --> cubemap[("m_SkyboxCubemap")]
+```
 
 This is a **one-time** operation done at load time, not every frame.
 
@@ -874,6 +881,10 @@ curl -L -o VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky
 
 You can also get it from its [Poly Haven page](https://polyhaven.com/a/qwantani_dusk_2_puresky): choose **2K** and **HDR**. The build copies it with the other resources.
 
+![The HDRI as one wide picture: evening sky above, dark blue ground below, and a large white area around the sun](../images/30-hdri.png)
+
+This is the loaded HDRI, shown in a panel that a temporary change adds to the Sandbox of Step 7. The picture covers all directions: the left and the right edge meet, and the top edge is the point straight above you. The area around the sun is white, because its values are above 1.0 and the screen cannot show them. The texture still holds the real values.
+
 ---
 
 ## Step 7: Convert It in the Sandbox
@@ -1029,6 +1040,10 @@ cd ../..
 3. **Check performance**: Conversion should complete in < 1 second for 512×512
 4. **Verify no OpenGL errors**: Check debug output
 5. **Verify the scene**: it looks the same as in Chapter 29
+
+![The six cubemap faces in the shape of a cross: sky at the top, four views of the horizon in the middle row, dark blue ground at the bottom](../images/30-cubemap-faces.png)
+
+These are the six faces, in the same order as in the drawing at the start of the chapter. The Sandbox does not show them: a temporary change copies each face to a 2D texture and draws it in a panel. Follow the horizon through the middle row. It continues from one face to the next. The bright area around the sun is spread over the front, the right and the top face.
 
 ---
 

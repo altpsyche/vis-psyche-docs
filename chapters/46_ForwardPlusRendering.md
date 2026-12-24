@@ -1292,6 +1292,12 @@ cd ../..
 5. **Lower the alpha of an object.** It is still lit correctly, by the second set of lists.
 6. **Resize the window.** No dark tiles appear at the right or top edge.
 
+| 300 small lights | Light Heatmap |
+|---|---|
+| ![Many small colored lights on the marble ground, with a row of colored dots reflected in the gold sphere](../images/46-small-lights.png) | ![The same view as square tiles in green, yellow and orange, with red lines around the objects](../images/46-heatmap.png) |
+
+Both pictures use Forward+ and the same camera. **Sun Intensity** is 0 in the left one, so that the small lights are easy to see. In the heatmap, most tiles are between green and red, which means 16 to 32 of the 304 lights. Each fragment skips all the others. The red lines follow the outlines of the objects.
+
 If you compare with the plain forward path pixel by pixel, turn on **Enable Depth Prepass** for it. Otherwise you see the few pixels with equal depth that Chapter 45 explained.
 
 ### Is it faster?

@@ -17,6 +17,12 @@ In **Chapter 17**, we implemented Blinn-Phong lighting—a model that has served
 | **Inconsistent under lighting** | Materials look different under various light conditions |
 | **Metal vs plastic indistinguishable** | Fresnel effect not modeled correctly |
 
+| Roughness 0.05 | Roughness 1.0 |
+|---|---|
+| ![Gold leaf sphere with a small white highlight](../images/36-smooth.png) | ![The same sphere with a very large white highlight that covers a third of it](../images/36-rough.png) |
+
+This is the gold leaf sphere at the end of **Chapter 35**, with two values of the **Roughness** slider. Two of the problems are visible. The highlight gets larger, but it does not get darker, so the rough sphere reflects much more light than the smooth one. And the highlight is white in both pictures. Real gold has a golden highlight, so this sphere looks like painted plastic.
+
 **Physically Based Rendering (PBR)** solves these problems by grounding the lighting model in physics. Instead of ad-hoc parameters like "shininess," PBR uses physically meaningful properties:
 
 - **Roughness**: How smooth or rough is the surface? (0 = mirror, 1 = matte)

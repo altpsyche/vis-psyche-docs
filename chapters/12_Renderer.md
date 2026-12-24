@@ -208,6 +208,12 @@ cd ../..
 
 The picture is the same as in Chapter 11. Only the code changed.
 
+To see `Clear()` at work, change `clearColor` for a moment, for example to `float clearColor[4] = { 0.1f, 0.35f, 0.4f, 1.0f };`:
+
+![The textured quad from Chapter 11 on a blue-green background](../images/12-clear-color.png)
+
+The background has the new color, and the quad is the same as before. Set the old color again before you continue.
+
 ---
 
 ## Why Separate Draw Method?

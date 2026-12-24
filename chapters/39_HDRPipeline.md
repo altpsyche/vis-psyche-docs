@@ -137,22 +137,18 @@ OpenGL supports several framebuffer formats:
 
 ### The Two-Pass Workflow
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│  Pass 1: Scene Rendering (HDR)                                  │
-│  ┌──────────────┐                                               │
-│  │ PBR Shader   │ → HDR Framebuffer (RGB16F)                    │
-│  │ + IBL        │    Stores values [0, ∞)                       │
-│  └──────────────┘    No clamping, no tone mapping               │
-└─────────────────────────────────────────────────────────────────┘
-                              ↓
-┌─────────────────────────────────────────────────────────────────┐
-│  Pass 2: Tone Mapping (LDR)                                     │
-│  ┌──────────────┐                                               │
-│  │ Tone Mapping │ → Default Framebuffer (screen)                │
-│  │ Shader       │    Maps HDR [0, ∞) → LDR [0, 1]               │
-│  └──────────────┘    Applies gamma correction                   │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph pass2["Scene pass"]
+        draw["DrawScene() with m_DefaultLitShader: PBR and IBL"]
+    end
+    draw -->|"linear values, 0 and above"| hdr[("m_HDRColorTexture, RGB16F")]
+    subgraph pass3["Tone mapping pass"]
+        quad["m_FullscreenQuad with m_ToneMappingShader"] --> op["Tone mapping operator: values from 0 to 1"]
+        op --> gamma["Gamma correction"]
+    end
+    hdr --> quad
+    gamma --> screen["Screen"]
 ```
 
 **Key insight**: Rendering and display are **separate concerns**. We render in linear HDR space (physically correct), then convert to display space (perceptually correct).
@@ -1250,6 +1246,12 @@ cd ../..
 
 The bright part of the sky is no longer a flat white area, it shows soft gradients. The objects cast clear shadows on the ground. The outline looks more yellow than before, because it passes through the tone mapping as well. Open the **HDR & Tone Mapping** panel and try the operators.
 
+| Before (Chapter 38) | After (ACES) |
+|---|---|
+| ![Sphere, cube, duck and pyramid in front of a sky that is almost completely white](../images/39-clamped.png) | ![The same view with the HDR pipeline: clouds and soft pink and orange tones in the sky, clear shadows on the floor](../images/39-hdr.png) |
+
+Before, every sky value above 1.0 became white, and a small pink spot is all that is left of the clouds. Now the clouds and the gradient of the sky are back. The shadows are clearer because the sun is stronger.
+
 ---
 
 ## Testing & Validation
@@ -1301,6 +1303,18 @@ Test each operator with the same scene:
 | **ACES** | Cinematic, pleasing contrast, slightly desaturated highlights |
 | **Uncharted 2** | Strong shoulder, excellent highlight preservation |
 
+| Reinhard | Reinhard Extended |
+|---|---|
+| ![Reinhard: gray floor and a pale sky](../images/39-reinhard.png) | ![Reinhard Extended: brighter sky with a white area at the top](../images/39-reinhard-extended.png) |
+
+| Exposure | ACES Filmic |
+|---|---|
+| ![Exposure: bright floor and a sky that is white at the top](../images/39-exposure.png) | ![ACES Filmic: bright floor, dark shadow sides and a pale sky](../images/39-hdr.png) |
+
+![Uncharted 2: the darkest picture, with a strong orange and pink sky](../images/39-uncharted2.png)
+
+The last picture is Uncharted 2. All five use the default settings: **Exposure** 1.0, **White Point** 4.0 and **Gamma** 2.2. Compare the sky and the dark sides of the objects. Reinhard Extended and Exposure turn the brightest part of the sky white. ACES has the darkest shadow sides, and its bright colors are pale. Uncharted 2 keeps the most color in the sky, but the whole picture is darker.
+
 **Exposure Sweep**:
 
 Test exposure values: 0.5×, 1.0×, 2.0×, 4.0×
@@ -1308,6 +1322,12 @@ Test exposure values: 0.5×, 1.0×, 2.0×, 4.0×
 - Should show consistent quality at all exposures
 - No artifacts, banding, or color shifts
 - Natural brightness progression
+
+| 0.5 (-1 stop) | 1.0 | 2.0 (+1 stop) |
+|---|---|---|
+| ![Exposure 0.5: darker picture with strong colors in the sky](../images/39-exposure-low.png) | ![Exposure 1.0: the default picture](../images/39-hdr.png) | ![Exposure 2.0: the sky and the floor are almost white, the dark sides of the objects show more detail](../images/39-exposure-high.png) |
+
+All three pictures use ACES. With 0.5, the sky shows the most color, but the dark sides lose detail. With 2.0 it is the other way round.
 
 ### Technical Validation
 

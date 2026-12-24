@@ -102,6 +102,10 @@ git submodule add https://github.com/gabime/spdlog.git VizEngine/vendor/spdlog
 git submodule status
 ```
 
+![Terminal with the output of git submodule status: one line each for glfw, glm and spdlog](../images/03-submodules.png)
+
+There is one line for each library, with the commit that your repository uses. Your commits may be newer. A `-` at the start of a line means that the submodule folder is still empty.
+
 > [!TIP]
 > When cloning later:
 > ```bash
@@ -204,6 +208,12 @@ VizPsyche/
 └── Sandbox/
     └── src/
 ```
+
+The same project in an editor:
+
+![Editor with the folder tree on the left and the .gitmodules file on the right](../images/03-folders.png)
+
+The editor marks the three submodules with an **S**. The file `.gitmodules` on the right stores the path and the address of each one.
 
 ---
 

@@ -105,43 +105,50 @@ Application Code                     GPU
 
 ### Class Hierarchy
 
+```mermaid
+classDiagram
+    class RenderMaterial {
+        m_Shader
+        m_Parameters
+        m_TextureSlots
+        Bind()
+        SetFloat()
+        SetTexture()
+    }
+    class PBRMaterial {
+        SetAlbedo()
+        SetMetallic()
+        SetRoughness()
+        SetNormalTexture()
+        SetIrradianceMap()
+    }
+    class UnlitMaterial {
+        SetColor()
+        SetMainTexture()
+    }
+    RenderMaterial <|-- PBRMaterial
+    RenderMaterial <|-- UnlitMaterial
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    RenderMaterial (Base Class)                   │
-│  - Shader reference                                              │
-│  - Parameter storage (map<string, variant>)                      │
-│  - Texture slots                                                 │
-│  - Bind() / Unbind()                                             │
-│  - SetParameter() / GetParameter()                               │
-└─────────────────────────────────────────────────────────────────┘
-                              ↑
-          ┌───────────────────┼───────────────────┐
-          │                   │                   │
-┌─────────┴─────────┐ ┌──────┴──────┐ ┌─────────┴─────────┐
-│   PBRMaterial     │ │UnlitMaterial│ │  Custom Materials │
-│ - Albedo          │ │ - Color     │ │ - User defined    │
-│ - Metallic        │ │ - Texture   │ │                   │
-│ - Roughness       │ │             │ │                   │
-│ - Normal map      │ │             │ │                   │
-│ - IBL references  │ │             │ │                   │
-└───────────────────┘ └─────────────┘ └───────────────────┘
-```
+
+The base class stores and uploads the values. The derived classes only add setters with clear names. You can add your own class in the same way.
 
 ### Data Flow
 
+```mermaid
+flowchart LR
+    set["SetAlbedo(), SetRoughness(), ..."] --> params["m_Parameters"]
+    settex["SetAlbedoTexture(), ..."] --> slots["m_TextureSlots"]
+    subgraph bind["Bind()"]
+        upload["UploadParameters()"]
+        textures["BindTextures()"]
+    end
+    params --> upload
+    slots --> textures
+    upload --> gpu["GPU program"]
+    textures --> gpu
 ```
-┌─────────────┐      ┌─────────────┐      ┌─────────────────┐
-│RenderMaterial│──────│   Shader    │──────│  GPU Program    │
-│  Instance   │      │  (shared)   │      │  (compiled)     │
-└─────────────┘      └─────────────┘      └─────────────────┘
-       │                    │
-       │  SetParameter()    │  Bind()
-       ▼                    ▼
-┌─────────────┐      ┌─────────────────┐
-│  Parameter  │      │    Uniform      │
-│   Storage   │─────→│   Upload        │
-└─────────────┘      └─────────────────┘
-```
+
+A setter only stores a value. Nothing reaches the GPU before `Bind()`.
 
 ---
 
@@ -1741,6 +1748,14 @@ The picture is the same as before. That is the goal of a refactoring.
 1. **Test basic rendering**: Scene should look identical to before refactoring
 2. **Test parameter changes**: Modify material properties in ImGui, verify real-time updates
 3. **Test textures**: Ensure albedo textures still apply correctly
+
+For the second test, set **Rotation Speed** to 0, select **Sphere** in the **Scene Objects** panel, and change its material:
+
+| Red color, Roughness 0.15, Metallic 0 | Roughness 0.1, Metallic 1 | Roughness 0.6, Metallic 1 |
+|---|---|---|
+| ![Scene Objects panel beside a glossy orange-red sphere with a small highlight](../images/42-plastic.png) | ![The same sphere as smooth metal, with the horizon of the sky in it](../images/42-metal.png) | ![The same sphere as rough metal: the reflection is one wide soft spot](../images/42-rough-metal.png) |
+
+The object, its texture and its shader are the same in all three pictures. Only the values in the panel are different. The red sphere looks like plastic. The smooth metal reflects the sky, and the rough metal shows only a wide soft light. Outlines are off here, so that the edge of the sphere is easy to see.
 
 ### Performance Comparison
 

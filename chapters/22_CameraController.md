@@ -317,6 +317,12 @@ cd ../..
 
 Fly around the scene with the controls in the table above. The "Camera" panel starts on top of the other two, so drag it aside. It shows how the position changes.
 
+| Start of the program | After moving and looking around |
+|---|---|
+| ![The scene from above, with the Camera panel at position 0, 5, -10](../images/22-view-start.png) | ![The duck from close by, with its open beak and the pyramid behind it. The panel shows position 3.40, 1.30, -6.40](../images/22-view-close.png) |
+
+The **Camera** panel shows the difference. The camera has moved to the left, down and forward, and it has turned to the right, so **Yaw** is negative. We set the second view in the code, but you can reach it with the keys and the mouse. The other two panels are not in the pictures.
+
 ---
 
 ## Understanding the Controls

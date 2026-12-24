@@ -881,6 +881,10 @@ cd ../..
 5. **Resize window** → Main render adjusts, framebuffer texture stays fixed size
 6. **Clear the checkbox** → Preview panel hides; **F2** brings it back
 
+![Sandbox with the Offscreen Render panel on the left. The panel shows a small square picture of the same duck, cube and pyramid as the window behind it](../images/27-offscreen.png)
+
+The small picture in the panel is `m_FramebufferColor`. It shows the same scene as the window, from the same camera. It is square, because the framebuffer has a size of 800x800, so it shows less at the sides than the window. The objects are not stretched in either of them.
+
 ---
 
 ## Milestone

@@ -666,6 +666,8 @@ cd build/bin
 cd ../..
 ```
 
+![A duck of white marble on the floor, with the wicker cube and the black pyramid behind it](../images/19-duck-geometry.png)
+
 The duck stands between the camera and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is made of marble, because it has no texture of its own yet. Chapter 20 will replace that with the glTF material.
 
 ---

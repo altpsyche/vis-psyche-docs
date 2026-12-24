@@ -400,7 +400,9 @@ cd build/bin
 cd ../..
 ```
 
-A pyramid of black damask with a copper pattern and a cube of wicker turn on a marble floor.
+![A wicker cube on the left and a black pyramid with a copper pattern on the right, on a floor of light marble](../images/15-scene.png)
+
+A pyramid of black damask with a copper pattern and a cube of wicker turn on a marble floor. The camera of this picture is a little lower and closer than at the start of the program. The cube is on the left, although its X is `3`: the camera looks along +Z, so +X is on its left.
 
 ---
 

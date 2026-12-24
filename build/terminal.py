@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""Take the pictures of terminals, editors and window frames in the book.
+
+The tool follows the reader's steps in a folder of its own, with the code from
+replay.py. It types the commands into a real terminal on a private desktop that has
+no screen, and saves the window. The desktop runs in a sandbox: it has an empty home
+folder called /home/reader, and it cannot see your own windows or files in /home.
+
+    python build/terminal.py --list
+    python build/terminal.py --only 05-log          # one or more pictures
+    python build/terminal.py                        # all pictures
+    python build/terminal.py --copy                 # copy them to images/ once you like them
+
+This works only on Linux, with bwrap, kwin_wayland, Xwayland, kitty, code-oss and
+ImageMagick, and with the system's Python packages Pillow, python-xlib and dbus-python.
+"""
+import argparse
+import atexit
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import replay
+from capture import Copy, readers_tree
+from shots.common import SANDBOX, State
+
+TOOL = Path(__file__).resolve().parent
+PROJECT = "dev/VizPsyche"      # the project root of Chapter 1, in the home folder
+CELL_HEIGHT, PADDING = 24, 13  # of the terminal, in pixels
+WINDOW_WAIT = 20               # seconds
+
+
+# =============================================================================
+# Inside the private desktop: windows, keys and pictures
+# =============================================================================
+
+class Desktop:
+    def __init__(self, out):
+        from Xlib import X, XK, display
+        from Xlib.ext import xtest
+        self.X, self.XK, self.xtest = X, XK, xtest
+        self.display = display.Display()
+        self.out = out
+        self.programs = []
+        atexit.register(lambda: [p.kill() for p in self.programs])
+
+    def start(self, *command):
+        self.programs.append(subprocess.Popen(command))
+
+    def find(self, name):
+        """The visible window with this title or class."""
+        end = time.time() + WINDOW_WAIT
+        while time.time() < end:
+            queue = [self.display.screen().root]
+            for window in queue:
+                try:
+                    queue += window.query_tree().children
+                    names = [window.get_wm_name() or "", *(window.get_wm_class() or ())]
+                    if (name in names and window.get_geometry().width > 300
+                            and window.get_attributes().map_state == self.X.IsViewable):
+                        return window
+                except Exception:  # the window has closed in the meantime
+                    pass
+            time.sleep(0.2)
+        raise SystemExit(f"error: there is no window {name}")
+
+    def focus(self, window):
+        window.set_input_focus(self.X.RevertToParent, self.X.CurrentTime)
+        self.display.sync()
+        time.sleep(0.2)
+
+    def press(self, *names, hold=0.05):
+        """Press keys together, such as Control_L and g, and release them."""
+        codes = [self.display.keysym_to_keycode(self.XK.string_to_keysym(n)) for n in names]
+        for event, order in ((self.X.KeyPress, codes), (self.X.KeyRelease, codes[::-1])):
+            for code in order:
+                self.xtest.fake_input(self.display, event, code)
+            self.display.sync()
+            time.sleep(hold)
+        time.sleep(0.3)
+
+    def click(self, x, y, button):
+        self.xtest.fake_input(self.display, self.X.MotionNotify, x=x, y=y)
+        for event in (self.X.ButtonPress, self.X.ButtonRelease):
+            self.xtest.fake_input(self.display, event, button)
+            self.display.sync()
+            time.sleep(0.05)
+
+    def resize(self, window, width, height):
+        window.configure(width=width, height=height)
+        self.display.sync()
+        time.sleep(1)
+
+    def save(self, window, name):
+        subprocess.run(["import", "-window", str(window.id), f"{self.out}/{name}.png"], check=True)
+
+    def save_with_frame(self, window, name):
+        """The window with its title bar, which only the window manager can see."""
+        import dbus
+        from PIL import Image
+        self.focus(window)
+        kwin = dbus.SessionBus().get_object("org.kde.KWin", "/org/kde/KWin/ScreenShot2")
+        with tempfile.TemporaryFile() as file:
+            info = kwin.CaptureActiveWindow(
+                {"include-decoration": True, "include-cursor": False, "include-shadow": False},
+                dbus.types.UnixFd(file), dbus_interface="org.kde.KWin.ScreenShot2")
+            size = int(info["width"]), int(info["height"])
+            time.sleep(1)  # KWin writes the pixels after its answer
+            file.seek(0)
+            Image.frombuffer("RGBA", size, file.read(), "raw", "RGBA", int(info["stride"]), 1
+                             ).save(f"{self.out}/{name}.png")
+
+    def editor(self, folder, file, width, height, **settings):
+        """Open a folder and a file in a new, clean editor."""
+        user = Path("/tmp/editor/User")
+        user.mkdir(parents=True)
+        (user / "settings.json").write_text(json.dumps({
+            "workbench.startupEditor": "none", "security.workspace.trust.enabled": False,
+            "telemetry.telemetryLevel": "off", "update.mode": "none", "chat.disableAIFeatures": True,
+            "window.commandCenter": False, "window.menuBarVisibility": "hidden",
+            "workbench.layoutControl.enabled": False, "workbench.activityBar.location": "hidden",
+            "workbench.secondarySideBar.defaultVisibility": "hidden",
+            "workbench.statusBar.visible": False, "breadcrumbs.enabled": False,
+            "editor.minimap.enabled": False, "editor.stickyScroll.enabled": False,
+            "editor.fontFamily": "DejaVu Sans Mono", "explorer.compactFolders": False,
+            "files.associations": {"*.gltf": "json"}, **settings}), encoding="utf-8")
+        self.start("code-oss", "--no-sandbox", "--disable-gpu", "--ozone-platform=x11",
+                   "--user-data-dir", str(user.parent), "--extensions-dir", "/tmp/extensions",
+                   "--new-window", folder, file)
+        self.find("code-oss")
+        time.sleep(3)
+        window = self.find("code-oss")
+        self.resize(window, width, height)
+        time.sleep(7)
+        return window
+
+
+class Terminal:
+    def __init__(self, desktop, columns, rows, folder):
+        self.desktop = desktop
+        Path("/tmp/bashrc").write_text("PS1='$ '\nalias ls='ls --color=auto'\n", encoding="utf-8")
+        options = {"linux_display_server": "x11", "font_family": "DejaVu Sans Mono", "font_size": 15,
+                   "allow_remote_control": "yes", "remember_window_size": "no",
+                   "initial_window_width": f"{columns}c", "initial_window_height": f"{rows}c",
+                   "window_padding_width": 10, "background": "#1e1e1e", "foreground": "#d4d4d4",
+                   "cursor_blink_interval": 0, "shell_integration": "disabled"}
+        desktop.start("kitty", "--config", "NONE", "--title", "Terminal",
+                      *[part for key, value in options.items() for part in ("-o", f"{key}={value}")],
+                      "--listen-on", "unix:/tmp/terminal", "-d", str(folder),
+                      "bash", "--rcfile", "/tmp/bashrc")
+        self.window = desktop.find("Terminal")
+        self.wait()
+
+    def remote(self, *command):
+        return subprocess.run(["kitty", "@", "--to", "unix:/tmp/terminal", *command],
+                              capture_output=True, text=True).stdout
+
+    def lines(self):
+        return self.remote("get-text").rstrip("\n").split("\n")
+
+    def wait(self):
+        """Wait until the prompt is back."""
+        end = time.time() + 100
+        while time.time() < end:
+            time.sleep(0.3)
+            if self.lines()[-1].strip() == "$":
+                return
+        raise SystemExit("error: a command did not end:\n" + "\n".join(self.lines()))
+
+    def type(self, command):
+        self.remote("send-text", command + "\n")
+        time.sleep(0.3)
+
+    def run(self, *commands):
+        for command in commands:
+            self.type(command)
+            self.wait()
+
+    def save(self, name, first="", last=""):
+        """Save the rows between the ones that contain these texts, or all rows in use.
+        The window must be wide enough for the longest line."""
+        from PIL import Image, ImageChops
+        time.sleep(0.3)
+        lines = self.lines()
+        print("\n".join(lines))
+        top = next(i for i, line in enumerate(lines) if first in line)
+        end = next(i for i, line in enumerate(lines) if last in line) if last else len(lines) - 1
+        self.desktop.save(self.desktop.find("Terminal"), name)
+        path = f"{self.desktop.out}/{name}.png"
+        with Image.open(path) as image:
+            image = image.convert("RGB")
+        bottom = (end + 1) * CELL_HEIGHT + PADDING + (PADDING if end == len(lines) - 1 and
+                                                      lines[end].strip() == "$" else 0)
+        rows = image.crop((0, top * CELL_HEIGHT + (PADDING if top else 0), image.width,
+                           min(image.height, bottom)))
+        used = ImageChops.difference(rows, Image.new("RGB", rows.size, rows.getpixel((2, 40)))).getbbox()
+        rows.crop((0, 0, min(rows.width, used[2] + PADDING), rows.height)).save(path, optimize=True)
+
+
+# =============================================================================
+# The pictures
+# =============================================================================
+
+def ch01(desk, project):
+    terminal = Terminal(desk, 80, 28, project)
+    terminal.run("g++ --version", "cmake --version", "git --version", "git status")
+    terminal.save("01-versions")
+
+
+def ch03(desk, project):
+    terminal = Terminal(desk, 98, 8, project)
+    terminal.run("git submodule status")
+    terminal.save("03-submodules")
+    editor = desk.editor(str(project), str(project / ".gitmodules"), 1100, 640,
+                         **{"window.zoomLevel": 1})
+    desk.press("Control_L", "Shift_L", "e")
+    # Open the folders of the tree
+    for key in ("Home Right Home Down Down Right Down Right Down Down Down Right "
+                "Down Down Down Right").split():
+        desk.press(key)
+    desk.save(editor, "03-folders")
+
+
+def ch04(desk, project):
+    terminal = Terminal(desk, 110, 40, project)
+    terminal.run("rm -rf build; clear", "cmake -B build -DCMAKE_BUILD_TYPE=Debug")
+    terminal.save("04-configure", first="=== VizPsyche")
+    terminal.run("clear", "cmake --build build -j4", "clear", "ls build/bin build/lib")
+    terminal.type("./build/bin/Sandbox")
+    desk.focus(desk.find("VizEngine"))
+    desk.press("Escape")
+    terminal.wait()
+    terminal.save("04-run")
+
+
+def sandbox_log(desk, project, name, title, frame=""):
+    terminal = Terminal(desk, 88, 34, project)
+    terminal.run("cmake -B build -DCMAKE_BUILD_TYPE=Debug", "cmake --build build -j4", "clear")
+    terminal.type("./build/bin/Sandbox")
+    window = desk.find(title)
+    time.sleep(1)
+    if frame:
+        desk.save_with_frame(window, frame)
+    desk.focus(window)
+    desk.press("Escape")
+    terminal.wait()
+    terminal.save(name)
+
+
+def ch05(desk, project):
+    sandbox_log(desk, project, "05-log", "VizEngine")
+
+
+def ch06(desk, project):
+    sandbox_log(desk, project, "06-log", "VizPsyche Engine", "06-window")
+
+
+def ch08(desk, project):
+    # The class of the chapter, and a function that copies an object of it
+    text = Path("/home/chapters/08_RAIIAndResourceManagement.md").read_text(encoding="utf-8")
+    example = next(block for block in re.findall(r"```cpp\n(.*?)```", text, re.S)
+                   if "// Delete copy operations" in block)
+    (Path("/tmp") / "copy_test.cpp").write_text(
+        "#include <glad/glad.h>\n#include <cstddef>\n\n" + example +
+        "\nvoid Test(const float* data, size_t size)\n{\n    VertexBuffer a(data, size);\n"
+        "    VertexBuffer b = a;\n}\n", encoding="utf-8")
+    terminal = Terminal(desk, 102, 20, "/tmp")
+    terminal.run(f"ln -s {project}/VizEngine .; clear",
+                 "g++ -fsyntax-only copy_test.cpp -I VizEngine/include")
+    terminal.save("08-copy", last="^~~")
+
+
+def ch09(desk, project):
+    sandbox_log(desk, project, "09-log", "VizPsyche Engine")
+
+
+def ch18(desk, project):
+    editor = desk.editor("/home/duck", "/home/duck/Duck.gltf", 1100, 900, **{"window.zoomLevel": 0.5})
+    desk.press("Control_L", "g")
+    for key in ("9", "4", "Return"):
+        desk.press(key)
+    desk.save(editor, "18-gltf")
+
+
+def ch21(desk, project):
+    terminal = Terminal(desk, 104, 38, project / "build/bin")
+    terminal.type("./Sandbox")
+    window = desk.find("VizPsyche Engine")
+    time.sleep(2)
+    desk.focus(window)
+    desk.press("w")
+    terminal.save("21-log", first="Camera created")
+
+
+def ch25(desk, project):
+    terminal = Terminal(desk, 104, 40, project / "build/bin")
+    terminal.type("./Sandbox")
+    window = desk.find("Sandbox - VizPsyche")
+    time.sleep(2)
+    desk.focus(window)
+    desk.press("w")
+    desk.press("F1")
+    desk.click(800, 500, 1)
+    desk.click(800, 500, 4)  # button 4 is the scroll wheel
+    desk.resize(window, 1000, 700)
+    terminal.save("25-log", first="KeyPressedEvent: 87")
+
+
+# Pictures, chapter of the code, temporary changes, function
+SESSIONS = [
+    (["01-versions"], "1", (), ch01),
+    (["03-submodules", "03-folders"], "3", (), ch03),
+    (["04-configure", "04-run"], "4", (), ch04),
+    (["05-log"], "5", (), ch05),
+    (["06-log", "06-window"], "6", (), ch06),
+    (["08-copy"], "8", (), ch08),
+    (["09-log"], "9", (), ch09),
+    (["18-gltf"], "18", (), ch18),
+    (["21-log"], "21", (), ch21),
+    (["25-log"], "25", (
+        (SANDBOX, "VizEngine::EventDispatcher dispatcher(e);",
+         'VP_TRACE("{}", e.ToString());\n\t\tVizEngine::EventDispatcher dispatcher(e);'),), ch25),
+]
+
+
+# =============================================================================
+# Outside: the reader's folder, and the private desktop
+# =============================================================================
+
+def git(project, *command):
+    env = dict(os.environ, HOME=str(project.parents[1]), GIT_CONFIG_NOSYSTEM="1",
+               XDG_CONFIG_HOME=str(project.parents[1] / ".config"))
+    subprocess.run(["git", "-c", "protocol.file.allow=always", "-c", "user.name=Reader",
+                    "-c", "user.email=reader@example.com", "-c", "init.defaultBranch=main",
+                    "-c", "advice.detachedHead=false", *command],
+                   cwd=project, env=env, check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+
+
+def write_project(project, tree, engine):
+    """The tree as a Git repository. The submodules are copies of the ones of the engine."""
+    if not (project / ".git").exists():
+        project.mkdir(parents=True)
+        git(project, "init")
+    modules = {path: value for path, value in tree.items() if isinstance(value, Path) and value.is_dir()}
+    for item in sorted(project.rglob("*")):
+        path = item.relative_to(project).as_posix()
+        if (item.is_file() and path not in tree and path != ".gitmodules"
+                and not path.startswith((".git/", "build/", "VizEngine/vendor/"))):
+            item.unlink()
+    for path, value in tree.items():
+        if path in modules:
+            continue
+        data = value.read_bytes() if isinstance(value, Path) else value.encode()
+        item = project / path
+        item.parent.mkdir(parents=True, exist_ok=True)
+        if not item.exists() or item.read_bytes() != data:
+            item.write_bytes(data)
+    known = subprocess.run(["git", "config", "-f", ".gitmodules", "--get-regexp", r"\.url$"],
+                           cwd=engine, capture_output=True, text=True, check=True).stdout
+    urls = {line.split()[0][10:-4]: line.split()[1] for line in known.splitlines()}
+    for path, source in modules.items():
+        if (project / path).exists():
+            continue
+        url = urls[path].removesuffix(".git") + ".git"
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=source, capture_output=True,
+                                text=True, check=True).stdout.strip()
+        git(project, "-c", f"url.file://{source}.insteadOf={url}", "submodule", "add", url, path)
+        git(project / path, "checkout", commit)
+    if tree and "VizEngine/src/glad.c" in tree:  # empty folders of Chapter 3
+        for folder in ("VizEngine/src/VizEngine", "Sandbox/src"):
+            (project / folder).mkdir(parents=True, exist_ok=True)
+    git(project, "add", ".")
+    git(project, "commit", "--allow-empty", "-m", "Reader's code")
+
+
+def open_desktop(names, home, out, project, engine):
+    """Run this file again on a private desktop, for one session."""
+    runtime = f"/run/user/{os.getuid()}"
+    duck = engine / "VizEngine/assets/gltf-samples/Models/Duck/glTF"
+    kwin = home / ".config/kwinrc"
+    kwin.parent.mkdir(parents=True, exist_ok=True)
+    kwin.write_text("[Xwayland]\nXwaylandEisNoPrompt=true\n", encoding="utf-8")  # allow the key presses
+    environment = {"PATH": "/usr/bin", "HOME": "/home/reader", "USER": "reader", "LANG": "C.UTF-8",
+                   "XDG_RUNTIME_DIR": runtime, "KWIN_SCREENSHOT_NO_PERMISSION_CHECKS": "1"}
+    inside = (f"/usr/bin/env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 /usr/bin/python3 -B "
+              f"/home/tool/terminal.py --inside {names[0]} --out {out} --project {project}")
+    command = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/home", "--tmpfs", "/tmp",
+               "--perms", "1777", "--dir", "/tmp/.X11-unix",
+               "--perms", "0700", "--tmpfs", runtime,
+               "--bind", str(home), "/home/reader", "--ro-bind", str(TOOL), "/home/tool",
+               "--ro-bind", str(TOOL.parent / "chapters"), "/home/chapters",
+               "--ro-bind", str(duck), "/home/duck", "--bind", str(out), str(out),
+               "--unshare-pid", "--unshare-ipc", "--proc", "/proc", "--die-with-parent",
+               "--chdir", "/home/reader", "--clearenv",
+               *[part for item in environment.items() for part in ("--setenv", *item)],
+               "dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1600",
+               "--height", "1000", "--no-lockscreen", "--no-global-shortcuts", "--xwayland",
+               "--socket", "book", "--exit-with-session", inside]
+    log = out / "logs" / f"{names[0]}.log"
+    with open(log, "w", encoding="utf-8") as file:
+        subprocess.run(command, stdin=subprocess.DEVNULL, stdout=file, stderr=file, timeout=300)
+    missing = [n for n in names if not (out / "images" / f"{n}.png").exists()]
+    if missing:
+        raise SystemExit(f"error: no picture {', '.join(missing)}, see {log}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Take the pictures of terminals and editors.")
+    parser.add_argument("--only", metavar="LIST", help="names of single pictures, such as 05-log")
+    parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "vizpsyche-terminal",
+                        help="output folder, outside the repositories (default: %(default)s)")
+    parser.add_argument("--copy", action="store_true",
+                        help="copy pictures taken earlier from --out to images/, and take none")
+    parser.add_argument("--list", action="store_true", help="list the pictures and stop")
+    parser.add_argument("--engine", type=Path,
+                        help="engine repository (default: the one that contains this book)")
+    parser.add_argument("--inside", help=argparse.SUPPRESS)
+    parser.add_argument("--project", type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    if args.inside:
+        take = next(s[3] for s in SESSIONS if args.inside in s[0])
+        take(Desktop(args.out / "images"), args.project)
+        return 0
+
+    only = args.only.split(",") if args.only else [n for s in SESSIONS for n in s[0]]
+    unknown = set(only) - {n for s in SESSIONS for n in s[0]}
+    if unknown:
+        parser.error("no picture for: " + ", ".join(sorted(unknown)))
+    if args.list:
+        for names, chapter, changes, _ in SESSIONS:
+            for name in names:
+                print(f"{name:28} Chapter {chapter}" + (", with a temporary change" if changes else ""))
+        return 0
+    engine = (args.engine or replay.BOOK.parents[2]).resolve()
+    out = replay.prepare_output(args.out, [engine, replay.BOOK])
+    (out / "images").mkdir(exist_ok=True)
+    if args.copy:
+        for name in only:
+            (replay.BOOK / "images" / f"{name}.png").write_bytes(
+                (out / "images" / f"{name}.png").read_bytes())
+            print(f"images/{name}.png")
+        return 0
+
+    home = out / "home"
+    for names, chapter, changes, _ in SESSIONS:
+        if not set(names) & set(only):
+            continue
+        for name in names:
+            (out / "images" / f"{name}.png").unlink(missing_ok=True)
+        tree = readers_tree(State(chapter), engine)
+        for path, old, new in changes:
+            Copy(tree).change(path, old, new)
+        project = Path("/home/reader") / PROJECT
+        if int(chapter) < 10:
+            write_project(home / PROJECT, tree, engine)
+        else:  # the commands show no path here, so a plain build will do
+            home.mkdir(exist_ok=True)
+            project = out / f"ch{chapter}"
+            if chapter != "18":  # that picture shows only a file
+                book = replay.Replay(engine)
+                book.tree = tree
+                book.write(project)
+                result, detail = replay.build(chapter, project, out / "logs" / f"ch{chapter}.log", 4, False)
+                if result != "ok":
+                    raise SystemExit(f"error: Chapter {chapter} does not build: {detail}")
+        open_desktop(names, home, out, project, engine)
+        for name in names:
+            size = (out / "images" / f"{name}.png").stat().st_size / 1024
+            print(f"{out / 'images' / name}.png  {size:.0f} KB", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

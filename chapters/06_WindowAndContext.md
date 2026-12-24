@@ -432,6 +432,14 @@ cmake --build build
 
 Window displays. Press Escape to close.
 
+![Empty dark blue window with the title VizPsyche Engine](../images/06-window.png)
+
+The window is still empty, but its title is now `VizPsyche Engine`.
+
+![Terminal with the log: the created window, the OpenGL version, a pressed key and the shutdown](../images/06-log.png)
+
+The log shows the OpenGL version of your driver. The line `Key pressed: 256` comes from the new `KeyCallback`: 256 is the GLFW number of the Escape key.
+
 ---
 
 ## Project Structure After This Chapter

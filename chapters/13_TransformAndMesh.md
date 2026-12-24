@@ -496,6 +496,12 @@ cd ../..
 
 A cube of wicker turns in the middle of the window.
 
+| Rotation of 0.35 radians | Rotation of 1.1 radians |
+|---|---|
+| ![Cube of brown wicker, turned a little to one side](../images/13-cube-early.png) | ![The same cube, turned further, so that another side faces the camera](../images/13-cube-later.png) |
+
+Only `cubeTransform.Rotation.y` is different in the two pictures. All sides are equally bright, because the engine has no lights yet.
+
 ---
 
 ## Common Issues

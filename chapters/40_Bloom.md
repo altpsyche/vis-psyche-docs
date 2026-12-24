@@ -1042,6 +1042,12 @@ cd ../..
 
 The default values are subtle: only the brightest part of the sky passes the threshold, and the change is hard to see. Set **Threshold** to 0.5 and **Intensity** to 0.2. The light of the sky now bleeds over the edges of the pyramid and the duck. Switch **Enable Bloom** off and on to compare.
 
+| **Enable Bloom** off | **Enable Bloom** on |
+|---|---|
+| ![Black pyramid and yellow duck in front of a bright sky, with sharp edges](../images/40-bloom-off.png) | ![The same view with bloom: a soft reddish light covers the edges of the pyramid](../images/40-bloom-on.png) |
+
+Look at the top and the right edge of the pyramid. The light of the sky covers the dark surface there. The right picture uses **Threshold** 0.5, **Intensity** 0.2 and **Blur Passes** 10, so that the effect is easy to see.
+
 ---
 
 ## Step 8: Testing and Validation
@@ -1056,6 +1062,12 @@ The default values are subtle: only the brightest part of the sky passes the thr
 5. **Adjust blur passes**: 1 = sharp glow, 10 = very soft, diffuse halo
 
 **No bloom on dark areas**: Ensure shadows and mid-tones don't glow (threshold working correctly)
+
+| Bright areas | After the blur |
+|---|---|
+| ![The extracted bright areas: the sky and the lit floor are bright, the pyramid and the shadows are black](../images/40-bright-areas.png) | ![The same image after the blur: all edges are soft, and the light of the sky reaches into the pyramid](../images/40-blurred.png) |
+
+These are the two textures inside the `Bloom` class for the picture with bloom above. On the left is the result of `bloom_extract.shader`, on the right the result after 10 blur passes. The panel does not show them, we saved them for this book. They are half the size of the window. The shadows are black, so they add no glow. The threshold of 0.5 is low, so the lit floor passes too.
 
 ---
 

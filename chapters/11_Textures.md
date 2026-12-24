@@ -386,7 +386,9 @@ cd build/bin
 cd ../..
 ```
 
-The quad shows the wicker weave, tinted by the four corner colors.
+![A rectangle with the brown strands of the wicker texture, colored red, green, blue and yellow at its corners](../images/11-textured-quad.png)
+
+The quad shows the wicker weave, tinted by the four corner colors. Each corner has its vertex color from Chapter 9, and the strands come from the image.
 
 ---
 

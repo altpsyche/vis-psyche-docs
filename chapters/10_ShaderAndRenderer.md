@@ -520,6 +520,10 @@ cd ../..
 
 A quad with a different color in each corner fills the middle of the window. From now on, always run the Sandbox this way.
 
+![Rectangle with red, green, blue and yellow corners that blend into each other](../images/10-quad.png)
+
+Look at the diagonal from red to blue. This is the edge where the two triangles of the quad meet. Each triangle blends only the colors of its own three corners. The quad is wider than it is high because positions go straight to the screen, and the window is wider than it is high.
+
 ---
 
 ## Common Issues

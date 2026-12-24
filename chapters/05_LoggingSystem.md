@@ -554,6 +554,12 @@ After pressing Escape:
 [HH:MM:SS] [VizPsyche] [info] VizEngine shutdown
 ```
 
+In the terminal it looks like this:
+
+![Terminal with the log: info lines have a green prefix, trace lines a white one, and the warning a bold yellow one](../images/05-log.png)
+
+The color shows the level: white for trace, green for info, yellow for warnings. The name in the second bracket shows who wrote the line: `VizPsyche` is the engine, and `Client` is the Sandbox.
+
 ---
 
 ## Log Levels

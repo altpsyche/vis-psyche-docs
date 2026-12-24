@@ -16,6 +16,7 @@ after it. Two pictures that share a View line
 up exactly, so use that for a before and after pair. A Shot belongs to a State:
 the reader's code at the end of a chapter, or at a heading inside it, with a
 temporary change if the chapter has no such state. Say so in the caption then.
+Use None as the View where the reader has no camera.
 """
 import argparse
 import importlib
@@ -30,7 +31,7 @@ from pathlib import Path
 from PIL import Image
 
 import replay
-from shots.common import APPLICATION, ENGINE, FRAME, GUI, HEIGHT, MAX_KB, SANDBOX, WIDTH, WINDOW
+from shots.common import APPLICATION, ENGINE, FRAME, GUI, HEIGHT, MAIN, MAX_KB, SANDBOX, WIDTH, WINDOW
 
 
 def load_shots(chapters):
@@ -139,15 +140,16 @@ def shot_code(state, shots, camera):
     code = ['{', 'const char* captureName = std::getenv("CAPTURE_SHOT");',
             'const std::string captureShot = captureName ? captureName : "";', state.setup]
     for shot in shots:
-        view = shot.view
-        x, y, z = (t - p for t, p in zip(view.target, view.position))
-        pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
-        code += [f'if (captureShot == "{shot.name}")', '{',
-                 f'{camera}.SetPosition(glm::vec3({", ".join(map(cpp, view.position))}));',
-                 f'{camera}.SetRotation({cpp(pitch)}, {cpp(yaw)});',
-                 f'{camera}.SetFOV({cpp(view.fov)});',
-                 f'{camera}.SetAspectRatio({cpp(WIDTH)} / {cpp(HEIGHT)});',
-                 shot.setup,
+        code += [f'if (captureShot == "{shot.name}")', '{']
+        if shot.view:  # None: the reader has no camera here
+            view = shot.view
+            x, y, z = (t - p for t, p in zip(view.target, view.position))
+            pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
+            code += [f'{camera}.SetPosition(glm::vec3({", ".join(map(cpp, view.position))}));',
+                     f'{camera}.SetRotation({cpp(pitch)}, {cpp(yaw)});',
+                     f'{camera}.SetFOV({cpp(view.fov)});',
+                     f'{camera}.SetAspectRatio({cpp(WIDTH)} / {cpp(HEIGHT)});']
+        code += [shot.setup,
                  f'VizEngine::CaptureTexture({shot.texture});' if shot.texture else '', '}']
     return "\n".join(filter(None, code + ['}'])) + "\n"
 
@@ -156,6 +158,15 @@ def add_capture_code(tree, state, shots):
     copy = Copy(tree)
     for path, old, new in state.changes:
         copy.change(path, old, new)
+
+    if MAIN in tree:  # Chapter 2 is a single file
+        copy.after(MAIN, "#include <iostream>\n", CAPTURE_CPP.replace("@FRAME@", str(FRAME)))
+        copy.change(MAIN, "GLFWwindow* window = glfwCreateWindow(800, 600,",
+                    "glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);\n"
+                    f"    GLFWwindow* window = glfwCreateWindow({WIDTH}, {HEIGHT},")
+        copy.before(MAIN, "// Clear screen with dark gray", shot_code(state, shots, "camera"))
+        copy.before(MAIN, "glfwSwapBuffers(window);", "VizEngine::CaptureFrame(window);\n        ")
+        return
 
     # A hidden window, saved just before it swaps its buffers
     copy.before(WINDOW, "m_Window = glfwCreateWindow(",
@@ -174,21 +185,28 @@ def add_capture_code(tree, state, shots):
                "namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n")
     if SANDBOX in tree and "void OnRender() override" in tree[SANDBOX]:
         copy.after(SANDBOX, "#include <VizEngine.h>\n", declare)
+        if "config.Width" not in tree[SANDBOX]:  # Chapter 23 has no size of its own and no camera
+            copy.before(SANDBOX, "config.Title =", "config.Width = 0;\n\tconfig.Height = 0;\n\t")
         for name, size in (("Width", WIDTH), ("Height", HEIGHT)):
             copy.change(SANDBOX, rf"config\.{name} = \d+;", f"config.{name} = {size};", regex=True)
-            copy.change(SANDBOX, rf"int m_Window{name} = \d+;", f"int m_Window{name} = {size};",
-                        regex=True)
+            if f"int m_Window{name}" in tree[SANDBOX]:
+                copy.change(SANDBOX, rf"int m_Window{name} = \d+;", f"int m_Window{name} = {size};",
+                            regex=True)
         copy.change(ENGINE, "m_DeltaTime = static_cast<float>(currentTime - prevTime);",
                     "m_DeltaTime = 1.0f / 60.0f;")
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
                     lambda m: m[0] + shot_code(state, shots, "m_Camera"), regex=True)
     else:
         copy.after(APPLICATION, '#include "Log.h"\n', '#include "Core.h"\n' + declare)
-        for name, size in (("Width", WIDTH), ("Height", HEIGHT)):
-            copy.change(APPLICATION, rf"int window{name} = \d+;", f"int window{name} = {size};",
-                        regex=True)
-        copy.change(APPLICATION, "float deltaTime = static_cast<float>(currentTime - prevTime);",
-                    "float deltaTime = 1.0f / 60.0f;")
+        if "GLFWManager window(1280, 720," in tree[APPLICATION]:  # Chapters 6 to 12
+            copy.change(APPLICATION, "window(1280, 720,", f"window({WIDTH}, {HEIGHT},")
+        else:
+            for name, size in (("Width", WIDTH), ("Height", HEIGHT)):
+                copy.change(APPLICATION, rf"int window{name} = \d+;", f"int window{name} = {size};",
+                            regex=True)
+        if "float deltaTime" in tree[APPLICATION]:  # from Chapter 14 on
+            copy.change(APPLICATION, "float deltaTime = static_cast<float>(currentTime - prevTime);",
+                        "float deltaTime = 1.0f / 60.0f;")
         copy.before(APPLICATION, "// Clear the screen", shot_code(state, shots, "camera"))
 
 
@@ -309,7 +327,8 @@ def main():
         if result != "ok":
             return 1
         for shot in chosen:
-            size = take(shot, folder / "build" / "bin" / "Sandbox", pictures / f"{shot.name}.png")
+            program = "HelloTriangle" if MAIN in tree else "Sandbox"
+            size = take(shot, folder / "build" / "bin" / program, pictures / f"{shot.name}.png")
             print(f"  {pictures / shot.name}.png  {size:.0f} KB"
                   + (f"  larger than {MAX_KB} KB" if size > MAX_KB else ""))
     return 0
