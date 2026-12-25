@@ -1718,8 +1718,8 @@ The numbers are for an object with a color texture and a normal map. They are hi
 ### Future Considerations
 
 1. **Material Instances**: Share a base material and override single parameters. This book does not build them.
-2. **Material Sorting**: Sort draw calls by material to minimize state changes (Chapter 92)
-3. **Shader Variants**: Compile-time permutations for optional features (Chapter 76)
+2. **Material Sorting**: Sort draw calls by material to minimize state changes (Chapter 93)
+3. **Shader Variants**: Compile-time permutations for optional features (Chapter 83)
 
 ---
 
@@ -1741,7 +1741,7 @@ The numbers are for an object with a color texture and a normal map. They are hi
 
 > In **Chapter 51: ECS with EnTT**, the objects of the scene become entities with components. **Chapter 52: Core Components** splits `SceneObject` into smaller ones. The surface values of an object go into a component `MeshRenderer`, and the renderer brings them to the shader with one shared `PBRMaterial`.
 
-> The Material System prepares for **shader variants** (Part XVI) by abstracting which shader is used from how it's configured.
+> The Material System prepares for **shader variants** (Part XVII) by abstracting which shader is used from how it's configured.
 
 ---
 
