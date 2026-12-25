@@ -486,7 +486,7 @@ VizEngine (namespace)
 │   ├── Combo() [Ch39], SliderInt() [Ch40]
 │   ├── Image() [Ch27], CollapsingHeader() [Ch32]
 │   ├── SetNextWindowPlace(), StartOverlay(), StartSection(), EndSection() [Ch50]
-│   └── OnEvent() [Ch26]
+│   └── OnEvent(), WantsKeyboard(), WantsMouse() [Ch26]
 │
 └── ErrorHandling (namespace)
     └── HandleErrors() → enables debug output and sets the OpenGL debug callback

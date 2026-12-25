@@ -2,7 +2,7 @@
 
 # Chapter 26: Advanced Lifecycle
 
-Implement event propagation with the `Handled` flag and integrate ImGui event handling for proper layer ordering.
+Implement event propagation with the `Handled` flag and integrate ImGui event handling for proper layer ordering. The camera also learns to leave the keyboard and the mouse to a panel that uses them.
 
 ---
 
@@ -26,6 +26,8 @@ The `Handled` flag exists on events but nothing respects it. This means:
 - A key typed into an ImGui field also reaches the application, so it can trigger a hotkey
 - A click or a scroll on an ImGui panel also reaches the application as a mouse event
 - No way to "consume" an event
+
+The camera has the same problem in a different way: it does not wait for events, it polls `Input`. If you type in a field or scroll over a panel, the camera reacts too.
 
 ---
 
@@ -112,10 +114,89 @@ Events should flow through layers in order. ImGui (overlay) gets events first, t
 ```
 
 > [!NOTE]
-> ImGui's `io.WantCaptureKeyboard` is true while a widget is active, for example while you type in a field. `io.WantCaptureMouse` is true when hovering/clicking on an ImGui window.
+> ImGui's `io.WantCaptureKeyboard` is true while a widget is active, for example while you type in a field. `io.WantCaptureMouse` is true while the cursor is over an ImGui window, or while you drag something that you grabbed there.
 
-> [!IMPORTANT]
-> `Handled` only stops **events**. The camera controller does not use events: it polls `Input::IsKeyHeld()` and `Input::GetScrollDelta()`, and those read the keyboard and the mouse directly. So W still moves the camera while you type in a field, and the scroll wheel still zooms while the cursor is over a panel. Use events for single actions such as hotkeys, where a wrong trigger would hurt.
+---
+
+## Polled Input
+
+`Handled` only stops **events**. The camera controller does not use events: it polls `Input::IsKeyHeld()` and `Input::GetScrollDelta()`, and those read the keyboard and the mouse directly. So W still moves the camera while you type in a field, and the scroll wheel still zooms while the cursor is over a panel.
+
+Code that polls has to ask ImGui itself.
+
+### Step 3: Let the Camera Ask First
+
+The Sandbox cannot read the two flags, because only the engine can call ImGui (**Chapter 23**). So `UIManager` passes them on.
+
+**Update `VizEngine/src/VizEngine/GUI/UIManager.h`:**
+
+```diff
+ 		// Event handling - marks events as Handled if ImGui wants them
+ 		void OnEvent(Event& e);
++
++		// For code that polls Input: true while ImGui uses the keyboard or the mouse
++		bool WantsKeyboard() const;
++		bool WantsMouse() const;
+
+ 		// Frame lifecycle
+```
+
+**Update `VizEngine/src/VizEngine/GUI/UIManager.cpp`:**
+
+```diff
+ 		// If ImGui wants mouse, consume mouse events
+ 		if (io.WantCaptureMouse && e.IsInCategory(EventCategoryMouse))
+ 		{
+ 			e.Handled = true;
+ 		}
++	}
++
++	bool UIManager::WantsKeyboard() const
++	{
++		return ImGui::GetIO().WantCaptureKeyboard;
++	}
++
++	bool UIManager::WantsMouse() const
++	{
++		return ImGui::GetIO().WantCaptureMouse;
+ 	}
+```
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
+ 		// Camera Controller
+ 		// =========================================================================
++		// Input is polled, so ask whether ImGui uses it (Chapter 26)
++		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
++
+ 		float speed = m_MoveSpeed * deltaTime;
+ 		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
+ 			speed *= m_SprintMultiplier;
++		if (uiManager.WantsKeyboard())
++			speed = 0.0f;  // The keys belong to a panel
+
+ 		// WASD movement
+...
+ 		// Mouse look (hold right mouse button)
+-		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
++		if (!uiManager.WantsMouse() && VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
+ 		{
+ 			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
+...
+ 		// Scroll zoom
+-		float scroll = VizEngine::Input::GetScrollDelta();
++		float scroll = uiManager.WantsMouse() ? 0.0f : VizEngine::Input::GetScrollDelta();
+ 		if (scroll != 0.0f)
+ 		{
+```
+
+With a speed of 0, the six movement lines can stay as they are.
+
+**The flags are up to date**, because the engine calls `UIManager::BeginFrame()` before `OnUpdate()`. ImGui sets them there.
+
+**A look that began outside a panel goes on over a panel.** ImGui remembers where the button was pressed. If that was over the scene, `WantCaptureMouse` stays false until you release the button, so the camera does not stop when the cursor crosses a panel.
 
 ---
 
@@ -214,7 +295,7 @@ dispatcher.Dispatch<WindowResizeEvent>(
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | Hotkey fires while typing | ImGui not consuming events | Add `UIManager::OnEvent()` |
-| Camera moves while typing | The controller polls `Input` | Expected: `Handled` only affects events |
+| Camera moves while typing, or zooms while scrolling over a panel | The controller polls `Input`, and `Handled` only affects events | Ask `WantsKeyboard()` and `WantsMouse()` first |
 | Resize handler not called | Event incorrectly consumed | Return `false` from handlers |
 
 ---
@@ -376,6 +457,9 @@ Test the event flow:
 2. Resize the window. The panel shows the new size, and the objects keep their proportions.
 3. Double-click one of the **Camera Pos** numbers in Scene Controls to type a value. Press **F1** while the field is active: the panel stays, because ImGui consumed the key event.
 4. Press **Enter** to leave the field, then press **F1** again. The panel toggles again.
+5. Scroll with the cursor over a panel. The camera does not zoom. Move the cursor over the scene and scroll: now it does.
+6. Open a **Camera Pos** number for typing again and hold **W**. The camera stays where it is. Press **Enter**, then hold **W**: it moves.
+7. Hold the right mouse button over the scene and drag across a panel. The camera keeps turning.
 
 | Nothing is active | Typing in **Camera Pos** |
 |---|---|
@@ -383,22 +467,13 @@ Test the event flow:
 
 The pictures show why step 3 works. On the left, no field is active, the flag is false, and **F1** reaches the Sandbox. On the right, the first **Camera Pos** number is open for typing. The flag is true, so `UIManager::OnEvent()` marks the key event as `Handled`.
 
-The last line of the panel is a temporary change. The Sandbox cannot read the flag itself, because only the engine can call ImGui. To see it in your program, declare `bool WantsKeyboard();` in `UIManager.h` and add this to `UIManager.cpp`:
-
-```cpp
-bool UIManager::WantsKeyboard()
-{
-    return ImGui::GetIO().WantCaptureKeyboard;
-}
-```
-
-Then print it in the Engine Stats panel:
+The last line of the panel is a temporary change. To see it in your program, print the flag in the Engine Stats panel:
 
 ```cpp
 uiManager.Text("WantCaptureKeyboard: %s", uiManager.WantsKeyboard() ? "true" : "false");
 ```
 
-Remove all three again after the test.
+Remove the line again after the test.
 
 ### Result
 
@@ -420,6 +495,7 @@ The pictures above are taken a moment after the start with a fixed time step, so
 You have:
 - Event flow with proper layer ordering
 - ImGui event consumption
+- A camera that ignores input meant for a panel
 - Handled flag that stops propagation
 - Engine Stats panel with an event-driven hotkey
 

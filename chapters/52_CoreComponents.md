@@ -2307,9 +2307,14 @@ The resize event does not have to know the camera any more. The aspect ratio is 
 +		auto& registry = m_Scene.GetRegistry();
 +		VizEngine::Camera camera = m_Scene.GetCamera(m_CameraEntity, GetAspectRatio());
 +
+ 		// Input is polled, so ask whether ImGui uses it (Chapter 26)
+ 		auto& uiManager = VizEngine::Engine::Get().GetUIManager();
+ 
  		float speed = m_MoveSpeed * deltaTime;
  		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::LeftShift))
  			speed *= m_SprintMultiplier;
+ 		if (uiManager.WantsKeyboard())
+ 			speed = 0.0f;  // The keys belong to a panel
  
  		// WASD movement
 -		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::W)) m_Camera.MoveForward(speed);
@@ -2326,7 +2331,7 @@ The resize event does not have to know the camera any more. The aspect ratio is 
 +		if (VizEngine::Input::IsKeyHeld(VizEngine::KeyCode::Q)) camera.MoveUp(-speed);
  
  		// Mouse look (hold right mouse button)
- 		if (VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
+ 		if (!uiManager.WantsMouse() && VizEngine::Input::IsMouseButtonHeld(VizEngine::MouseCode::Right))
  		{
  			glm::vec2 delta = VizEngine::Input::GetMouseDelta();
 -			float yaw = m_Camera.GetYaw() - delta.x * m_LookSensitivity;
@@ -2339,7 +2344,7 @@ The resize event does not have to know the camera any more. The aspect ratio is 
  		}
  
  		// Scroll zoom
- 		float scroll = VizEngine::Input::GetScrollDelta();
+ 		float scroll = uiManager.WantsMouse() ? 0.0f : VizEngine::Input::GetScrollDelta();
  		if (scroll != 0.0f)
  		{
 -			float fov = m_Camera.GetFOV() - scroll * 2.0f;
