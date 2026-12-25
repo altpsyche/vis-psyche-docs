@@ -5,7 +5,7 @@ from .common import SANDBOX, Shot, State, View
 # Temporary: these sections of the settings window are open at the start
 OPEN = tuple((SANDBOX, f'section("{label}", &Sandbox::{draw});', f'section("{label}", &Sandbox::{draw}, true);')
              for label, draw in (("Lighting", "DrawLighting"), ("SSAO", "DrawSSAO"), ("SSR", "DrawSSR")))
-PANELS = State("52", setup=SETUP, changes=FREE + OPEN)
+PANELS = State("53", setup=SETUP, changes=FREE + OPEN)
 
 # Looks past the scene, which leaves room for the panels at the left and at the top
 PANELS_A = View((3.0, 4.2, -15.5), (3.6, 1.0, -1.5), 44.0)

@@ -2597,7 +2597,7 @@ Every entity stands alone. The vase and its flowers are two of them, and if you 
 
 **Chapter 53: Systems Architecture** connects entities as parent and child, and puts the systems in order.
 
-> **Next:** Chapter 53: Systems Architecture *(planned)*
+> **Next:** [Chapter 53: Systems Architecture](53_SystemsArchitecture.md)
 
 > **Previous:** [Chapter 51: ECS with EnTT](51_ECSWithEnTT.md)
 

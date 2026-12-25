@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 52, the engine contains:
+At the end of Chapter 53, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -29,7 +29,7 @@ At the end of Chapter 52, the engine contains:
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
 ---
 
@@ -155,17 +155,19 @@ At the end of Chapter 52, the engine contains:
 
 ## Phase 3: Engine Systems
 
-**Part XIII: Entity-Component System** (In Progress)
+**Part XIII: Entity-Component System** (Complete)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 51 | ECS with EnTT | Registry in the scene, handles, components, views, SceneObject as one component | Complete
 | 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; lights and camera as entities, switching entities off | Complete
-| 53 | Systems Architecture | World transforms, hierarchy, order of systems, render system | Planned
+| 53 | Systems Architecture | World transforms, hierarchy, order of systems, camera below a parent, glTF nodes | Complete
 
 **What the planned chapters still need**
 
-- **Ch 53**: every pass reads `Transform` directly. With parents, the passes, the sorting of transparent objects and `LightManager::Collect()` need the world transform. `Scene::GetCamera()` reads the angles of the `Transform`, which is wrong below a turned parent, so `Camera` needs a way to take a matrix. The Glass Vase in the Sandbox shows what is missing: its two parts do not move together, and the values of its glTF nodes are typed in by hand. Children of a disabled parent need an inherited state besides `Disabled`, or they lose their own.
+- **Ch 57**: of `Hierarchy`, only `Parent` has to be saved, in the order of the list. The other links, `WorldTransform` and `Inactive` follow from it. The matrices of `Instances` are only on the GPU.
+- **Ch 58**: `Scene::UpdateWorldTransforms()` can calculate branches in parallel, but adding components must stay on one thread.
+- **Ch 60**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 
@@ -293,7 +295,7 @@ At the end of Chapter 52, the engine contains:
 | X | OpenGL Essentials | 32–35 | Complete |
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
-| XIII | Entity-Component System | 51–53 | In Progress |
+| XIII | Entity-Component System | 51–53 | Complete |
 | XIV | Engine Infrastructure | 54–59 | Planned |
 | XV | Physics | 60–64 | Planned |
 | XVI | Understanding Modern APIs | 65–70 | Planned |

@@ -58,6 +58,7 @@ chapters:
   - chapters/50_RenderPathComparison.md
   - chapters/51_ECSWithEnTT.md
   - chapters/52_CoreComponents.md
+  - chapters/53_SystemsArchitecture.md
 
 appendices:
   - chapters/A_Reference.md

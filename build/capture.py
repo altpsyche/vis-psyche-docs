@@ -208,8 +208,11 @@ def add_capture_code(tree, state, shots):
                     'm_DeltaTime = std::getenv("CAPTURE_SECONDS")\n'
                     "\t\t\t\t\t? static_cast<float>(currentTime - prevTime) : 1.0f / 60.0f;")
         camera = "m_CameraEntity" if "m_CameraEntity" in tree[SANDBOX] else "m_Camera"
+        # From Chapter 53 on, the world matrices are calculated before OnRender(). The shots change
+        # the scene after that, so without a second call their objects would be one frame late
+        late = "m_Scene.UpdateWorldTransforms();\n" if "UpdateWorldTransforms()" in tree[SANDBOX] else ""
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
-                    lambda m: m[0] + shot_code(state, shots, camera), regex=True)
+                    lambda m: m[0] + shot_code(state, shots, camera) + late, regex=True)
     else:
         copy.after(APPLICATION, '#include "Log.h"\n', '#include "Core.h"\n' + declare)
         if "GLFWManager window(1280, 720," in tree[APPLICATION]:  # Chapters 6 to 12

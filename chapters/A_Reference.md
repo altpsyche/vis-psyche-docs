@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 52, VizPsyche has:
+As of Chapter 53, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -36,12 +36,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - FullscreenQuad — NDC-space quad for post-processing passes
 
 ### Engine Core
-- Camera — view/projection matrices, FPS-style movement helpers
-- Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52)
+- Camera — view/projection matrices, FPS-style movement helpers; follows the world matrix of its entity (Ch53)
+- Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
-- Scene — owns the entities and their components in an `entt::registry` (Ch51)
-- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51)
-- Model — glTF/GLB model loader (geometry and materials)
+- Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53)
+- Model — glTF/GLB model loader (geometry, materials and nodes)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c)
 - Input — static keyboard, mouse, scroll polling
 
@@ -126,12 +126,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
-| `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y, like `Camera` |
+| `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51) |
-| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
-| `Core/Model.h` | glTF/GLB model loader |
+| `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 
@@ -263,6 +263,7 @@ VizEngine (namespace)
 │
 ├── Camera
 │   ├── SetPosition(), SetRotation()
+│   ├── SetWorldMatrix(world) [Ch53] — follows an entity, without its scale
 │   ├── GetViewMatrix(), GetProjectionMatrix()
 │   ├── GetViewProjectionMatrix()
 │   └── Move*() helpers
@@ -270,7 +271,8 @@ VizEngine (namespace)
 ├── Transform (struct, component) [Ch52]
 │   ├── Position, Rotation, Scale
 │   ├── GetRotationDegrees(), SetRotationDegrees()
-│   └── GetModelMatrix()
+│   ├── GetModelMatrix() — relative to the parent [Ch53]
+│   └── FromMatrix(matrix) [static, Ch53]
 │
 ├── Mesh
 │   ├── Bind(), Unbind()
@@ -286,6 +288,9 @@ VizEngine (namespace)
 │   ├── Create(name) → entt::entity [Ch52] — an entity with only a Name
 │   ├── SetEnabled(entity, enabled), IsEnabled(entity) [Ch52]
 │   ├── GetCamera(entity, aspectRatio) → Camera [Ch52]
+│   ├── Add(model, name) → entt::entity [Ch53] — all nodes below one new entity
+│   ├── SetParent(child, parent, keepWorld), GetParent(), GetChildren(), IsBelow() [Ch53]
+│   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
 ├── Components (structs) [Ch52]
@@ -293,11 +298,15 @@ VizEngine (namespace)
 │   ├── MeshRenderer: MeshPtr, Surface (a Material)
 │   ├── Instances: Count, Matrices — draws the mesh once per matrix
 │   ├── CameraLens: FOV, NearPlane, FarPlane
-│   └── Disabled — no data; the renderer leaves the entity out
+│   ├── Disabled — no data; the renderer leaves out the entity and everything below it
+│   ├── Hierarchy: Parent, FirstChild, LastChild, Previous, Next — written only by Scene [Ch53]
+│   ├── WorldTransform: Matrix — a result, never set by hand [Ch53]
+│   └── Inactive — a result: the entity or one above it is Disabled [Ch53]
 │
 ├── Model
 │   ├── LoadFromFile() [static factory]
 │   ├── GetMeshes(), GetMaterials()
+│   ├── GetNodes() [Ch53] — Node: Name, Parent, Local, FirstMesh, MeshCount
 │   ├── GetMaterialForMesh()
 │   ├── GetName(), IsValid()
 │   └── (ModelLoader inner class drives tinygltf)
@@ -525,7 +534,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Texture (IBL maps) | SandboxApp → SceneRenderer | `shared_ptr` | Until scope ends |
 | Mesh | Scene / SandboxApp | `shared_ptr` | Until last reference gone |
 | Components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
-| Camera | SandboxApp | stack | One frame, built from Transform and CameraLens (Ch52) |
+| Camera | SandboxApp | stack | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
 | Instance buffer | Instances component (Ch52) | `shared_ptr` | Until its entity destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
 | Material (glTF) | Model | value (vector) | Until Model destroyed |
@@ -641,6 +650,7 @@ VERTEX Shader Error:
 | IBL too bright | `IBLIntensity` too high (default 0.3) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
+| All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 
 ---
 
@@ -725,6 +735,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | GPUTimer, timestamp queries, scissor test, comparison of render paths, UI sections | [50 Render Path Comparison](50_RenderPathComparison.md) |
 | EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
 | MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
+| Parent and child, world transforms, order of systems, glTF nodes | [53 Systems Architecture](53_SystemsArchitecture.md) |
 
 ---
 
@@ -753,6 +764,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 14. The render paths do not use a `RenderMaterial` of an object. Write a component that holds a `std::shared_ptr<RenderMaterial>`, and change `ForwardRenderPath` so that an entity with this component is drawn with that material. The material has its own shader, so it also needs the view, projection and lighting uniforms. Then give two objects the same `PBRMaterial`, change it, and watch both update
 15. Move the small lights of the Sandbox every frame and compare Forward with Forward+ while you raise their number
 
-### Entity-Component System (Ch51-52)
+### Entity-Component System (Ch51-53)
 16. Add a component `Pulse` to the Sandbox that changes the scale of an object over time, with a system and a checkbox. Like `Hover`, it must leave the object as it was when you remove it
 17. Add a component `Flicker` that changes the brightness of a `PointLight` over time. Give it to the lamp. What do you have to store so that the light is the same as before when you remove it?
+18. Build a small solar system: a sphere that lights its surroundings, a planet that circles it, and a moon that circles the planet. You only need `Spin`, pivots and `SetParent()`. Then give planet and moon different speeds, and explain why the moon also needs a pivot of its own
