@@ -4,9 +4,9 @@
 
 ## What We've Built
 
-As of Chapter 55, VizPsyche has:
+As of Chapter 55b, VizPsyche has:
 
-![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
+![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
 This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, and **F3** opens the debug views.
 
@@ -15,6 +15,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - DLL architecture with proper exports
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
+- Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -22,7 +23,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), and for Paths (Ch55)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55) and Settings (Ch55b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -122,7 +123,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55) |
 | `Application.h` | Base class with lifecycle methods |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b) |
 | `Log.h` | Logging macros and assertions, log file (Ch54) |
 
 ### Core
@@ -139,6 +140,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55) |
+| `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
 
 ### Events
 
@@ -186,7 +188,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
@@ -245,6 +247,7 @@ VizEngine (namespace)
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetDeltaTime()
 │   ├── HasDebugContext() [Ch54]
+│   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
 │   └── OnEvent() → routes to Application
 │
 ├── Application (base class)
@@ -404,6 +407,7 @@ VizEngine (namespace)
 │   │   ├── SceneRenderer(width, height)
 │   │   ├── Render(scene, camera, renderer)
 │   │   ├── SetRenderPath(type), GetRenderPathType(), GetRenderPathName()
+│   │   ├── ApplyGraphics(settings), UsesGraphics(settings) [Ch55b]
 │   │   ├── OnResize(width, height), OnImGuiDebug()
 │   │   ├── Set*() — material, IBL, skybox, outlines, post-process
 │   │   ├── GetPostProcess() → PostProcessPipeline*
@@ -440,7 +444,7 @@ VizEngine (namespace)
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
 │   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
-│   │   ├── IsValid(), GetResolution(), GetShadowMap()
+│   │   ├── IsValid(), GetResolution(), GetShadowMap(), SetResolution() [Ch55b]
 │   │
 │   ├── SSAOEffect [Ch48]
 │   │   ├── SSAOEffect(width, height), MaxSamples = 64
@@ -674,6 +678,7 @@ VERTEX Shader Error:
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
 | `must begin with resources/ or assets/` | The path has no owner (Ch55) |
 | No shader is found after the repository was moved | The paths file still has the old folder: delete `build` and run CMake again (Ch55) |
+| A new `config.Width` has no effect | The settings file has a value already: press Reset (Ch55b) |
 
 ---
 
@@ -772,6 +777,7 @@ ctest --test-dir build --output-on-failure
 | Parent and child, world transforms, order of systems, glTF nodes | [53 Systems Architecture](53_SystemsArchitecture.md) |
 | Build types, assertions and errors, log file, debug context, names in RenderDoc, tests | [54 Debug and Release Builds](54_DebugAndReleaseBuilds.md) |
 | Paths, project file, folder of the user, projects outside of the repository | [55 Projects and Paths](55_ProjectsAndPaths.md) |
+| Settings file, checking values, quality levels, window size | [55b Settings and Quality Levels](55b_SettingsAndQualityLevels.md) |
 
 ---
 

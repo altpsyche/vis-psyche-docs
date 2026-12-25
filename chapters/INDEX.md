@@ -91,6 +91,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 ### Part XIV: Engine Infrastructure
 - [Chapter 54: Debug and Release Builds](54_DebugAndReleaseBuilds.md)
 - [Chapter 55: Projects and Paths](55_ProjectsAndPaths.md)
+- [Chapter 55b: Settings and Quality Levels](55b_SettingsAndQualityLevels.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

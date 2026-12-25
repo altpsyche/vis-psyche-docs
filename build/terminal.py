@@ -359,6 +359,23 @@ def ch55_user_folder(desk, project):
     terminal.save("55-user-folder")
 
 
+def ch55b_broken(desk, project):
+    folder = Path("/home/reader/.local/share/VizPsyche/Sandbox")
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    (folder / "Sandbox.settings.json").write_text(
+        '{\n  "window": { "width": "wide", "height": 720.5, "vsync": "yes" },\n'
+        '  "graphics": { "path": "Raytracing", "level": "Custom", "ssaoSamples": 1000 }\n}\n')
+    terminal = Terminal(desk, 118, 40, folder)
+    start = '~/dev/VizPsyche/build/bin/Sandbox | grep -i settings'
+    terminal.run("cat Sandbox.settings.json")
+    run_and_close(desk, terminal, start, "Sandbox - VizPsyche")
+    terminal.run("""echo '{ "window": ' > Sandbox.settings.json""")
+    run_and_close(desk, terminal, start, "Sandbox - VizPsyche")
+    terminal.run("ls")
+    terminal.save("55b-broken")
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -394,6 +411,7 @@ SESSIONS = [
     (["55-start-before"], "54", (), ch55_before),
     (["55-start-after"], "55", (), ch55_after),
     (["55-user-folder"], "55", (), ch55_user_folder),
+    (["55b-broken"], "55b", (), ch55b_broken),
 ]
 
 
@@ -529,7 +547,8 @@ def main():
         # Debuggers and tests print where the code is. Show the reader's folder, not ours
         os.environ["CXXFLAGS"] = f"-ffile-prefix-map={out / f'ch{chapter}'}={READER}"
         project = Path("/home/reader") / PROJECT
-        if int(chapter) < 10:
+        number = int(re.match(r"\d+", chapter)[0])
+        if number < 10:
             write_project(home / PROJECT, tree, engine)
         else:  # the commands show no path here, so a plain build will do
             home.mkdir(exist_ok=True)
@@ -542,7 +561,7 @@ def main():
                 if result != "ok" and names != ["54-tests-fail"]:  # that one has to fail
                     raise SystemExit(f"error: Chapter {chapter} does not build: {detail}")
         binds = ()
-        if int(chapter) >= 54:
+        if number >= 54:
             (home / PROJECT).mkdir(parents=True, exist_ok=True)
             binds = ("--bind", str(project), str(READER))
             for other in sorted(replay.outside(project).glob("*")):  # projects beside the repository

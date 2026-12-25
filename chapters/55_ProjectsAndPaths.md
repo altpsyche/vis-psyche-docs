@@ -1222,7 +1222,7 @@ The program has a place to keep things now, but it keeps only a log and the plac
 
 **Chapter 55b: Settings and Quality Levels** saves them, and deals with people who edit the file by hand.
 
-> **Next:** Chapter 55b: Settings and Quality Levels *(planned)*
+> **Next:** [Chapter 55b: Settings and Quality Levels](55b_SettingsAndQualityLevels.md)
 
 > **Previous:** [Chapter 54: Debug and Release Builds](54_DebugAndReleaseBuilds.md)
 

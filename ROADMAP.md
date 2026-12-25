@@ -19,11 +19,11 @@
 
 ## Current State
 
-At the end of Chapter 55, the engine contains:
+At the end of Chapter 55b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Transform |
+| **Core** | Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
@@ -179,7 +179,7 @@ At the end of Chapter 55, the engine contains:
 |----|-------|--------|--------|
 | 54 | Debug and Release Builds | `VP_DEBUG_BUILD`, debug context on request, error policy, exit code, log file, names in RenderDoc, first tests with doctest and CTest | Complete
 | 55 | Projects and Paths | Project file, engine and project folders instead of the working directory and copied files, user folder for the log and the window places, a project outside of the repository | Complete
-| 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels for the effects, files that people edit by hand | Planned
+| 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels with measured values, shadow map size at runtime, files that people edit by hand | Complete
 | 56 | Asset Manager | Asset IDs, handles, meshes and materials inside a glTF file, built-in meshes, shared materials, color space of a texture | Planned
 | 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
