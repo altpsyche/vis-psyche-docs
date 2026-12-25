@@ -9,7 +9,7 @@
 | Aspect | Decision |
 |--------|----------|
 | **Game** | First-Person Puzzle (Papers Please inspired) |
-| **Graphics API** | OpenGL for learning, then NVRHI for multi-API |
+| **Graphics API** | OpenGL up to the finished game, then NVRHI for Vulkan and D3D12 |
 | **Libraries** | Production libraries (EnTT, Jolt, miniaudio, NVRHI) |
 | **Editor** | Featured but practical |
 | **Audience** | Intermediate (assumes C++ and graphics fundamentals) |
@@ -38,10 +38,10 @@ At the end of Chapter 53, the engine contains:
 | Purpose | Library | Part |
 |---------|---------|------|
 | Entity-Component System | EnTT | XIII |
-| Physics | Jolt Physics | XV |
-| Graphics Abstraction | NVRHI | XVII |
-| Audio | miniaudio | XX |
 | Serialization | nlohmann/json | XIV |
+| Physics | Jolt Physics | XV |
+| Audio | miniaudio | XVI |
+| Graphics Abstraction | NVRHI | XXI |
 
 ---
 
@@ -71,10 +71,10 @@ At the end of Chapter 53, the engine contains:
 |-------|-------|-------|----------|--------|
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
-| 3. Engine Systems | ECS, serialization, physics | XIII–XV | 51–64 | (In Progress)
-| 4. Modern Graphics | Vulkan/D3D12 concepts, NVRHI, render graph | XVI–XVIII | 65–77 | (Not Started)
-| 5. Editor | Scene editor with tooling | XIX | 78–83 | (Not Started)
-| 6. Game Development | Checkpoint puzzle game | XX–XXI | 84–91 | (Not Started)
+| 3. Engine Systems | ECS, infrastructure, physics, runtime systems | XIII–XVI | 51–80 | (In Progress)
+| 4. Editor | Scene editor with tooling | XVII | 81–86 | (Not Started)
+| 5. Game Development | Checkpoint puzzle game | XVIII–XIX | 87–93 | (Not Started)
+| 6. Modern Graphics | Vulkan/D3D12 concepts, NVRHI, render graph | XX–XXII | 94–109 | (Not Started)
 
 ---
 
@@ -165,9 +165,10 @@ At the end of Chapter 53, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 57**: of `Hierarchy`, only `Parent` has to be saved, in the order of the list. The other links, `WorldTransform` and `Inactive` follow from it. The matrices of `Instances` are only on the GPU.
-- **Ch 58**: `Scene::UpdateWorldTransforms()` can calculate branches in parallel, but adding components must stay on one thread.
-- **Ch 60**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
+- **Ch 59**: of `Hierarchy`, only `Parent` has to be saved, in the order of the list. The other links, `WorldTransform` and `Inactive` follow from it. The matrices of `Instances` are only on the GPU. The active camera needs a mark, and the entities need an order of their own.
+- **Ch 67**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
+- **Ch 68**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
+- **Ch 69**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 
@@ -175,107 +176,163 @@ At the end of Chapter 53, the engine contains:
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 54 | Debug Infrastructure | Conditional compilation (`VP_DEBUG`), debug framebuffers, GPU labels | Planned
-| 55 | Resource Management | Asset manager, path resolution, hot-reload, shader caching | Planned
-| 56 | Configuration System | Config files (JSON/YAML), quality settings, runtime parameters | Planned
-| 57 | Serialization | JSON scene format, save/load, prefabs, component serialization | Planned
-| 58 | Threading Fundamentals | Job system, thread-safe containers, async asset loading | Planned
-| 59 | Error Handling & Logging | Error policies, log filtering, production builds | Planned
+| 54 | Debug and Release Builds | `VP_DEBUG`, debug context only in debug builds, error policy, log file, GPU labels, CPU timers in the overlay, first tests with CTest | Planned
+| 55 | Project, Paths and Settings | Project root, path resolution instead of the working directory, JSON settings file, quality settings | Planned
+| 56 | Asset Manager | Asset IDs, handles, meshes and materials inside a glTF file, built-in meshes, shared materials, color space of a texture | Planned
+| 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
+| 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
+| 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
+| 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
+| 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
+| 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects | Planned
+| 63 | Time | Limit for long frames, pause, time scale, fixed time step | Planned
+| 64 | Input Actions | Named actions, one place that blocks them while the UI uses the input (so far each caller asks, Ch 26), captured cursor, Escape belongs to the application, gamepad | Planned
+| 65 | Scene Runtime | The engine owns the active scene and the order of systems, start and stop, switching scenes | Planned
+| 66 | Behaviours | Game logic in C++ attached to entities, game code as a library for the game and the editor | Planned
+| 67 | Background Loading | One worker thread reads and decodes, the main thread uploads, placeholder until an asset is ready | Planned
 
-> **Production Features**: Asset Manager with hot-reload enables rapid iteration. Reference-counted resources prevent memory leaks.
+> **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before physics and behaviours, which run inside them.
+
+> **Left out on purpose**: a cache for compiled shaders, because the port to NVRHI replaces it. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53). Prefabs that stay linked to their file.
 
 **Part XV: Physics** (Not Started)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 60 | Physics World | Jolt setup, simulation loop, debug draw | Planned
-| 61 | Collision System | Shapes, layers, filtering, triggers | Planned
-| 62 | Queries and Raycasting | Ray/shape queries, object picking | Planned
-| 63 | Character Controller | Kinematic body, ground detection, slopes | Planned
-| 64 | Physics Debugging | Visualization, profiling, common issues | Planned
+| 68 | Physics World | Jolt setup, simulation in the fixed time step, debug draw | Planned
+| 69 | Collision System | Shapes, layers, filtering, triggers | Planned
+| 70 | Queries and Raycasting | Ray/shape queries, object picking, also by bounds for objects without a body | Planned
+| 71 | Character Controller | Kinematic body, ground detection, slopes | Planned
+| 72 | Physics Debugging | Visualization, profiling, common issues | Planned
 
-**Deliverable**: Complete engine with ECS, serialization, threading, physics.
+**Part XVI: Runtime Systems** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 73 | Spot Lights and Their Shadows | Spot light in all three render paths, shadow map with perspective projection | Planned
+| 74 | Fitting the Sun Shadow | The box of the sun's shadow map follows the view instead of the world origin | Planned
+| 75 | Transform Animation | glTF node animation, keyframes, tweens for doors, stamps and papers | Planned
+| 76 | Shader Variants | Defines per variant, one lit shader for single and instanced objects, PBR for instanced objects | Planned
+| 77 | Skeletal Animation | glTF skins, joint matrices, skinning in every pass that draws meshes, blending two clips | Planned
+| 78 | 2D Drawing and Text | Font atlas, batch of quads, text on the screen and into a texture | Planned
+| 79 | Game UI | HUD, menus, buttons, prompts, input from mouse and gamepad | Planned
+| 80 | Audio | miniaudio, source and listener components, 3D sound, ambience | Planned
+
+> **Why Before the Editor?** The scene format, the inspector and play mode work with all components, so the components should exist first. The game needs each of these systems: a desk lamp with a shadow, visitors that move, documents with text.
+
+**Deliverable**: Complete engine with ECS, serialization, physics, animation, game UI and audio.
 
 ---
 
-## Phase 4: Modern Graphics
+## Phase 4: Editor
 
-**Part XVI: Understanding Modern APIs** (Not Started)
-
-| Ch | Title | Topics | Status |
-|----|-------|--------|--------|
-| 65 | GPU Architecture | Queues, command processors, async compute | Planned
-| 66 | Vulkan Concepts | Instance, device, queues, command buffers | Planned
-| 67 | D3D12 Concepts | Devices, command lists, descriptor heaps | Planned
-| 68 | Memory Management | Heaps, allocation strategies, residency | Planned
-| 69 | Synchronization | Fences, semaphores, barriers, hazards | Planned
-| 70 | Pipeline State | PSOs, root signatures, descriptor sets | Planned
-
-**Part XVII: NVRHI Integration** (Not Started)
+**Part XVII: Editor Application** (Not Started)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 71 | NVRHI Architecture | How it maps to Vulkan/D3D12/OpenGL | Planned
-| 72 | Porting Buffers and Textures | Resource creation, views, memory | Planned
-| 73 | Shader Compilation | HLSL to SPIR-V, DXC, offline compilation | Planned
-| 74 | Shader Permutations | Variants, defines, caching, reflection | Planned
-| 75 | Porting Pipelines | Graphics/compute PSOs, binding layouts | Planned
-
-**Part XVIII: Frame Architecture** (Not Started)
-
-| Ch | Title | Topics | Status |
-|----|-------|--------|--------|
-| 76 | Render Graph Concepts | Frame graphs, resource lifetimes, render passes | Planned
-| 77 | Implementing Render Graph | Automatic barriers, resource aliasing, pass ordering | Planned
-
-> **Production Features**: Render Graph automates resource barriers, enables async compute, and optimizes resource memory usage through aliasing.
-
-**Deliverable**: Multi-API renderer with render graph and shader pipeline.
-
----
-
-## Phase 5: Editor
-
-**Part XIX: Editor Application** (Not Started)
-
-| Ch | Title | Topics | Status |
-|----|-------|--------|--------|
-| 78 | Editor Architecture | EditorApp, docking, play mode | Planned
-| 79 | Scene Hierarchy | Entity tree, selection, parenting | Planned
-| 80 | Inspector and Properties | Component editing, add/remove | Planned
-| 81 | Viewport and Gizmos | Framebuffer viewport, transform handles | Planned
-| 82 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
-| 83 | Undo System | Command pattern, history, macros | Planned
+| 81 | Editor Architecture | EditorApp, docking, play mode on a copy of the scene | Planned
+| 82 | Scene Hierarchy | Entity tree, selection, parenting | Planned
+| 83 | Inspector and Properties | Component editing, add/remove | Planned
+| 84 | Viewport and Gizmos | Framebuffer viewport, transform handles | Planned
+| 85 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
+| 86 | Undo System | Command pattern, history, macros | Planned
 
 **What the planned chapters still need**
 
-- **Ch 78**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
+- **Ch 81**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
+- **Ch 81**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66).
+- **Ch 84**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 
 **Deliverable**: Functional level editor with asset management.
 
 ---
 
-## Phase 6: Game Development
+## Phase 5: Game Development
 
-**Part XX: Game Systems** (Not Started)
-
-| Ch | Title | Topics | Status |
-|----|-------|--------|--------|
-| 84 | First-Person Controller | Movement, physics character | Planned
-| 85 | Object Interaction | Pick up, inspect, place | Planned
-| 86 | Document System | Inspection UI, stamps, decisions | Planned
-| 87 | Audio | miniaudio, ambience, 3D sound | Planned
-| 88 | Game State | State machine, transitions, persistence | Planned
-
-**Part XXI: Polish and Ship** (Not Started)
+**Part XVIII: Game Systems** (Not Started)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 89 | Visual Polish | Particles, atmosphere, tuning | Planned
-| 90 | Performance | Profiling, culling, optimization | Planned
-| 91 | Distribution | Release builds, packaging | Planned
+| 87 | First-Person Controller | Movement, physics character | Planned
+| 88 | Object Interaction | Pick up, inspect, place | Planned
+| 89 | Document System | Inspection UI, stamps, decisions | Planned
+| 90 | Game State | State machine, transitions, saved games | Planned
 
-**Deliverable**: Complete, polished, multi-API game.
+**Part XIX: Polish and Ship** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 91 | Visual Polish | Particles, atmosphere, anti-aliasing (FXAA), tuning | Planned
+| 92 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned
+| 93 | Distribution | Release builds, packaging | Planned
+
+**Deliverable**: Complete, polished game on OpenGL.
+
+---
+
+## Phase 6: Modern Graphics
+
+> **Why Last?** NVRHI supports Vulkan and D3D12, but not OpenGL. The port therefore replaces every pass, every shader and the ImGui backend. With this order the game is finished before that work starts, and the port has a complete program to be compared with.
+
+**Part XX: Understanding Modern APIs** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 94 | GPU Architecture | Queues, command processors, async compute | Planned
+| 95 | Vulkan Concepts | Instance, device, queues, command buffers | Planned
+| 96 | D3D12 Concepts | Devices, command lists, descriptor heaps | Planned
+| 97 | Memory Management | Heaps, allocation strategies, residency | Planned
+| 98 | Synchronization | Fences, semaphores, barriers, hazards | Planned
+| 99 | Pipeline State | PSOs, root signatures, descriptor sets | Planned
+
+**Part XXI: NVRHI Integration** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 100 | NVRHI Architecture | How it maps to Vulkan and D3D12, what replaces our OpenGL classes | Planned
+| 101 | Device and Swapchain | Window without an OpenGL context, device creation, frames in flight, presenting, resize | Planned
+| 102 | Porting Buffers and Textures | Resource creation, views, memory, mipmap generation | Planned
+| 103 | Shader Compilation | GLSL to HLSL, HLSL to SPIR-V and DXIL, DXC, offline compilation | Planned
+| 104 | Shader Permutations | The variants of Ch 76 compiled offline, caching, reflection | Planned
+| 105 | Porting Pipelines | Graphics/compute PSOs, binding layouts | Planned
+| 106 | Porting the UI | ImGui backend, 2D drawing and text, viewport of the editor | Planned
+| 107 | Porting the Passes | Shadows, render paths, screen-space effects and post-processing, comparison with the OpenGL pictures | Planned
+
+**Part XXII: Frame Architecture** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 108 | Render Graph Concepts | Frame graphs, resource lifetimes, render passes | Planned
+| 109 | Implementing Render Graph | Automatic barriers, resource aliasing, pass ordering | Planned
+
+> **Production Features**: Render Graph automates resource barriers, enables async compute, and optimizes resource memory usage through aliasing.
+
+**Deliverable**: The game on Vulkan and D3D12, with render graph and shader pipeline.
+
+---
+
+## Gaps in the Finished Chapters
+
+Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses.
+
+| Gap | Where in the code | Closed in |
+|-----|-------------------|-----------|
+| Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
+| The cursor cannot be captured | `GLFWManager` | 64 |
+| A long frame gives one large time step | `Engine::Run()` | 63 |
+| Release builds also use the debug context and synchronous debug output | `GLFWManager`, `ErrorHandling` | 54 |
+| No tests | CMake files | 54 |
+| Files are found only if the program starts in its own folder | All passes that load a shader | 55 |
+| Each object has its own copy of its material | `MeshRenderer` | 56 |
+| Every pass draws every object, also outside the view | Render paths, `ShadowPass`, `DepthNormalPrepass` | 62 |
+| Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
+| No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 73 |
+| The shadow map covers only a fixed box around the world origin | `ShadowPass::ComputeLightSpaceMatrix()` | 74 |
+| Instanced objects have simple lighting: only the sun, no received shadows, no IBL | `instanced.shader` | 76 |
+| No anti-aliasing | `PostProcessPipeline` | 91 |
+| No draw sorting for opaque objects, camera matrices are set per shader | Render paths | 92 |
+
+Left as they are: shadows of point lights, cascaded shadow maps, and converting color textures from sRGB after filtering (Ch 37 explains it, Ch 56 can add the exact way).
 
 ---
 
@@ -296,16 +353,17 @@ At the end of Chapter 53, the engine contains:
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
-| XIV | Engine Infrastructure | 54–59 | Planned |
-| XV | Physics | 60–64 | Planned |
-| XVI | Understanding Modern APIs | 65–70 | Planned |
-| XVII | NVRHI Integration | 71–75 | Planned |
-| XVIII | Frame Architecture | 76–77 | Planned |
-| XIX | Editor | 78–83 | Planned |
-| XX | Game Systems | 84–88 | Planned |
-| XXI | Polish and Ship | 89–91 | Planned |
+| XIV | Engine Infrastructure | 54–67 | Planned |
+| XV | Physics | 68–72 | Planned |
+| XVI | Runtime Systems | 73–80 | Planned |
+| XVII | Editor | 81–86 | Planned |
+| XVIII | Game Systems | 87–90 | Planned |
+| XIX | Polish and Ship | 91–93 | Planned |
+| XX | Understanding Modern APIs | 94–99 | Planned |
+| XXI | NVRHI Integration | 100–107 | Planned |
+| XXII | Frame Architecture | 108–109 | Planned |
 
-**Total**: chapters 0–91, 42b and 42c, across 21 parts
+**Total**: chapters 0–109, 42b and 42c, across 22 parts
 
 ---
 
@@ -391,6 +449,9 @@ void OnRender() {
 | Forward+ before Deferred | Compute shaders + tile culling are simpler than full G-buffer |
 | SSAO before SSR | Both read depth and normals before the lighting, in all three paths. SSAO teaches the comparison with the depth buffer, SSR adds the ray and the last frame |
 | Dedicated modern API theory | Deep understanding, not just NVRHI usage |
+| Modern graphics after the game | NVRHI has no OpenGL backend, so the port replaces the whole renderer. The game does not have to wait for it |
+| Component registry before scene files | Files, inspector, undo and play mode use one description of each component |
+| Shader variants before skeletal animation | Without them, skinning would double the shader files of every pass that draws meshes |
 | Separate shader permutations chapter | Complex system affecting entire pipeline |
 | Render graph as its own part | Modern architecture, enables async compute |
 | Asset browser in editor | Essential for content creation workflow |
@@ -406,8 +467,8 @@ void OnRender() {
 
 ## Future Considerations
 
-- **Scripting**: Lua or C# integration
-- **Cross-Platform**: macOS support (its OpenGL stops at 4.1, so this needs NVRHI)
+- **Scripting**: Lua or C# integration, on top of the behaviours in C++ (Ch 66)
+- **Cross-Platform**: macOS support (its OpenGL stops at 4.1, and NVRHI lists only Windows and Linux, so this needs a Vulkan layer such as MoltenVK)
 - **Networking**: Multiplayer foundations
 - **Ray Tracing**: NVRHI supports DXR and VK_KHR_ray_tracing
 - **Mesh Shaders**: Modern geometry pipeline

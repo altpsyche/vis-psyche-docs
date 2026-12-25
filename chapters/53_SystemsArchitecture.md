@@ -1870,9 +1870,9 @@ This completes **Part XIII: Entity-Component System**.
 
 Our engine has grown. A frame consists of many passes, framebuffers and systems, and when something is wrong, we search for it with log messages and by leaving things out.
 
-**Chapter 54: Debug Infrastructure** gives the engine better tools for this.
+**Chapter 54: Debug and Release Builds** gives the engine better tools for this.
 
-> **Next:** Chapter 54: Debug Infrastructure *(planned)*
+> **Next:** Chapter 54: Debug and Release Builds *(planned)*
 
 > **Previous:** [Chapter 52: Core Components](52_CoreComponents.md)
 
