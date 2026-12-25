@@ -15,7 +15,10 @@ What it understands:
   **Replace `Function()` in `path`:**               the block replaces one function
   **Delete these functions from `path`:**           followed by a bullet list
   In the `LIST` section (X subsection), add:        a CMake file list
-  bash blocks                                       mv, rm, git submodule add, curl
+  bash blocks                                       mv, cp, rm, git submodule add, curl
+
+A path such as `../MyGame/src/MyGame.cpp` is outside the reader's repository (Chapter 55).
+It is written to <out>/chNN-outside/MyGame, and that project is built after the engine.
 
 Every instruction gets one of three results:
   exact          The file has the lines the book shows.
@@ -543,6 +546,13 @@ class Replay:
         name, rest = words[0], [w for w in words[1:] if not w.startswith("-")]
         if name == "mv" and len(rest) == 2:
             self.move(at, *(p.rstrip("/") for p in rest))
+        elif name == "cp" and len(rest) == 2:
+            target = rest[1] + Path(rest[0]).name if rest[1].endswith("/") else rest[1]
+            if rest[0] in self.tree:
+                self.tree[target] = self.tree[rest[0]]
+                self.report(at, target, "exact")
+            else:
+                self.report(at, rest[0], "failed", "cp: the file does not exist")
         elif name == "rm":
             for path in rest:
                 # A missing path is fine: the chapters say which folders only Windows has
@@ -607,6 +617,17 @@ class Replay:
     def write(self, folder):
         """Make the folder equal to the tree. Unchanged files keep their time, so a
         second run builds only what changed. The build folder stays."""
+        projects = {}
+        for path, value in self.tree.items():
+            if path.startswith("../"):
+                _, project, inside = path.split("/", 2)
+                projects.setdefault(project, {})[inside] = value
+        self.write_tree(folder, {p: v for p, v in self.tree.items() if not p.startswith("../")})
+        for project, tree in projects.items():
+            self.write_tree(outside(folder) / project, tree)
+
+    @staticmethod
+    def write_tree(folder, tree):
         folder.mkdir(parents=True, exist_ok=True)
         root = folder.resolve()
         for current, folders, files in os.walk(folder, topdown=True, followlinks=False):
@@ -615,10 +636,10 @@ class Replay:
                 folders.remove("build")
             for name in files + [f for f in folders if (here / f).is_symlink()]:
                 item = here / name
-                value = self.tree.get(item.relative_to(folder).as_posix())
+                value = tree.get(item.relative_to(folder).as_posix())
                 if value is None or item.is_symlink() != (isinstance(value, Path) and value.is_dir()):
                     item.unlink()
-        for path, value in sorted(self.tree.items()):
+        for path, value in sorted(tree.items()):
             item = folder / path
             item.parent.mkdir(parents=True, exist_ok=True)
             if root not in item.parent.resolve().joinpath(item.name).parents:
@@ -638,23 +659,34 @@ class Replay:
 # Build
 # =============================================================================
 
+def outside(folder):
+    """Where the projects are that the reader makes beside the repository."""
+    return folder.with_name(folder.name + "-outside")
+
+
 def build(chapter, folder, log, jobs, discard, build_type="Debug"):
     """Configure and build one boundary, and run its tests. Returns (result, detail)."""
     if chapter in NOT_BUILDABLE:
         return "skipped", NOT_BUILDABLE[chapter]
     if not (folder / "CMakeLists.txt").exists():
         return "skipped", "there is no CMakeLists.txt yet"
-    configure = ["cmake", "-S", str(folder), "-B", str(folder / "build"), f"-DCMAKE_BUILD_TYPE={build_type}"]
+    options = [f"-DCMAKE_BUILD_TYPE={build_type}"]
     if "GIT_SUBMODULE" in (folder / "CMakeLists.txt").read_text(encoding="utf-8"):
         # The tree has no .git folder, so CMake would skip the update anyway
-        configure.append("-DGIT_SUBMODULE=OFF")
+        options.append("-DGIT_SUBMODULE=OFF")
     if shutil.which("ccache"):
-        configure += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
+        options += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
+    configure = ["cmake", "-S", str(folder), "-B", str(folder / "build"), *options]
     compile_ = ["cmake", "--build", str(folder / "build"), "--parallel", str(jobs)]
     steps = [("configure", configure), ("build", compile_)]
     if (folder / "Tests/CMakeLists.txt").exists():  # from Chapter 54 on
         steps.append(("tests", ["ctest", "--test-dir", str(folder / "build"), "--output-on-failure",
                                 "--no-tests=error"]))
+    for project in sorted(p.parent for p in outside(folder).glob("*/CMakeLists.txt")):  # from Chapter 55 on
+        steps.append((f"configure {project.name}", ["cmake", "-S", str(project), "-B", str(project / "build"),
+                                                    f"-DVIZPSYCHE_DIR={folder}", *options]))
+        steps.append((f"build {project.name}", ["cmake", "--build", str(project / "build"),
+                                                "--parallel", str(jobs)]))
     started = time.monotonic()
     with open(log, "w", encoding="utf-8") as out:
         for step, command in steps:
@@ -667,7 +699,8 @@ def build(chapter, folder, log, jobs, discard, build_type="Debug"):
                 return "FAILED", f"{step}, see {log}\n" + "\n".join(
                     "        " + e.replace(f"{folder}/", "").strip()[:180] for e in errors[:5])
     if discard:
-        shutil.rmtree(folder / "build")
+        for done in (folder, *outside(folder).glob("*")):
+            shutil.rmtree(done / "build")
     return "ok", f"{time.monotonic() - started:.0f} s"
 
 

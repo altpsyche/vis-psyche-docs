@@ -19,6 +19,7 @@ temporary change if the chapter has no such state. Say so in the caption then.
 Use None as the View where the reader has no camera.
 """
 import argparse
+import json
 import importlib
 import math
 import os
@@ -260,10 +261,19 @@ def take(shot, program, target):
     ini = "".join(f"[Window][{name}]\nPos={x},{y}\nSize={w},{h}\nCollapsed=0\n\n"
                   for name, (x, y, w, h) in
                   ((name, place) for name, place in shot.panels.items() if place))
-    (program.parent / "imgui.ini").write_text(ini, encoding="utf-8")
+    # An empty user folder, or the program would change the panels and settings of whoever runs this
+    data = target.parent.parent / "data" / shot.name
+    paths = program.with_name(program.name + ".paths.json")
+    if paths.exists():  # since Chapter 55
+        project = json.loads(Path(json.loads(paths.read_text(encoding="utf-8"))["project"]).read_text(encoding="utf-8"))
+        user = data / "VizPsyche" / project["name"]
+        user.mkdir(parents=True, exist_ok=True)
+        (user / f"{program.name}.imgui.ini").write_text(ini, encoding="utf-8")
+    else:
+        (program.parent / "imgui.ini").write_text(ini, encoding="utf-8")
     raw = target.with_suffix(".ppm")
     raw.unlink(missing_ok=True)
-    env = dict(os.environ, CAPTURE_SHOT=shot.name, CAPTURE_FILE=str(raw),
+    env = dict(os.environ, CAPTURE_SHOT=shot.name, CAPTURE_FILE=str(raw), XDG_DATA_HOME=str(data),
                CAPTURE_PANELS="|" + "|".join(shot.panels) + "|")
     if shot.seconds:
         env["CAPTURE_SECONDS"] = str(shot.seconds)
@@ -297,6 +307,8 @@ def build_program(number, state, shots, out, engine, jobs):
     print(f"Chapter {state.chapter} {state.until and 'before ' + state.until}: build {result} {detail}")
     if result != "ok":
         raise SystemExit(f"error: Chapter {state.chapter} does not build, see {log}")
+    if state.project:
+        return replay.outside(folder) / state.project / "build/bin" / state.project
     return folder / "build" / "bin" / ("HelloTriangle" if MAIN in tree else "Sandbox")
 
 

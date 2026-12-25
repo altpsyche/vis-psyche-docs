@@ -19,6 +19,7 @@ import atexit
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,13 @@ class Desktop:
             self.xtest.fake_input(self.display, event, button)
             self.display.sync()
             time.sleep(0.1)
+
+    def close_message(self, window):
+        """What the X button of a window sends to its program."""
+        from Xlib.protocol import event
+        atom = self.display.intern_atom
+        return event.ClientMessage(window=window, client_type=atom("WM_PROTOCOLS"),
+                                   data=(32, [atom("WM_DELETE_WINDOW"), 0, 0, 0, 0]))
 
     def resize(self, window, width, height):
         window.configure(width=width, height=height)
@@ -321,6 +329,36 @@ def ch54_break(desk, project):
     terminal.save("54-break", first="Program received")
 
 
+def run_and_close(desk, terminal, command, title):
+    terminal.type(command)
+    window = desk.find(title)
+    time.sleep(2)
+    window.send_event(desk.close_message(window))
+    desk.display.sync()
+    terminal.wait()
+
+
+def ch55_before(desk, project):
+    terminal = Terminal(desk, 130, 40, READER)
+    terminal.run("./build/bin/Sandbox")
+    terminal.save("55-start-before", first="error] Failed to load texture", last="Exception in engine loop")
+
+
+def ch55_after(desk, project):
+    terminal = Terminal(desk, 112, 20, READER)
+    run_and_close(desk, terminal, './build/bin/Sandbox | grep -E "Log file|Duck|error"', "Sandbox - VizPsyche")
+    terminal.save("55-start-after")
+
+
+def ch55_user_folder(desk, project):
+    shutil.rmtree("/home/reader/.local/share/VizPsyche", ignore_errors=True)
+    terminal = Terminal(desk, 80, 40, READER)
+    run_and_close(desk, terminal, "./build/bin/Sandbox", "Sandbox - VizPsyche")
+    run_and_close(desk, terminal, "../MyGame/build/bin/MyGame", "My Game")
+    terminal.run("clear", "ls -R ~/.local/share/VizPsyche")
+    terminal.save("55-user-folder")
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -353,6 +391,9 @@ SESSIONS = [
          "\t\tglEnable(GL_TRIANGLES);\n\t\tm_LightManager->Collect(scene);\n"),
         (SANDBOX, "\tconfig.Height = 720;\n",
          "\tconfig.Height = 720;\n\tconfig.BreakOnGraphicsError = true;\n")), ch54_break),
+    (["55-start-before"], "54", (), ch55_before),
+    (["55-start-after"], "55", (), ch55_after),
+    (["55-user-folder"], "55", (), ch55_user_folder),
 ]
 
 
@@ -477,8 +518,6 @@ def main():
         return 0
 
     home = out / "home"
-    # Debuggers and tests print where the code is. Show the reader's folder, not ours
-    os.environ["CXXFLAGS"] = f"-ffile-prefix-map={out / 'ch54'}={READER}"
     for names, chapter, changes, _ in SESSIONS:
         if not set(names) & set(only):
             continue
@@ -487,6 +526,8 @@ def main():
         tree = readers_tree(State(chapter), engine)
         for path, old, new in changes:
             Copy(tree).change(path, old, new)
+        # Debuggers and tests print where the code is. Show the reader's folder, not ours
+        os.environ["CXXFLAGS"] = f"-ffile-prefix-map={out / f'ch{chapter}'}={READER}"
         project = Path("/home/reader") / PROJECT
         if int(chapter) < 10:
             write_project(home / PROJECT, tree, engine)
@@ -501,9 +542,12 @@ def main():
                 if result != "ok" and names != ["54-tests-fail"]:  # that one has to fail
                     raise SystemExit(f"error: Chapter {chapter} does not build: {detail}")
         binds = ()
-        if chapter == "54":
+        if int(chapter) >= 54:
             (home / PROJECT).mkdir(parents=True, exist_ok=True)
             binds = ("--bind", str(project), str(READER))
+            for other in sorted(replay.outside(project).glob("*")):  # projects beside the repository
+                (home / PROJECT).with_name(other.name).mkdir(exist_ok=True)
+                binds += ("--bind", str(other), str(READER.with_name(other.name)))
         open_desktop(names, home, out, project, engine, binds=binds)
         for name in names:
             size = (out / "images" / f"{name}.png").stat().st_size / 1024

@@ -1749,9 +1749,9 @@ At this point, your engine has:
 
 The program still has to be started from its own folder, or it finds neither its shaders nor its textures. All settings are gone when you close the window.
 
-**Chapter 55: Project, Paths and Settings** solves both.
+**Chapter 55: Projects and Paths** solves the first problem, and finds a place for the settings of the chapter after it.
 
-> **Next:** Chapter 55: Project, Paths and Settings *(planned)*
+> **Next:** [Chapter 55: Projects and Paths](55_ProjectsAndPaths.md)
 
 > **Previous:** [Chapter 53: Systems Architecture](53_SystemsArchitecture.md)
 

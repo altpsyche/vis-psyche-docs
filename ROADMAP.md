@@ -19,11 +19,11 @@
 
 ## Current State
 
-At the end of Chapter 54, the engine contains:
+At the end of Chapter 55, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Camera, Input, Light, Material, Mesh, Model, Scene, Transform |
+| **Core** | Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
@@ -178,7 +178,8 @@ At the end of Chapter 54, the engine contains:
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 54 | Debug and Release Builds | `VP_DEBUG_BUILD`, debug context on request, error policy, exit code, log file, names in RenderDoc, first tests with doctest and CTest | Complete
-| 55 | Project, Paths and Settings | Project root, path resolution instead of the working directory, JSON settings file, quality settings, place of the log file | Planned
+| 55 | Projects and Paths | Project file, engine and project folders instead of the working directory and copied files, user folder for the log and the window places, a project outside of the repository | Complete
+| 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels for the effects, files that people edit by hand | Planned
 | 56 | Asset Manager | Asset IDs, handles, meshes and materials inside a glTF file, built-in meshes, shared materials, color space of a texture | Planned
 | 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
@@ -265,7 +266,7 @@ At the end of Chapter 54, the engine contains:
 |----|-------|--------|--------|
 | 91 | Visual Polish | Particles, atmosphere, anti-aliasing (FXAA), tuning | Planned
 | 92 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned
-| 93 | Distribution | Release builds, packaging | Planned
+| 93 | Distribution | Release builds, packaging, a paths file with relative paths (Ch 55) | Planned
 
 **Deliverable**: Complete, polished game on OpenGL.
 
@@ -314,14 +315,13 @@ At the end of Chapter 54, the engine contains:
 
 ## Gaps in the Finished Chapters
 
-Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses.
+Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory.
 
 | Gap | Where in the code | Closed in |
 |-----|-------------------|-----------|
 | Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
 | The cursor cannot be captured | `GLFWManager` | 64 |
 | A long frame gives one large time step | `Engine::Run()` | 63 |
-| Files are found only if the program starts in its own folder | All passes that load a shader | 55 |
 | Each object has its own copy of its material | `MeshRenderer` | 56 |
 | Every pass draws every object, also outside the view | Render paths, `ShadowPass`, `DepthNormalPrepass` | 62 |
 | Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
@@ -362,7 +362,7 @@ Left as they are: shadows of point lights, cascaded shadow maps, and converting 
 | XXI | NVRHI Integration | 100–107 | Planned |
 | XXII | Frame Architecture | 108–109 | Planned |
 
-**Total**: chapters 0–109, 42b and 42c, across 22 parts
+**Total**: chapters 0–109, 42b, 42c and 55b, across 22 parts
 
 ---
 

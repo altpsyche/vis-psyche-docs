@@ -60,6 +60,7 @@ chapters:
   - chapters/52_CoreComponents.md
   - chapters/53_SystemsArchitecture.md
   - chapters/54_DebugAndReleaseBuilds.md
+  - chapters/55_ProjectsAndPaths.md
 
 appendices:
   - chapters/A_Reference.md

@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 54, VizPsyche has:
+As of Chapter 55, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -13,14 +13,16 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
 - DLL architecture with proper exports
-- Logging system (spdlog wrapper), also into the file `VizPsyche.log` (Ch54)
+- Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
+- Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
+- Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54)
+- Tests for Transform and Scene with doctest and CTest (Ch54), and for Paths (Ch55)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -118,7 +120,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `VizEngine.h` | Single include for users |
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
-| `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54) |
+| `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55) |
 | `Application.h` | Base class with lifecycle methods |
 | `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54) |
 | `Log.h` | Logging macros and assertions, log file (Ch54) |
@@ -136,6 +138,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
+| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55) |
 
 ### Events
 
@@ -258,6 +261,12 @@ VizEngine (namespace)
 │   ├── IsMouseButtonPressed/Held/Released()
 │   ├── GetMousePosition(), GetMouseDelta()
 │   └── GetScrollDelta()
+│
+├── Paths (static) [Ch55]
+│   ├── Init(file) → error text, empty if all is well
+│   ├── Resolve(path), HasRoot(path)
+│   ├── GetUserFile(ending) → <user folder>/<program><ending>
+│   └── GetProjectName(), ToUtf8(path)
 │
 ├── Log (static)
 │   ├── Init(file) — without a name only the console [Ch54]
@@ -525,6 +534,9 @@ All OpenGL wrappers have `Bind()`/`Unbind()` to manage OpenGL's global state mac
 ### Errors (Ch54)
 A mistake of the caller is a `VP_CORE_ASSERT`, which exists only in debug builds. A missing or broken file is logged, and the program goes on. A constructor that cannot make a usable object throws.
 
+### An Owner for Every File (Ch55)
+The first folder of a path names the owner: `resources/` is the engine, `assets/` the project. Files that the program writes go to the folder of the user, through `Paths::GetUserFile()`. No code uses the working directory.
+
 ### Rule of 5
 Resource-owning classes delete copy operations and implement move semantics.
 
@@ -660,6 +672,8 @@ VERTEX Shader Error:
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
+| `must begin with resources/ or assets/` | The path has no owner (Ch55) |
+| No shader is found after the repository was moved | The paths file still has the old folder: delete `build` and run CMake again (Ch55) |
 
 ---
 
@@ -673,17 +687,15 @@ cd vis-psyche
 # Windows
 cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Debug
-cd build\bin\Debug
-.\Sandbox.exe
+build\bin\Debug\Sandbox.exe
 
 # Linux
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-cd build/bin
-./Sandbox
+./build/bin/Sandbox
 ```
 
-Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
+You can start the program from any folder. Its log is in `%APPDATA%\VizPsyche\Sandbox` on Windows and in `~/.local/share/VizPsyche/Sandbox` on Linux (Ch55).
 
 For a release build and the tests (Ch54):
 
@@ -759,6 +771,7 @@ ctest --test-dir build --output-on-failure
 | MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
 | Parent and child, world transforms, order of systems, glTF nodes | [53 Systems Architecture](53_SystemsArchitecture.md) |
 | Build types, assertions and errors, log file, debug context, names in RenderDoc, tests | [54 Debug and Release Builds](54_DebugAndReleaseBuilds.md) |
+| Paths, project file, folder of the user, projects outside of the repository | [55 Projects and Paths](55_ProjectsAndPaths.md) |
 
 ---
 

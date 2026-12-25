@@ -23,6 +23,7 @@ class State:
     changes: tuple = ()  # temporary changes: (path, old text, new text)
     setup: str = ""     # C++ that runs before every frame, for all pictures of this state
     build_type: str = "Debug"
+    project: str = ""   # take the pictures from this project beside the repository, such as "MyGame"
 
 
 @dataclass(frozen=True)
