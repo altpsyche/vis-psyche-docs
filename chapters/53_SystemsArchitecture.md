@@ -1872,7 +1872,7 @@ Our engine has grown. A frame consists of many passes, framebuffers and systems,
 
 **Chapter 54: Debug and Release Builds** gives the engine better tools for this.
 
-> **Next:** Chapter 54: Debug and Release Builds *(planned)*
+> **Next:** [Chapter 54: Debug and Release Builds](54_DebugAndReleaseBuilds.md)
 
 > **Previous:** [Chapter 52: Core Components](52_CoreComponents.md)
 

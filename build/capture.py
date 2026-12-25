@@ -293,7 +293,7 @@ def build_program(number, state, shots, out, engine, jobs):
     folder = out / f"ch{number}"
     book.write(folder)
     log = out / "logs" / f"ch{number}.log"
-    result, detail = replay.build(state.chapter, folder, log, jobs, False)
+    result, detail = replay.build(state.chapter, folder, log, jobs, False, state.build_type)
     print(f"Chapter {state.chapter} {state.until and 'before ' + state.until}: build {result} {detail}")
     if result != "ok":
         raise SystemExit(f"error: Chapter {state.chapter} does not build, see {log}")

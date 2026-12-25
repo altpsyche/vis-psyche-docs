@@ -23,6 +23,7 @@ from pathlib import Path
 import replay
 from capture import build_program, load_shots
 from shots.ch44 import LIGHT_BUFFER
+from shots.ch54 import FRAMES_54
 from terminal import Desktop, open_desktop
 
 # Name of the picture: the Shot with the same scene, and the size of the window
@@ -32,6 +33,9 @@ FRAMES = {
     "35-instanced-call": ("35-instancing", 1200, 800),
     "43-passes": ("43-scene-renderer", 1200, 960),
     "44-light-buffer": ("44-light-buffer", 1200, 640),
+    "54-events-before": ("54-events-before", 1200, 860),
+    "54-events-after": ("54-events-after", 1200, 860),
+    "54-resources": ("54-resources", 1200, 860),
 }
 
 
@@ -61,6 +65,10 @@ def inside(name, out, program):
     window = desk.find("qrenderdoc")
     desk.resize(window, width, height)
     time.sleep(2)
+    if name == "54-resources":  # the tab Inputs, which RenderDoc does not open by itself
+        corner = window.translate_coords(desk.display.screen().root, 0, 0)
+        desk.click(1027 - corner.x, 208 - corner.y, 1)
+        time.sleep(2)
     desk.save(window, name)
 
 
@@ -103,7 +111,7 @@ def main():
     if not args.renderdoc and not installed:
         parser.error("RenderDoc is not installed. Give its folder with --renderdoc")
     renderdoc = args.renderdoc.resolve() if args.renderdoc else Path(installed).resolve().parents[1]
-    shots = {shot.name: shot for shot in [*load_shots([]), LIGHT_BUFFER]}
+    shots = {shot.name: shot for shot in [*load_shots([]), LIGHT_BUFFER, *FRAMES_54]}
     home = out / "home"
     home.mkdir(exist_ok=True)
     for name in only:

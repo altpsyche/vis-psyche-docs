@@ -31,6 +31,7 @@ from shots.common import APPLICATION, SANDBOX, State
 
 TOOL = Path(__file__).resolve().parent
 PROJECT = "dev/VizPsyche"      # the project root of Chapter 1, in the home folder
+READER = Path("/home/reader") / PROJECT
 CELL_HEIGHT, PADDING = 24, 13  # of the terminal, in pixels
 WINDOW_WAIT = 20               # seconds
 
@@ -86,10 +87,12 @@ class Desktop:
 
     def click(self, x, y, button):
         self.xtest.fake_input(self.display, self.X.MotionNotify, x=x, y=y)
+        self.display.sync()
+        time.sleep(0.2)
         for event in (self.X.ButtonPress, self.X.ButtonRelease):
             self.xtest.fake_input(self.display, event, button)
             self.display.sync()
-            time.sleep(0.05)
+            time.sleep(0.1)
 
     def resize(self, window, width, height):
         window.configure(width=width, height=height)
@@ -147,12 +150,12 @@ class Terminal:
     def lines(self):
         return self.remote("get-text").rstrip("\n").split("\n")
 
-    def wait(self):
+    def wait(self, prompt="$"):
         """Wait until the prompt is back."""
         end = time.time() + 100
         while time.time() < end:
             time.sleep(0.3)
-            if self.lines()[-1].strip() == "$":
+            if self.lines()[-1].strip() == prompt:
                 return
         raise SystemExit("error: a command did not end:\n" + "\n".join(self.lines()))
 
@@ -299,6 +302,25 @@ def ch25(desk, project):
     terminal.save("25-log", first="KeyPressedEvent: 87")
 
 
+def ch54_tests(name):
+    def take(desk, project):
+        terminal = Terminal(desk, 100, 34, READER)
+        terminal.run("ctest --test-dir build --output-on-failure")
+        terminal.save(name, first="$ ctest", last="tests passed")
+    return take
+
+
+def ch54_break(desk, project):
+    terminal = Terminal(desk, 112, 36, READER / "build/bin")
+    terminal.type("gdb -q ./Sandbox")
+    terminal.wait("(gdb)")
+    terminal.type("run")
+    terminal.wait("(gdb)")
+    terminal.type("bt")
+    terminal.wait("(gdb)")
+    terminal.save("54-break", first="Program received")
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -320,6 +342,17 @@ SESSIONS = [
     (["25-log"], "25", (
         (SANDBOX, "VizEngine::EventDispatcher dispatcher(e);",
          'VP_TRACE("{}", e.ToString());\n\t\tVizEngine::EventDispatcher dispatcher(e);'),), ch25),
+    (["54-tests-pass"], "54", (), ch54_tests("54-tests-pass")),
+    (["54-tests-fail"], "54", (
+        ("VizEngine/src/VizEngine/Core/Scene.cpp",
+         "world.Matrix = m_Registry.get<WorldTransform>(parent).Matrix * world.Matrix;",
+         "world.Matrix = world.Matrix * m_Registry.get<WorldTransform>(parent).Matrix;"),),
+     ch54_tests("54-tests-fail")),
+    (["54-break"], "54", (
+        ("VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp", "\t\tm_LightManager->Collect(scene);\n",
+         "\t\tglEnable(GL_TRIANGLES);\n\t\tm_LightManager->Collect(scene);\n"),
+        (SANDBOX, "\tconfig.Height = 720;\n",
+         "\tconfig.Height = 720;\n\tconfig.BreakOnGraphicsError = true;\n")), ch54_break),
 ]
 
 
@@ -444,6 +477,8 @@ def main():
         return 0
 
     home = out / "home"
+    # Debuggers and tests print where the code is. Show the reader's folder, not ours
+    os.environ["CXXFLAGS"] = f"-ffile-prefix-map={out / 'ch54'}={READER}"
     for names, chapter, changes, _ in SESSIONS:
         if not set(names) & set(only):
             continue
@@ -462,10 +497,14 @@ def main():
                 book = replay.Replay(engine)
                 book.tree = tree
                 book.write(project)
-                result, detail = replay.build(chapter, project, out / "logs" / f"ch{chapter}.log", 4, False)
-                if result != "ok":
+                result, detail = replay.build(chapter, project, out / "logs" / f"ch{chapter}.log", 8, False)
+                if result != "ok" and names != ["54-tests-fail"]:  # that one has to fail
                     raise SystemExit(f"error: Chapter {chapter} does not build: {detail}")
-        open_desktop(names, home, out, project, engine)
+        binds = ()
+        if chapter == "54":
+            (home / PROJECT).mkdir(parents=True, exist_ok=True)
+            binds = ("--bind", str(project), str(READER))
+        open_desktop(names, home, out, project, engine, binds=binds)
         for name in names:
             size = (out / "images" / f"{name}.png").stat().st_size / 1024
             print(f"{out / 'images' / name}.png  {size:.0f} KB", flush=True)

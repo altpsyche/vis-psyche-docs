@@ -59,6 +59,7 @@ chapters:
   - chapters/51_ECSWithEnTT.md
   - chapters/52_CoreComponents.md
   - chapters/53_SystemsArchitecture.md
+  - chapters/54_DebugAndReleaseBuilds.md
 
 appendices:
   - chapters/A_Reference.md

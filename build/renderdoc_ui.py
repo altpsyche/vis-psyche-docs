@@ -53,6 +53,12 @@ def select(name, index=0):
     ui.SetEventID([], event, event, True)
 
 
+def group(name):
+    """The first draw call in the group with this name (Chapter 54)."""
+    marker = next(a for a in ui.CurRootActions() if a.GetName(ui.GetStructuredFile()) == name)
+    ui.SetEventID([], *[draws(marker.children, "glDraw")[0]] * 2, True)
+
+
 def hide(window):
     ui.AddDockWindow(window.Widget(), qrd.DockReference.NoArea, None)
 
@@ -77,6 +83,18 @@ def show(picture):
         view = ui.ViewBuffer(buffer.byteOffset, buffer.byteSize, buffer.resource, LIGHT)
         ui.AddDockWindow(view.Widget(), qrd.DockReference.AddTo, ui.GetTextureViewer().Widget())
         ui.RaiseDockWindow(view.Widget())
+    elif picture.startswith("54-"):
+        hide(ui.GetAPIInspector())
+        ui.ShowTextureViewer()
+        if picture == "54-events-before":  # SSAO is the first draw call after the light culling
+            culling = draws(ui.CurRootActions(), "glDispatchCompute")[0]
+            event = min(e for e in draws(ui.CurRootActions(), "glDraw") if e > culling)
+            ui.SetEventID([], event, event, True)
+        else:
+            group("SSAO" if picture == "54-events-after" else "Lighting")
+        if picture == "54-resources":  # opens the list of the inputs
+            ui.GetTextureViewer().ViewFollowedResource(
+                qrd.FollowType.ReadOnly, rd.ShaderStage.Fragment, 2, 0)
 
 
 try:

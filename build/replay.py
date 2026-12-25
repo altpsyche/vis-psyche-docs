@@ -568,7 +568,7 @@ class Replay:
                               Path(OFFLINE_REPOS[github[1]]) / source)
             else:
                 self.report(at, path, "failed", f"no offline copy of {url}")
-        elif name not in ("mkdir", "cd", "cmake", "git", "sudo", "cl") and not name.startswith("."):
+        elif name not in ("mkdir", "cd", "cmake", "ctest", "git", "sudo", "cl") and not name.startswith("."):
             self.report(at, "shell", "failed", f"unknown command: {line.strip()}")
 
     def move(self, at, source, target):
@@ -638,28 +638,32 @@ class Replay:
 # Build
 # =============================================================================
 
-def build(chapter, folder, log, jobs, discard):
-    """Configure and build one boundary. Returns (result, detail)."""
+def build(chapter, folder, log, jobs, discard, build_type="Debug"):
+    """Configure and build one boundary, and run its tests. Returns (result, detail)."""
     if chapter in NOT_BUILDABLE:
         return "skipped", NOT_BUILDABLE[chapter]
     if not (folder / "CMakeLists.txt").exists():
         return "skipped", "there is no CMakeLists.txt yet"
-    configure = ["cmake", "-S", str(folder), "-B", str(folder / "build"), "-DCMAKE_BUILD_TYPE=Debug"]
+    configure = ["cmake", "-S", str(folder), "-B", str(folder / "build"), f"-DCMAKE_BUILD_TYPE={build_type}"]
     if "GIT_SUBMODULE" in (folder / "CMakeLists.txt").read_text(encoding="utf-8"):
         # The tree has no .git folder, so CMake would skip the update anyway
         configure.append("-DGIT_SUBMODULE=OFF")
     if shutil.which("ccache"):
         configure += ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
     compile_ = ["cmake", "--build", str(folder / "build"), "--parallel", str(jobs)]
+    steps = [("configure", configure), ("build", compile_)]
+    if (folder / "Tests/CMakeLists.txt").exists():  # from Chapter 54 on
+        steps.append(("tests", ["ctest", "--test-dir", str(folder / "build"), "--output-on-failure",
+                                "--no-tests=error"]))
     started = time.monotonic()
     with open(log, "w", encoding="utf-8") as out:
-        for step, command in (("configure", configure), ("build", compile_)):
+        for step, command in steps:
             out.write("$ " + shlex.join(command) + "\n")
             out.flush()
             if subprocess.run(command, stdout=out, stderr=subprocess.STDOUT,
                               stdin=subprocess.DEVNULL).returncode:
                 text = log.read_text(encoding="utf-8", errors="replace")
-                errors = re.findall(r"^.*(?:\berror\b|CMake Error|undefined reference).*$", text, re.M)
+                errors = re.findall(r"^.*(?:\berror\b|ERROR:|CMake Error|undefined reference).*$", text, re.M)
                 return "FAILED", f"{step}, see {log}\n" + "\n".join(
                     "        " + e.replace(f"{folder}/", "").strip()[:180] for e in errors[:5])
     if discard:

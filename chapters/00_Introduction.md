@@ -17,7 +17,7 @@ This book takes you from an empty folder to a working engine capable of:
 
 ![The finished scene: flowers in a glass vase, a wicker cube, a yellow duck, a metal water bottle, a black pyramid with a copper pattern, a gold sphere and a small glowing orange lamp on a marble floor, with a tall glass pane in front of the duck](../images/00-finished-scene.png)
 
-This is the scene after Chapter 53, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
+This is the scene after Chapter 54, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
 
 ---
 
@@ -142,6 +142,7 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part XI** (Ch 36–42c) | PBR, image-based lighting, bloom, color grading, materials, cut-out and double-sided surfaces |
 | **Part XII** (Ch 43–50) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering, ambient occlusion, screen-space reflections, GPU timing |
 | **Part XIII** (Ch 51–53) | Entities with components instead of a list of objects, also for lights and the camera, connected as parent and child |
+| **Part XIV** (from Ch 54) | A debug and a release build, log file, names in RenderDoc, first tests |
 
 ### Architecture Evolution after Part VIII
 
@@ -276,6 +277,9 @@ Part XIII: Entity-Component System
 ├── Ch 51: ECS with EnTT
 ├── Ch 52: Core Components
 └── Ch 53: Systems Architecture
+
+Part XIV: Engine Infrastructure
+└── Ch 54: Debug and Release Builds
 
 Appendices
 └── A: Code Reference

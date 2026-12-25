@@ -22,6 +22,7 @@ class State:
     until: str = ""     # stop before this heading of the chapter, such as "## Step 7"
     changes: tuple = ()  # temporary changes: (path, old text, new text)
     setup: str = ""     # C++ that runs before every frame, for all pictures of this state
+    build_type: str = "Debug"
 
 
 @dataclass(frozen=True)

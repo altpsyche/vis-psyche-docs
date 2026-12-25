@@ -4,22 +4,23 @@
 
 ## What We've Built
 
-As of Chapter 53, VizPsyche has:
+As of Chapter 54, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Render Path, Lighting and SSAO are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
 This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, and **F3** opens the debug views.
 
 ### Core Systems
-- CMake build system (cross-platform ready)
+- CMake build system (cross-platform ready), a debug and a release build (Ch54)
 - DLL architecture with proper exports
-- Logging system (spdlog wrapper)
+- Logging system (spdlog wrapper), also into the file `VizPsyche.log` (Ch54)
 - Entry point abstraction
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
+- Tests for Transform and Scene with doctest and CTest (Ch54)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -29,9 +30,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Framebuffer — off-screen render-to-texture
 - Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46), scissor test (Ch50)
 - ShaderStorageBuffer — SSBO wrapper for arbitrary-length arrays in shaders (Ch44)
-- GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50)
+- GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50); also a debug group for RenderDoc (Ch54)
 - GLFWManager — window, context, event routing
-- ErrorHandling — OpenGL debug callback
+- ErrorHandling — OpenGL debug callback, can stop at the wrong call; names for OpenGL objects (Ch54)
 - CubemapUtils — equirectangular-to-cubemap, irradiance map, pre-filtered environment map, BRDF LUT generation
 - FullscreenQuad — NDC-space quad for post-processing passes
 
@@ -105,6 +106,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | stb_image | Image loading (LDR + HDR) | Ch11 |
 | tinygltf | glTF/GLB model loading | Ch18 |
 | EnTT | Entities and components | Ch51 |
+| doctest | Tests | Ch54 |
 
 ---
 
@@ -115,11 +117,11 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `VizEngine.h` | Single include for users |
-| `Core.h` | Export macros, platform detection |
-| `EntryPoint.h` | Defines `main()`, calls `CreateApplication` |
+| `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
+| `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54) |
 | `Application.h` | Base class with lifecycle methods |
-| `Engine.h` | Engine singleton, game loop, subsystem access |
-| `Log.h` | Logging macros |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54) |
+| `Log.h` | Logging macros and assertions, log file (Ch54) |
 
 ### Core
 
@@ -153,14 +155,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
 | `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47) |
-| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30) |
+| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
-| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47) |
+| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
-| `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) |
+| `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
-| `OpenGL/ErrorHandling.h` | OpenGL debug output callback |
+| `OpenGL/ErrorHandling.h` | OpenGL debug output callback; SetLabel() (Ch54) |
 | `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
 | `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch30); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
 | `OpenGL/FullscreenQuad.h` | NDC-space quad for post-processing passes (Ch39) |
@@ -235,10 +237,11 @@ VizEngine (namespace)
 │
 ├── Engine (singleton)
 │   ├── Get() → singleton access
-│   ├── Run() → main game loop
+│   ├── Run() → main game loop, false after a failure [Ch54]
 │   ├── Quit() → request shutdown
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetDeltaTime()
+│   ├── HasDebugContext() [Ch54]
 │   └── OnEvent() → routes to Application
 │
 ├── Application (base class)
@@ -257,7 +260,7 @@ VizEngine (namespace)
 │   └── GetScrollDelta()
 │
 ├── Log (static)
-│   ├── Init()
+│   ├── Init(file) — without a name only the console [Ch54]
 │   ├── SetCoreLogLevel(), SetClientLogLevel()
 │   ├── GetCoreLogger(), GetClientLogger()
 │
@@ -340,7 +343,7 @@ VizEngine (namespace)
 │   ├── Texture3D: CreateNeutralLUT() [static], Bind(slot), Unbind() [Ch41 — 3D color grading LUT]
 │   ├── Framebuffer: Bind(), Unbind(), AttachColorTexture(),
 │   │     AttachDepthTexture(), AttachDepthStencilTexture(),
-│   │     SetDrawBuffers() [Ch47], IsComplete()
+│   │     SetDrawBuffers() [Ch47], IsComplete(), SetName() [Ch54]
 │   ├── Renderer: Clear(), ClearColor() [Ch45], Draw(), DrawInstanced(), SetViewport(),
 │   │     PushViewport(), PopViewport() [Ch29],
 │   │     SetDepthFunc(), SetDepthMask(), SetColorMask() [Ch32],
@@ -353,7 +356,8 @@ VizEngine (namespace)
 │   │     Reserve(size) [Ch46]
 │   ├── GLFWManager: PollEvents(), SwapBuffers(), WindowShouldClose(),
 │   │     SetEventCallback(), GetWidth(), GetHeight(), GetWindow()
-│   ├── ErrorHandling (namespace): HandleErrors() → enables debug output, logs messages
+│   ├── ErrorHandling (namespace): HandleErrors(breakOnError) → enables debug output, logs messages,
+│   │     SetLabel(type, id, name) [Ch54]
 │   ├── CubemapUtils: EquirectangularToCubemap() [Ch30], GenerateIrradianceMap(),
 │   │     GeneratePrefilteredMap(), GenerateBRDFLUT() [Ch38]
 │   └── FullscreenQuad: Render() [Ch39 — NDC quad for post-process]
@@ -489,7 +493,8 @@ VizEngine (namespace)
 │   └── OnEvent(), WantsKeyboard(), WantsMouse() [Ch26]
 │
 └── ErrorHandling (namespace)
-    └── HandleErrors() → enables debug output and sets the OpenGL debug callback
+    ├── HandleErrors(breakOnError) → enables debug output and sets the OpenGL debug callback
+    └── SetLabel(type, id, name) [Ch54] — the name that RenderDoc shows
 ```
 
 ---
@@ -516,6 +521,9 @@ An entity is an `entt::entity`, a number with a version. Components are plain st
 
 ### State Machine Wrapper
 All OpenGL wrappers have `Bind()`/`Unbind()` to manage OpenGL's global state machine.
+
+### Errors (Ch54)
+A mistake of the caller is a `VP_CORE_ASSERT`, which exists only in debug builds. A missing or broken file is logged, and the program goes on. A constructor that cannot make a usable object throws.
 
 ### Rule of 5
 Resource-owning classes delete copy operations and implement move semantics.
@@ -651,6 +659,7 @@ VERTEX Shader Error:
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
+| Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
 
 ---
 
@@ -675,6 +684,19 @@ cd build/bin
 ```
 
 Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
+
+For a release build and the tests (Ch54):
+
+```bash
+# Windows
+cmake --build build --config Release
+ctest --test-dir build -C Debug --output-on-failure
+
+# Linux
+cmake -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build --output-on-failure
+```
 
 ---
 
@@ -736,6 +758,7 @@ Run the program from its own folder, because it looks for `resources` and `asset
 | EnTT, entities, components, views, handles | [51 ECS with EnTT](51_ECSWithEnTT.md) |
 | MeshRenderer, Instances, CameraLens, Disabled, lights and camera as entities | [52 Core Components](52_CoreComponents.md) |
 | Parent and child, world transforms, order of systems, glTF nodes | [53 Systems Architecture](53_SystemsArchitecture.md) |
+| Build types, assertions and errors, log file, debug context, names in RenderDoc, tests | [54 Debug and Release Builds](54_DebugAndReleaseBuilds.md) |
 
 ---
 

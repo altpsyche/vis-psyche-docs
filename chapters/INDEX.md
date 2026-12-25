@@ -88,6 +88,9 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 52: Core Components](52_CoreComponents.md)
 - [Chapter 53: Systems Architecture](53_SystemsArchitecture.md)
 
+### Part XIV: Engine Infrastructure
+- [Chapter 54: Debug and Release Builds](54_DebugAndReleaseBuilds.md)
+
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
 
@@ -103,6 +106,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 | 16 | Dear ImGui (v1.92.8) | Git submodule |
 | 18 | tinygltf (v2.9.7) | Git submodule |
 | 51 | EnTT (v4.0.0) | Git submodule |
+| 54 | doctest (v2.5.3) | Git submodule |
 
 ---
 

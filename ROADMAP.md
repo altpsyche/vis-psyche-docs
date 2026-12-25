@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 53, the engine contains:
+At the end of Chapter 54, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -28,6 +28,7 @@ At the end of Chapter 53, the engine contains:
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
+| **Tests** | Transform and Scene (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
@@ -172,19 +173,19 @@ At the end of Chapter 53, the engine contains:
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 
-**Part XIV: Engine Infrastructure** (Not Started)
+**Part XIV: Engine Infrastructure** (In Progress)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 54 | Debug and Release Builds | `VP_DEBUG`, debug context only in debug builds, error policy, log file, GPU labels, CPU timers in the overlay, first tests with CTest | Planned
-| 55 | Project, Paths and Settings | Project root, path resolution instead of the working directory, JSON settings file, quality settings | Planned
+| 54 | Debug and Release Builds | `VP_DEBUG_BUILD`, debug context on request, error policy, exit code, log file, names in RenderDoc, first tests with doctest and CTest | Complete
+| 55 | Project, Paths and Settings | Project root, path resolution instead of the working directory, JSON settings file, quality settings, place of the log file | Planned
 | 56 | Asset Manager | Asset IDs, handles, meshes and materials inside a glTF file, built-in meshes, shared materials, color space of a texture | Planned
 | 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
-| 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects | Planned
+| 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects, CPU timers in the overlay | Planned
 | 63 | Time | Limit for long frames, pause, time scale, fixed time step | Planned
 | 64 | Input Actions | Named actions, one place that blocks them while the UI uses the input (so far each caller asks, Ch 26), captured cursor, Escape belongs to the application, gamepad | Planned
 | 65 | Scene Runtime | The engine owns the active scene and the order of systems, start and stop, switching scenes | Planned
@@ -320,8 +321,6 @@ Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a pla
 | Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
 | The cursor cannot be captured | `GLFWManager` | 64 |
 | A long frame gives one large time step | `Engine::Run()` | 63 |
-| Release builds also use the debug context and synchronous debug output | `GLFWManager`, `ErrorHandling` | 54 |
-| No tests | CMake files | 54 |
 | Files are found only if the program starts in its own folder | All passes that load a shader | 55 |
 | Each object has its own copy of its material | `MeshRenderer` | 56 |
 | Every pass draws every object, also outside the view | Render paths, `ShadowPass`, `DepthNormalPrepass` | 62 |
@@ -353,7 +352,7 @@ Left as they are: shadows of point lights, cascaded shadow maps, and converting 
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
-| XIV | Engine Infrastructure | 54–67 | Planned |
+| XIV | Engine Infrastructure | 54–67 | In Progress |
 | XV | Physics | 68–72 | Planned |
 | XVI | Runtime Systems | 73–80 | Planned |
 | XVII | Editor | 81–86 | Planned |
