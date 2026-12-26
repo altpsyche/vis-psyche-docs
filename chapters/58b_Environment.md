@@ -2075,7 +2075,7 @@ A photo of a sky has one sun, in one place, at one time of day. If we turn our d
 
 **Chapter 58c: Sky and Atmosphere** calculates the sky from the direction of the sun, and gives it a style that you can change.
 
-> **Next:** Chapter 58c: Sky and Atmosphere *(planned)*
+> **Next:** [Chapter 58c: Sky and Atmosphere](58c_SkyAndAtmosphere.md)
 
 > **Previous:** [Chapter 58: Component Registry](58_ComponentRegistry.md)
 

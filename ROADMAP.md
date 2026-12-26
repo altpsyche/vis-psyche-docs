@@ -19,18 +19,18 @@
 
 ## Current State
 
-At the end of Chapter 58b, the engine contains:
+At the end of Chapter 58c, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files and the component registry (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry and the light of the sun (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere |
 
 ---
 
@@ -183,7 +183,7 @@ At the end of Chapter 58b, the engine contains:
 | 57 | Hot Reload | Shaders, textures and materials reload when their file changes, the old version stays if the new one has an error, shaders keep their uniforms, errors with the right file and line | Complete
 | 58 | Component Registry | Name and fields per component type, inspector generated from them, adding and removing, duplicating an entity, one component as JSON and back | Complete
 | 58b | Environment | Sky, image-based light, exposure, bloom and color grading as components, a sky as an asset, fields for colors and choices | Complete
-| 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Planned
+| 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Complete
 | 58d | Day and Night | Turning sun, stars, moon, moonlight | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, an entity as a field type, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
@@ -202,8 +202,7 @@ At the end of Chapter 58b, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 58c**: a `Sky` is a shared asset that nobody changes (Ch 58b). A calculated sky changes with the sun, so it needs an owner of its own.
-- **Ch 58d**: the shadow map covers a fixed box (until Ch 81), and a low sun makes long shadows.
+- **Ch 58d**: a change of the sun costs about 2 ms on a fast GPU (Ch 58c), and a turning sun changes in every frame. On a small GPU, the work may have to be spread over several frames. The shadow map covers a fixed box (until Ch 81), and a low sun makes long shadows.
 - **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
 - **Ch 59**: `ToJson()` and `FromJson()` (Ch 58) handle the components of one entity. A component in a file that nobody has registered would be lost by loading and saving.
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.

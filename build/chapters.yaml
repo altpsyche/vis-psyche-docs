@@ -67,6 +67,7 @@ chapters:
   - chapters/57_HotReload.md
   - chapters/58_ComponentRegistry.md
   - chapters/58b_Environment.md
+  - chapters/58c_SkyAndAtmosphere.md
 
 appendices:
   - chapters/A_Reference.md

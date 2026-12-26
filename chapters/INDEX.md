@@ -97,6 +97,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 57: Hot Reload](57_HotReload.md)
 - [Chapter 58: Component Registry](58_ComponentRegistry.md)
 - [Chapter 58b: Environment](58b_Environment.md)
+- [Chapter 58c: Sky and Atmosphere](58c_SkyAndAtmosphere.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
