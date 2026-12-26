@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 57, the engine contains:
+At the end of Chapter 58, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Camera, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
+| **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
-| **GUI** | UIManager (Dear ImGui) |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files and watched files (doctest, CTest) |
+| **GUI** | UIManager (Dear ImGui), Inspector |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files and the component registry (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
@@ -181,8 +181,8 @@ At the end of Chapter 57, the engine contains:
 | 56 | Asset Manager | Paths as asset IDs, meshes and textures inside a glTF file, built-in meshes, one shared object for all users, pink texture for a missing file, freeing what nobody uses | Complete
 | 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Complete
 | 57 | Hot Reload | Shaders, textures and materials reload when their file changes, the old version stays if the new one has an error, shaders keep their uniforms, errors with the right file and line | Complete
-| 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
-| 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
+| 58 | Component Registry | Name and fields per component type, inspector generated from them, adding and removing, duplicating an entity, one component as JSON and back | Complete
+| 59 | Scene Files | Entity IDs, references between entities and to assets, an entity as a field type, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
 | 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects, CPU timers in the overlay | Planned
@@ -198,6 +198,9 @@ At the end of Chapter 57, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
+- **Ch 59**: `ToJson()` and `FromJson()` (Ch 58) handle the components of one entity. A component in a file that nobody has registered would be lost by loading and saving.
+- **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
+- **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -212,7 +215,7 @@ At the end of Chapter 57, the engine contains:
 | 67 | Editor Architecture | EditorApp, docking, play mode on a copy of the scene | Planned
 | 68 | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building and loading its game code | Planned
 | 69 | Scene Hierarchy | Entity tree, selection, parenting | Planned
-| 70 | Inspector and Properties | Component editing, add/remove | Planned
+| 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities | Planned
 | 71 | Viewport and Gizmos | Framebuffer viewport, picking an object by its bounds (Ch 62), transform handles | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
 | 73 | Undo System | Command pattern, history, macros | Planned
@@ -225,8 +228,10 @@ At the end of Chapter 57, the engine contains:
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
+- **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files and material files too.
+- **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change.
 
 > **Why Before Physics?** From Ch 72 on, a project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
@@ -255,6 +260,7 @@ At the end of Chapter 57, the engine contains:
 | 81 | Fitting the Sun Shadow | The box of the sun's shadow map follows the view instead of the world origin | Planned
 | 82 | Transform Animation | glTF node animation, keyframes, tweens for doors, stamps and papers | Planned
 | 83 | Shader Variants | Defines per variant, one lit shader for single and instanced objects, PBR for instanced objects | Planned
+| 83b | Shader Materials | The shader declares its parameters, a material is a shader with values, inspector and material file come from the shader, one surface function for all passes | Planned
 | 84 | Skeletal Animation | glTF skins, joint matrices, skinning in every pass that draws meshes, blending two clips | Planned
 | 85 | 2D Drawing and Text | Font atlas, batch of quads, text on the screen and into a texture | Planned
 | 86 | Game UI | HUD, menus, buttons, prompts, input from mouse and gamepad | Planned
@@ -268,6 +274,7 @@ At the end of Chapter 57, the engine contains:
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
+- **Ch 83b**: the format of the `.material` files (Ch 56b) changes, and the material controls of the Sandbox, still written by hand after Ch 58, go away. `DrawField()` can show the parameters.
 
 **Deliverable**: Complete engine with physics, animation, game UI and audio, all of it usable in the editor.
 
@@ -385,7 +392,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | NVRHI Integration | 101–108 | Planned |
 | XXII | Frame Architecture | 109–110 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c, 55b and 56b, across 22 parts
+**Total**: chapters 0–110, 42b, 42c, 55b, 56b and 83b, across 22 parts
 
 ---
 

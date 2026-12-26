@@ -65,6 +65,7 @@ chapters:
   - chapters/56_AssetManager.md
   - chapters/56b_SharedMaterials.md
   - chapters/57_HotReload.md
+  - chapters/58_ComponentRegistry.md
 
 appendices:
   - chapters/A_Reference.md

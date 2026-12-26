@@ -398,6 +398,12 @@ def ch57_log(desk, project):
     terminal.wait()
 
 
+def ch58_json(desk, project):
+    terminal = Terminal(desk, 80, 34, READER)
+    run_and_close(desk, terminal, "./build/bin/Sandbox | grep -A 28 '^{'", "Sandbox - VizPsyche")
+    terminal.save("58-json")
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -438,6 +444,11 @@ SESSIONS = [
         (SANDBOX, "\t\tauto bottleModel = ", '\t\tauto second = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/'
          'WaterBottle/glTF-Binary/WaterBottle.glb");\n\t\tauto bottleModel = '),), ch56_twice),
     (["57-log"], "57", (), ch57_log),
+    (["58-json"], "58", (
+        (SANDBOX, """(pyramidEntity).Surface = GetMaterial("damask");
+""", """(pyramidEntity).Surface = GetMaterial("damask");
+		VP_INFO("\\n{}", VizEngine::ToJson(registry, pyramidEntity));
+"""),), ch58_json),
 ]
 
 

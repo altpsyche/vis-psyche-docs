@@ -95,6 +95,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 56: Asset Manager](56_AssetManager.md)
 - [Chapter 56b: Shared Materials](56b_SharedMaterials.md)
 - [Chapter 57: Hot Reload](57_HotReload.md)
+- [Chapter 58: Component Registry](58_ComponentRegistry.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

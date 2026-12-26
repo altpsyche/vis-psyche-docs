@@ -1270,7 +1270,7 @@ We can change files while the program runs. The scene itself is still C++ code. 
 
 **Chapter 58: Component Registry** gives each type of component a name and a list of its fields. With that, one piece of code can show, save, load and copy all of them.
 
-> **Next:** Chapter 58: Component Registry *(planned)*
+> **Next:** [Chapter 58: Component Registry](58_ComponentRegistry.md)
 
 > **Previous:** [Chapter 56b: Shared Materials](56b_SharedMaterials.md)
 

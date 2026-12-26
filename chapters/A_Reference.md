@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 57, VizPsyche has:
+As of Chapter 58, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -18,6 +18,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b)
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
+- Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -25,7 +26,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b) and watched files (Ch57)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -45,7 +46,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Camera — view/projection matrices, FPS-style movement helpers; follows the world matrix of its entity (Ch53)
 - Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
-- Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53)
+- Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53); copies an entity with everything below it (Ch58)
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
@@ -96,6 +97,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### GUI
 - UIManager — Dear ImGui integration (begin/end frame, window management), sections and an overlay (Ch50)
+- Inspector — shows, adds and removes every registered component of an entity (Ch58)
 
 ---
 
@@ -135,7 +137,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
@@ -146,6 +148,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
+| `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58) |
+| `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 
 ### Events
 
@@ -205,7 +209,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 | File | Purpose |
 |------|---------|
-| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50); ErrorText() (Ch57) |
+| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50); ErrorText() (Ch57); DragFloat(), DragInt(), InputText(), InputID() (Ch58) |
+| `GUI/Inspector.h` | DrawInspector() for an entity, DrawField() for one value (Ch58) |
 
 ### Resources (shaders)
 
@@ -286,6 +291,17 @@ VizEngine (namespace)
 │   ├── ReloadChanged(), GetBrokenFiles() [Ch57]
 │   └── RemoveUnused(), Clear()
 │
+├── ComponentRegistry (static) [Ch58]
+│   ├── Register<T>(name) → ComponentBuilder: Field(), Degrees(), Hidden(),
+│   │     NotInInspector(), NotRemovable(), NotSaved()
+│   ├── Ignore<T>() → for results of systems, never copied or saved
+│   ├── GetAll(), Find(name) → ComponentType: Name, ID, Fields, Has, Find, Add, Remove, Copy
+│   └── WarnAboutUnknown(registry, entity)
+│
+│   Functions that use it
+│   ├── DrawInspector(uiManager, registry, entity), DrawField(uiManager, field, value)
+│   └── ToJson(registry, entity), FromJson(text, registry, entity)
+│
 ├── Log (static)
 │   ├── Init(file) — without a name only the console [Ch54]
 │   ├── SetCoreLogLevel(), SetClientLogLevel()
@@ -320,6 +336,7 @@ VizEngine (namespace)
 │   ├── GetCamera(entity, aspectRatio) → Camera [Ch52]
 │   ├── Add(model, name) → entt::entity [Ch53] — all nodes below one new entity
 │   ├── SetParent(child, parent, keepWorld), GetParent(), GetChildren(), IsBelow() [Ch53]
+│   ├── Duplicate(entity) → entt::entity [Ch58] — with everything below it, same meshes and materials
 │   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
