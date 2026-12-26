@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 59, VizPsyche has:
+As of Chapter 60, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -20,6 +20,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
+- Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -27,7 +28,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), and scene files (Ch59)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), and prefabs (Ch60)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -48,7 +49,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53); copies an entity with everything below it (Ch58)
-- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d). Identity, Transient and UnknownComponents: for scene files (Ch59)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d). Identity, Transient and UnknownComponents: for scene files (Ch59). PrefabCopy and PrefabPart: what comes from a prefab (Ch60)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
 - Input — static keyboard, mouse, scroll polling
@@ -140,22 +141,23 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59) |
-| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
-| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b) |
+| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
 | `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
-| `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59) |
+| `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
-| `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59) |
+| `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60) |
+| `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
 ### Events
 
@@ -301,6 +303,7 @@ VizEngine (namespace)
 │   ├── GetTexture(id, use) → pink if missing; use: TextureUse::Color or Data [Ch56b]
 │   ├── GetMaterial(id) → pink if missing, SaveMaterial(material, path) [Ch56b]
 │   ├── GetSky(id) → pink if missing, nullptr for an empty text [Ch58b]
+│   ├── GetPrefab(path) → marked as missing if there is no file, LoadPrefab(path) reads it again [Ch60]
 │   ├── FindID(mesh), FindID(material), FindID(texture), FindID(sky), CleanID(id)
 │   ├── GetList() → ID and number of users of each asset
 │   ├── ReloadChanged(), GetBrokenFiles() [Ch57]
@@ -355,6 +358,8 @@ VizEngine (namespace)
 │   ├── GetID(entity) → UUID, Find(id), CreateWithID(id), GetRoots() [Ch59]
 │   ├── GetActiveCamera(), SetActiveCamera(entity) [Ch59]
 │   ├── SaveScene(file, scene), LoadScene(file, scene) — free functions in SceneFile.h [Ch59]
+│   ├── GetPrefabRoot(entity) → root of its copy, or entt::null [Ch60]
+│   ├── SaveAsPrefab(scene, entity, path), AddPrefab(scene, path), UnpackPrefab(scene, root) — in Prefab.h [Ch60]
 │   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
@@ -751,6 +756,9 @@ VERTEX Shader Error:
 | The sun is dark or has an unexpected color | The entity with the Environment has an Atmosphere. It takes from the sun what the air scatters (Ch58c) |
 | Changing the direction of the sun has no effect | `UseTime` of the Atmosphere is on, so the hour decides (Ch58d) |
 | An object is a pink cube | Its mesh is missing. The ID is in red in the **Settings** window (Ch59) |
+| **Save Scene** does nothing | The file of a prefab is missing. The log names it (Ch60) |
+| A change of an entity is gone after loading | It is a part of a prefab copy. Change the prefab, or unpack the copy (Ch60) |
+| `SetParent()` returns false for a part | It cannot leave its copy. Unpack first (Ch60) |
 | A handle is invalid after loading a scene | Keep the ID from `Scene::GetID()`, and use `Scene::Find()` (Ch59) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
@@ -869,6 +877,7 @@ ctest --test-dir build --output-on-failure
 | Scattering, computed sky, lookup tables, fast maps for IBL, dithering | [58c Sky and Atmosphere](58c_SkyAndAtmosphere.md) |
 | Time of day, path of the sun, spreading work over frames, stars, moonlight | [58d Day and Night](58d_DayAndNight.md) |
 | UUIDs, references between entities, saving and loading a scene, missing meshes | [59 Scene Files](59_SceneFiles.md) |
+| Prefabs, links with own values, computed IDs, unpacking | [60 Prefabs](60_Prefabs.md) |
 
 ---
 

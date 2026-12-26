@@ -100,6 +100,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 58c: Sky and Atmosphere](58c_SkyAndAtmosphere.md)
 - [Chapter 58d: Day and Night](58d_DayAndNight.md)
 - [Chapter 59: Scene Files](59_SceneFiles.md)
+- [Chapter 60: Prefabs](60_Prefabs.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

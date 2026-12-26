@@ -70,6 +70,7 @@ chapters:
   - chapters/58c_SkyAndAtmosphere.md
   - chapters/58d_DayAndNight.md
   - chapters/59_SceneFiles.md
+  - chapters/60_Prefabs.md
 
 appendices:
   - chapters/A_Reference.md

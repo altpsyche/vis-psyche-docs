@@ -2541,10 +2541,10 @@ Your file is as good as ours. The only difference is in the IDs. If you want to 
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/a9e30f94d24efe88b8b4a92b1841d0869253230d/VizEngine/assets/scenes/sandbox.scene
 
 # Linux
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/scenes/sandbox.scene
+curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/a9e30f94d24efe88b8b4a92b1841d0869253230d/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---
@@ -2644,7 +2644,7 @@ A scene file contains a whole scene. But a lamp with its pivot and its light is 
 
 **Chapter 60: Prefabs** saves a branch of the scene as a file, and adds copies of it.
 
-> **Next:** Chapter 60: Prefabs *(planned)*
+> **Next:** [Chapter 60: Prefabs](60_Prefabs.md)
 
 > **Previous:** [Chapter 58d: Day and Night](58d_DayAndNight.md)
 

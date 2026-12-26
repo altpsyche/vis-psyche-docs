@@ -574,6 +574,13 @@ class Replay:
                 braces = re.search(r"\{(.*)\}", github[3])
                 for part in braces[1].split(",") if braces else [""]:
                     source = github[3].replace(braces[0], part) if braces else github[3]
+                    # A commit of our own repository: a later chapter has changed this text file
+                    old = self.git("show", f"{github[2]}:{source}") if not OFFLINE_REPOS[github[1]] and \
+                        re.fullmatch(r"[0-9a-f]{40}", github[2]) else ""
+                    if old:
+                        self.put(path, old.split("\n"))
+                        self.report(at, path, "exact")
+                        continue
                     self.take(at, path.replace("#1", part),
                               Path(OFFLINE_REPOS[github[1]]) / source)
             else:
