@@ -15,9 +15,9 @@ This book takes you from an empty folder to a working engine capable of:
 - Interactive camera controls
 - Real-time debug UI
 
-![The finished scene: flowers in a glass vase, a wicker cube, a yellow duck, a metal water bottle, a black pyramid with a copper pattern, a gold sphere and a small glowing orange lamp on a marble floor, with a tall glass pane in front of the duck](../images/00-finished-scene.png)
+![The finished scene in the evening sun: flowers in a glass vase, a wicker cube, a metal water bottle, a black pyramid with a copper pattern, a gold sphere, a small glowing lamp and a yellow duck that looks at it, on a marble floor below a tall glass pane](../images/00-finished-scene.png)
 
-This is the scene after Chapter 57, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
+This is the scene after Chapter 59, drawn by the engine you will write. You can see most of the topics of the book in it: the computed sky with its sun, the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
 
 ---
 
