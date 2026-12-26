@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 60b, VizPsyche has:
+As of Chapter 61, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, and **F3** opens the debug views.
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, and **F6** shows the range of all lights and the view of all cameras.
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -28,7 +28,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), and prefabs (Ch60, Ch60b)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), and the shapes of debug drawing (Ch61)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -84,7 +84,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing. Can compare two paths in one window (Ch50)
+- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
@@ -94,6 +94,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - SSAOEffect — screen-space ambient occlusion with a bilateral blur; the render paths run it before their lighting (Ch48)
 - SSREffect — screen-space reflections from depth, normals and the color of the last frame; replaces the environment map where it finds something (Ch49)
 - PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen; its values come from the scene (Ch58b)
+- DebugDraw — lines, boxes, spheres and views from anywhere in the program, for one frame (Ch61)
+- DebugLinePass — draws them after the tone mapping, some pixels wide, and weaker behind objects (Ch61)
+- EntityShapes — range of a light, view of a camera, sun and its shadow map, axes of an entity without a mesh (Ch61)
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
 - PrepassOutput — depth + normal textures from DepthNormalPrepass (struct from Ch43, filled since Ch45)
@@ -207,12 +210,15 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50); takes a PostProcessing (Ch58b) |
+| `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61) |
+| `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw into the window (Ch61) |
+| `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
 ### GUI
@@ -491,6 +497,7 @@ VizEngine (namespace)
 │   │   ├── SetComparePath(type), GetComparePathType(), GetComparePathName() [Ch50]
 │   │   ├── SetCompareSSAO(), SetCompareSSR(), SetSeam() and their getters [Ch50]
 │   │   ├── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
+│   │   ├── GetDebugLines() → DebugLinePass* [Ch61]
 │   │   └── SetSelectedObject(entity) [Ch51] — entt::null = none
 │   │
 │   ├── RenderPath (abstract)
@@ -513,6 +520,7 @@ VizEngine (namespace)
 │   │   ├── ShadowPass(resolution = 2048)
 │   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
 │   │   ├── IsValid(), GetResolution(), GetShadowMap(), SetResolution() [Ch55b]
+│   │   └── GetLastResult() → const ShadowData& [Ch61]
 │   │
 │   ├── SSAOEffect [Ch48]
 │   │   ├── SSAOEffect(width, height), MaxSamples = 64
@@ -538,6 +546,17 @@ VizEngine (namespace)
 │   │   ├── AddPointLight(position, light), ClearPointLights(), GetPointLightCount()
 │   │   ├── SetDirectionalLight(), ClearDirectionalLight(), GetDirectionalLight(), HasDirectionalLight()
 │   │   └── Upload(), Bind(bindingPoint = 0)
+│   │
+│   ├── DebugDraw [Ch61] — all static
+│   │   ├── Line(from, to, color), Arrow(from, to, color), Box(matrix, color)
+│   │   ├── Sphere(center, radius, color), Frustum(viewProjection, color), Axes(matrix, length = 1)
+│   │   └── GetLines(), Clear() — once per frame, by the Engine
+│   │
+│   ├── DrawEntityShapes(scene, selected, all, aspectRatio, renderer) [Ch61]
+│   │
+│   ├── DebugLinePass [Ch61]
+│   │   ├── Render(camera, renderer, depth) — into the bound framebuffer
+│   │   └── IsValid(), Set/Get: Width, HiddenOpacity
 │   │
 │   └── PostProcessPipeline
 │       ├── PostProcessPipeline(width, height)
@@ -651,6 +670,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | SSREffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| DebugLinePass | SceneRenderer | `unique_ptr` (Ch61) | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | SceneRenderer | SandboxApp | `unique_ptr` | Until SandboxApp destroyed |
@@ -737,7 +757,7 @@ VERTEX Shader Error:
 ### Shadow Artifacts
 - **Peter Panning** — bias too high; reduce the bias in `CalculateShadow()` or the polygon offset in `ShadowPass`
 - **Shadow Acne** — bias too low; increase one of them slightly
-- **Hard cutoff** — object outside the light frustum; increase `orthoSize` in `ShadowPass::ComputeLightSpaceMatrix()`
+- **Hard cutoff** — object outside the light frustum. Select the sun to see its box (Ch61); increase `orthoSize` in `ShadowPass::ComputeLightSpaceMatrix()`
 
 ### HDR / Post-Processing
 - **Overexposed scene** — reduce `Exposure` in the component PostProcessing (Ch58b)
@@ -765,6 +785,7 @@ VERTEX Shader Error:
 | A handle is invalid after loading a scene | Keep the ID from `Scene::GetID()`, and use `Scene::Find()` (Ch59) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
+| A debug line is visible for one moment only | It exists for one frame. Draw it in every `OnUpdate()` (Ch61) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
 | `must begin with resources/ or assets/` | The path has no owner (Ch55) |
@@ -882,6 +903,7 @@ ctest --test-dir build --output-on-failure
 | UUIDs, references between entities, saving and loading a scene, missing meshes | [59 Scene Files](59_SceneFiles.md) |
 | Prefabs, links with own values, computed IDs, unpacking | [60 Prefabs](60_Prefabs.md) |
 | Updating entities in place, Apply and Revert, prefabs inside prefabs | [60b Editing Prefabs](60b_EditingPrefabs.md) |
+| Debug lines and shapes, view frustum, wide lines, depth comparison in a shader | [61 Debug Drawing](61_DebugDrawing.md) |
 
 ---
 

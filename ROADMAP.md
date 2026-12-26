@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 60b, the engine contains:
+At the end of Chapter 61, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, Settings, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, and prefabs (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, and debug shapes (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart |
 
@@ -184,7 +184,7 @@ At the end of Chapter 60b, the engine contains:
 | 59 | Scene Files | UUIDs, references between entities, an entity as a field type, pink cube for a missing mesh, materials inside a scene, unknown components, save and load, round-trip test | Complete
 | 60 | Prefabs | A branch of the scene as a file, copies that are links, computed IDs, own values at the root, Duplicate and Unpack, missing prefabs | Complete
 | 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Complete
-| 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
+| 61 | Debug Drawing | Lines, boxes and spheres for one frame, wide lines after the tone mapping, weaker behind objects, shapes of lights, cameras and the shadow map | Complete
 | 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects, CPU timers in the overlay | Planned
 | 63 | Time | Limit for long frames, pause, time scale, fixed time step | Planned
 | 64 | Input Actions | Named actions, one place that blocks them while the UI uses the input (so far each caller asks, Ch 26), captured cursor, Escape belongs to the application, gamepad | Planned
@@ -200,6 +200,8 @@ At the end of Chapter 60b, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 65**: the Sandbox makes the pink cube for a missing prefab in `CreateGenerated()` (Ch 60). The call of `UpdatePrefabs()` once per frame (Ch 60b) moves into the scene runtime too.
+- **Ch 62**: `DebugDraw::Box(matrix)` can show the box of a mesh (Ch 61).
+- **Ch 63**: debug lines exist for one frame (Ch 61). Lines from a fixed time step are missing in frames without a step.
 - **Ch 63**: a pause must also stop `SkyAtmosphere::AdvanceTime()` and the twinkling of the stars, which has a clock of its own (Ch 58d).
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
@@ -234,6 +236,7 @@ At the end of Chapter 60b, the engine contains:
 - **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
+- **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handles too.
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
@@ -277,9 +280,12 @@ At the end of Chapter 60b, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
+- **Ch 74**: lines of the physics world come from a fixed time step, but have to be drawn in every frame (Ch 61).
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
+- **Ch 80**: `DebugDraw::Frustum()` can show the cone of a spot light as the view of its shadow map (Ch 61).
+- **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`.
 - **Ch 83**: the matrices of `Instances` are not in a scene file, because so far code makes them (Ch 59). Instances that somebody places must be saved.
 - **Ch 83b**: the list `Materials` in a scene file or a prefab file has the format of the `.material` files (Ch 59), so it changes with it.
 - **Ch 83b**: the format of the `.material` files (Ch 56b) changes, and the material controls of the Sandbox, still written by hand after Ch 58, go away. `DrawField()` can show the parameters.
@@ -303,7 +309,7 @@ At the end of Chapter 60b, the engine contains:
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 92 | Visual Polish | Particles, anti-aliasing (FXAA), tuning | Planned
+| 92 | Visual Polish | Particles, anti-aliasing (FXAA, before the debug lines of Ch 61), tuning | Planned
 | 92b | Flat Clouds | High, thin clouds as a layer of the sky (Ch 58c) | Planned
 | 92c | Volumetric Clouds | Low, thick clouds with ray marching, reuse of earlier frames | Planned
 | 93 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned

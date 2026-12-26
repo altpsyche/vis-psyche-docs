@@ -72,6 +72,7 @@ chapters:
   - chapters/59_SceneFiles.md
   - chapters/60_Prefabs.md
   - chapters/60b_EditingPrefabs.md
+  - chapters/61_DebugDrawing.md
 
 appendices:
   - chapters/A_Reference.md

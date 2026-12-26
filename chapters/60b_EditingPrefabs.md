@@ -2125,7 +2125,7 @@ In this chapter, we put lights, pivots and cameras into the scene that have no s
 
 **Chapter 61: Debug Drawing** draws lines, boxes and spheres for a single frame. It will show how far a light reaches, and what a camera sees.
 
-> **Next:** Chapter 61: Debug Drawing *(planned)*
+> **Next:** [Chapter 61: Debug Drawing](61_DebugDrawing.md)
 
 > **Previous:** [Chapter 60: Prefabs](60_Prefabs.md)
 
