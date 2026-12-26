@@ -1691,11 +1691,11 @@ At this point, your engine has:
 
 ## What's Next
 
-An entity can become a text. A scene is more: many entities, with parents, and a camera that has to be found again. For that, an entity needs a name that is still the same tomorrow.
+An entity can become a text. A scene is more than its entities: it also has a sky, and colors that somebody chose for it. These are still values in the renderer and in the Sandbox.
 
-**Chapter 59: Scene Files** gives each entity an ID, and saves and loads the whole scene.
+**Chapter 58b: Environment** makes components of them, so that the inspector, `Duplicate()` and JSON work with them too.
 
-> **Next:** Chapter 59: Scene Files *(planned)*
+> **Next:** [Chapter 58b: Environment](58b_Environment.md)
 
 > **Previous:** [Chapter 57: Hot Reload](57_HotReload.md)
 

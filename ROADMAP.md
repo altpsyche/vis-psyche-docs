@@ -19,18 +19,18 @@
 
 ## Current State
 
-At the end of Chapter 58, the engine contains:
+At the end of Chapter 58b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
+| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
 | **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files and the component registry (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing |
 
 ---
 
@@ -182,6 +182,9 @@ At the end of Chapter 58, the engine contains:
 | 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Complete
 | 57 | Hot Reload | Shaders, textures and materials reload when their file changes, the old version stays if the new one has an error, shaders keep their uniforms, errors with the right file and line | Complete
 | 58 | Component Registry | Name and fields per component type, inspector generated from them, adding and removing, duplicating an entity, one component as JSON and back | Complete
+| 58b | Environment | Sky, image-based light, exposure, bloom and color grading as components, a sky as an asset, fields for colors and choices | Complete
+| 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Planned
+| 58d | Day and Night | Turning sun, stars, moon, moonlight | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, an entity as a field type, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
@@ -193,10 +196,14 @@ At the end of Chapter 58, the engine contains:
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
+> **Why a Sky Here?** A scene file should contain everything that a scene looks like, so the environment becomes a component before Ch 59. The two chapters after it use the same component for a sky that is calculated.
+
 > **Left out on purpose**: a cache for compiled shaders, because the port to NVRHI replaces it. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53). Prefabs that stay linked to their file.
 
 **What the planned chapters still need**
 
+- **Ch 58c**: a `Sky` is a shared asset that nobody changes (Ch 58b). A calculated sky changes with the sun, so it needs an owner of its own.
+- **Ch 58d**: the shadow map covers a fixed box (until Ch 81), and a low sun makes long shadows.
 - **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
 - **Ch 59**: `ToJson()` and `FromJson()` (Ch 58) handle the components of one entity. A component in a file that nobody has registered would be lost by loading and saving.
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
@@ -295,7 +302,9 @@ At the end of Chapter 58, the engine contains:
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 92 | Visual Polish | Particles, atmosphere, anti-aliasing (FXAA), tuning | Planned
+| 92 | Visual Polish | Particles, anti-aliasing (FXAA), tuning | Planned
+| 92b | Flat Clouds | High, thin clouds as a layer of the sky (Ch 58c) | Planned
+| 92c | Volumetric Clouds | Low, thick clouds with ray marching, reuse of earlier frames | Planned
 | 93 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned
 | 94 | Distribution | Release builds, packaging, a paths file with relative paths (Ch 55) | Planned
 
@@ -392,7 +401,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | NVRHI Integration | 101–108 | Planned |
 | XXII | Frame Architecture | 109–110 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c, 55b, 56b and 83b, across 22 parts
+**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 83b, 92b and 92c, across 22 parts
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 58, VizPsyche has:
+As of Chapter 58b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -16,9 +16,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
-- Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b)
+- Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b); skies (Ch58b)
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
-- Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58)
+- Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -26,7 +26,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -47,7 +47,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53); copies an entity with everything below it (Ch58)
-- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
 - Input — static keyboard, mouse, scroll polling
@@ -59,7 +59,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### Rendering Features
 - Shadow mapping — directional light shadow maps at configurable resolution (Ch29)
-- Skybox — HDR equirectangular environment loaded as cubemap (Ch31)
+- Skybox — HDR equirectangular environment loaded as cubemap (Ch31); draws the sky of the active Environment (Ch58b)
+- Sky — a cubemap with its two maps for IBL, shared as an asset (Ch58b)
 - Normal mapping — TBN matrix in vertex shader, tangent-space normal textures (Ch34)
 - Hardware instancing — `Instances` component (Ch52) + `DrawInstanced` (Ch35)
 
@@ -89,7 +90,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
 - SSAOEffect — screen-space ambient occlusion with a bilateral blur; the render paths run it before their lighting (Ch48)
 - SSREffect — screen-space reflections from depth, normals and the color of the last frame; replaces the environment map where it finds something (Ch49)
-- PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen
+- PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen; its values come from the scene (Ch58b)
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
 - PrepassOutput — depth + normal textures from DepthNormalPrepass (struct from Ch43, filled since Ch45)
@@ -145,10 +146,10 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
-| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57) |
+| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
-| `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58) |
+| `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 
 ### Events
@@ -190,9 +191,10 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/UnlitMaterial.h` | Flat color/texture material, no lighting (Ch42) |
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
-| `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31) |
+| `Renderer/Sky.h` | A cubemap and the irradiance and prefiltered maps made from it (Ch58b) |
+| `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50); reads Environment and PostProcessing from the scene (Ch58b) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
@@ -202,7 +204,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
-| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50) |
+| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50); takes a PostProcessing (Ch58b) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
 
 ### GUI
@@ -286,13 +288,14 @@ VizEngine (namespace)
 │   ├── GetModel(path), GetMesh(id) → nullptr if missing
 │   ├── GetTexture(id, use) → pink if missing; use: TextureUse::Color or Data [Ch56b]
 │   ├── GetMaterial(id) → pink if missing, SaveMaterial(material, path) [Ch56b]
-│   ├── FindID(mesh), FindID(material), FindID(texture), CleanID(id)
+│   ├── GetSky(id) → pink if missing, nullptr for an empty text [Ch58b]
+│   ├── FindID(mesh), FindID(material), FindID(texture), FindID(sky), CleanID(id)
 │   ├── GetList() → ID and number of users of each asset
 │   ├── ReloadChanged(), GetBrokenFiles() [Ch57]
 │   └── RemoveUnused(), Clear()
 │
 ├── ComponentRegistry (static) [Ch58]
-│   ├── Register<T>(name) → ComponentBuilder: Field(), Degrees(), Hidden(),
+│   ├── Register<T>(name) → ComponentBuilder: Field(), Degrees(), Hidden(), Color(), Choice() [Ch58b],
 │   │     NotInInspector(), NotRemovable(), NotSaved()
 │   ├── Ignore<T>() → for results of systems, never copied or saved
 │   ├── GetAll(), Find(name) → ComponentType: Name, ID, Fields, Has, Find, Add, Remove, Copy
@@ -345,6 +348,9 @@ VizEngine (namespace)
 │   ├── MeshRenderer: MeshPtr, Surface (a shared Material, never nullptr [Ch56b])
 │   ├── Instances: Count, Matrices — draws the mesh once per matrix
 │   ├── CameraLens: FOV, NearPlane, FarPlane
+│   ├── Environment: SkyPtr, IBLIntensity, GroundColor, GroundIntensity, Background [Ch58b]
+│   ├── PostProcessing: Exposure, ToneMapping, WhitePoint, Bloom*, ColorGrading, LUTContribution,
+│   │     Saturation, Contrast, Brightness [Ch58b] — read from the entity with the active Environment
 │   ├── Disabled — no data; the renderer leaves out the entity and everything below it
 │   ├── Hierarchy: Parent, FirstChild, LastChild, Previous, Next — written only by Scene [Ch53]
 │   ├── WorldTransform: Matrix — a result, never set by hand [Ch53]
@@ -443,7 +449,8 @@ VizEngine (namespace)
 │   │   ├── SetRenderPath(type), GetRenderPathType(), GetRenderPathName()
 │   │   ├── ApplyGraphics(settings), UsesGraphics(settings) [Ch55b]
 │   │   ├── OnResize(width, height), OnImGuiDebug()
-│   │   ├── Set*() — material, IBL, skybox, outlines, post-process
+│   │   ├── Set*() — material, instanced shader, outlines
+│   │   ├── SetUseIBL(), SetShowSkybox() and their getters, IsUsingIBL() [Ch58b]
 │   │   ├── GetPostProcess() → PostProcessPipeline*
 │   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   ├── GetShadowPass() → ShadowPass*
@@ -507,16 +514,18 @@ VizEngine (namespace)
 │   │
 │   └── PostProcessPipeline
 │       ├── PostProcessPipeline(width, height)
-│       ├── Process(hdrColorTexture, renderer, width, height, region = nullptr, timer = nullptr) — the last two [Ch50]
+│       ├── Process(hdrColorTexture, look, renderer, width, height, region = nullptr, timer = nullptr) — look: PostProcessing [Ch58b]
 │       ├── OnResize(width, height)
-│       ├── SetEnableBloom(), SetBloomThreshold/Knee/Intensity/BlurPasses()
-│       ├── SetToneMappingMode/Exposure/Gamma/WhitePoint()
-│       └── SetEnableColorGrading(), SetColorGradingLUT(), SetLUTContribution/Saturation/Contrast/Brightness()
+│       └── SetEnableBloom(), SetGamma(), SetColorGradingLUT()
 │
 ├── Renderer Features
+│   ├── Sky [Ch58b]
+│   │   ├── Sky(cubemap) — makes the maps for IBL
+│   │   └── GetCubemap(), GetIrradianceMap(), GetPrefilteredMap()
+│   │
 │   ├── Skybox
-│   │   ├── Skybox(cubemap)
-│   │   └── Render(camera)
+│   │   ├── Skybox()
+│   │   └── Render(camera, cubemap) [Ch58b]
 │   │
 │   └── Bloom
 │       ├── Bloom(width, height)
@@ -609,7 +618,8 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | SceneRenderer | SandboxApp | `unique_ptr` | Until SandboxApp destroyed |
-| Skybox | SandboxApp | `unique_ptr` (SceneRenderer keeps a raw pointer) | Until SandboxApp destroyed |
+| Skybox | SceneRenderer | `unique_ptr` (Ch58b) | Until SceneRenderer destroyed |
+| Sky | Assets, Environment component | `shared_ptr` (Ch58b) | Until nobody uses it and `RemoveUnused()` runs |
 
 ### No Raw `new`/`delete`
 
@@ -693,9 +703,9 @@ VERTEX Shader Error:
 - **Hard cutoff** — object outside the light frustum; increase `orthoSize` in `ShadowPass::ComputeLightSpaceMatrix()`
 
 ### HDR / Post-Processing
-- **Overexposed scene** — reduce `PostProcessPipeline::SetExposure()`
-- **No bloom** — threshold too high; lower `PostProcessPipeline::SetBloomThreshold()`
-- **Washed-out colors** — LUT contribution or saturation off; `SetEnableColorGrading(false)` to disable grading
+- **Overexposed scene** — reduce `Exposure` in the component PostProcessing (Ch58b)
+- **No bloom** — threshold too high; lower `BloomThreshold` in the component PostProcessing (Ch58b)
+- **Washed-out colors** — LUT contribution or saturation off; clear `ColorGrading` in the component PostProcessing (Ch58b)
 
 ### Common Issues
 
@@ -706,7 +716,9 @@ VERTEX Shader Error:
 | Upside-down texture | Missing `stbi_set_flip_vertically_on_load(1)`, or the flag not reset to 0 after the load (glTF images) |
 | Nothing renders | Forgot `Draw()`, or indices wrong |
 | Crash on exit | Double-delete (check Rule of 5) |
-| IBL too bright | `IBLIntensity` too high (default 0.3) |
+| IBL too bright | `IBLIntensity` of the Environment too high (default 0.3) |
+| Black background, dark metal | No active entity has an Environment (Ch58b) |
+| A change of the Environment does nothing | Another one is active and newer, the log names it (Ch58b) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
@@ -819,6 +831,8 @@ ctest --test-dir build --output-on-failure
 | Asset IDs, shared meshes and textures, counting users, missing files | [56 Asset Manager](56_AssetManager.md) |
 | Shared materials, material files, color and data textures, orientation of images | [56b Shared Materials](56b_SharedMaterials.md) |
 | Reloading changed files, watching files, uniforms that survive, lines in shader errors | [57 Hot Reload](57_HotReload.md) |
+| Describing components, generated inspector, copies, components as JSON | [58 Component Registry](58_ComponentRegistry.md) |
+| Sky as an asset, look of a scene as components, fields for colors and choices | [58b Environment](58b_Environment.md) |
 
 ---
 
