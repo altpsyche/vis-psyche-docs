@@ -252,6 +252,18 @@ In the Sandbox, the hour takes over:
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
 ```diff
++		// A field that does nothing needs an explanation (Chapter 58d)
++		if (registry.all_of<VizEngine::DirectionalLight>(entity))
++		{
++			for (auto [sky, atmosphere] : registry.view<VizEngine::Atmosphere>(entt::exclude<VizEngine::Inactive>).each())
++				if (atmosphere.UseTime)
++					uiManager.Text("UseTime is on: Hour replaces Direction");
++		}
++
+ 		// Everything that is registered (Chapter 58)
+ 		VizEngine::DrawInspector(uiManager, registry, entity);
+
+...
  	{
  		auto& registry = m_Scene.GetRegistry();
 
@@ -287,6 +299,8 @@ In the Sandbox, the hour takes over:
 ```
 
 **`Direction` disappears** from the **Lighting** panel while the hour decides. A slider that does nothing is worse than none.
+
+**The inspector still shows it.** It draws every registered field and knows nothing about the hour. So if you select the sun, a line above its components says why **Direction** has no effect.
 
 **17:00 with a `North` of 59 degrees** is almost exactly the evening sun that we had before, so the program starts with the same picture.
 
