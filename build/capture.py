@@ -196,7 +196,7 @@ def add_capture_code(tree, state, shots):
     # The size, a fixed time step, and the settings of each picture
     declare = ("#include <cstdlib>\n#include <string>\n"
                "namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n")
-    if SANDBOX in tree and "void OnRender() override" in tree[SANDBOX]:
+    if SANDBOX in tree and ("void OnRender() override" in tree[SANDBOX] or "GetSceneRenderer()" in tree[SANDBOX]):
         copy.after(SANDBOX, "#include <VizEngine.h>\n", declare)
         if "config.Width" not in tree[SANDBOX]:  # Chapter 23 has no size of its own and no camera
             copy.before(SANDBOX, "config.Title =", "config.Width = 0;\n\tconfig.Height = 0;\n\t")
@@ -219,8 +219,12 @@ def add_capture_code(tree, state, shots):
             late = "{ const auto& clock = VizEngine::Engine::Get().GetClock(); " + call[0] + " }\n"
         if not call and "GetSceneRuntime()" in tree[SANDBOX]:  # since Chapter 65, the engine calls it
             late = "m_Scene.UpdateWorldTransforms(VizEngine::Engine::Get().GetClock().GetStepFraction());\n"
-        copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
-                    lambda m: m[0] + shot_code(state, shots, camera) + late, regex=True)
+        # Since Chapter 65b, the engine draws before OnRender(). The first system after the world transforms
+        # is the last place where a shot can change the scene
+        place = r"void OnRender\(\) override\s*\{\n"
+        if not re.search(place, tree[SANDBOX]):
+            place = r'AddSystem\("Shapes", Phase::LateUpdate, \[this\]\(Scene& scene, float\)\s*\{\n'
+        copy.change(SANDBOX, place, lambda m: m[0] + shot_code(state, shots, camera) + late, regex=True)
     else:
         copy.after(APPLICATION, '#include "Log.h"\n', '#include "Core.h"\n' + declare)
         if "GLFWManager window(1280, 720," in tree[APPLICATION]:  # Chapters 6 to 12

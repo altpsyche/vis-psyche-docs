@@ -1767,7 +1767,7 @@ The Sandbox still creates the renderer, tells it the size of the window, and cal
 
 **Chapter 65b: The Engine Draws** moves this part too. After that, a program without a single line about rendering shows its first scene.
 
-> **Next:** Chapter 65b: The Engine Draws *(planned)*
+> **Next:** [Chapter 65b: The Engine Draws](65b_TheEngineDraws.md)
 
 > **Previous:** [Chapter 64: Input Actions](64_InputActions.md)
 

@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 65, VizPsyche has:
+As of Chapter 65b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -30,6 +30,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnSceneLoaded (Ch65), OnFixedUpdate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Scene runtime — owns the active scene, runs named systems in three phases, stops the game, switches scenes between two frames; the project file names the first scene (Ch65)
+- The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
@@ -89,7 +90,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50)
+- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50). Loads its own shaders, and the engine owns the one for the window (Ch65b)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
@@ -216,7 +217,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c); time of day, moonlight (Ch58d) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50); reads Environment and PostProcessing from the scene (Ch58b) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50); reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
@@ -292,6 +293,7 @@ VizEngine (namespace)
 │   ├── GetClock() → GameClock& [Ch63] — GetStepFraction() for UpdateWorldTransforms() [Ch63b]
 │   ├── GetActions() → const InputActions& [Ch64]
 │   ├── GetSceneRuntime() → SceneRuntime& [Ch65]
+│   ├── GetSceneRenderer() → SceneRenderer& of the window, created by the first call [Ch65b]
 │   ├── GetDeltaTime() — measured, without pause and limit
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
@@ -302,7 +304,7 @@ VizEngine (namespace)
 │   ├── OnSceneLoaded(scene) → what is not in the scene file [Ch65]
 │   ├── OnFixedUpdate(step) → simulation, 0 or more times per frame, before OnUpdate() [Ch63b]
 │   ├── OnUpdate(deltaTime) → game logic, in game time [Ch63], before the systems of this phase [Ch65]
-│   ├── OnRender() → rendering
+│   ├── OnRender() → drawing on top, after the engine has drawn the scene [Ch65b]
 │   ├── OnImGuiRender() → UI
 │   ├── OnEvent() → event handling
 │   └── OnDestroy() → cleanup
@@ -703,7 +705,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Texture (IBL maps) | SandboxApp → SceneRenderer | `shared_ptr` | Until scope ends |
 | Mesh | Scene / SandboxApp | `shared_ptr` | Until last reference gone |
 | Components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
-| Camera | SandboxApp | stack | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
+| Camera | Engine (Ch65b) | stack | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
 | Instance buffer | Instances component (Ch52) | `shared_ptr` | Until its entity destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
 | Material (glTF or file) | Model or Assets, MeshRenderer | `shared_ptr` (Ch56b) | Until last reference gone |
@@ -723,7 +725,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | DebugLinePass | SceneRenderer | `unique_ptr` (Ch61) | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
-| SceneRenderer | SandboxApp | `unique_ptr` | Until SandboxApp destroyed |
+| SceneRenderer | Engine | `unique_ptr` (Ch65b), before that the application | Until the program ends, after the application |
 | Skybox | SceneRenderer | `unique_ptr` (Ch58b) | Until SceneRenderer destroyed |
 | SkyAtmosphere | SceneRenderer | `unique_ptr` (Ch58c) | Until SceneRenderer destroyed |
 | Sky | Assets, Environment component | `shared_ptr` (Ch58b) | Until nobody uses it and `RemoveUnused()` runs |
@@ -841,6 +843,8 @@ VERTEX Shader Error:
 | A key press is missing or counts twice | A fixed step reads `IsKeyPressed()`. Read it in `OnUpdate()` (Ch63b), or use an action (Ch64) |
 | An action does nothing | Wrong name or type, see the log, or `assets/input.json` is missing (Ch64) |
 | Mouse movement does nothing in an action | The cursor is not captured (Ch64) |
+| The window is black | The scene has no active camera with a `CameraLens`, or `defaultlit.shader` has an error, see the log (Ch65b) |
+| Everything is drawn twice | The application calls `Render()`, and the engine does it too (Ch65b) |
 | Entities from `OnCreate()` are gone | The engine loads the first scene after it. Use `OnSceneLoaded()` (Ch65) |
 | A system does nothing | The game is stopped, the system is switched off, or its name exists twice, see the log (Ch65) |
 | An object is one frame behind | A system in `LateUpdate` moves it (Ch65) |
@@ -968,6 +972,7 @@ ctest --test-dir build --output-on-failure
 | Fixed time step, smooth motion between two steps, quaternions with slerp, debug lines from a step | [63b Fixed Time Step](63b_FixedTimeStep.md) |
 | Input actions, captured cursor, input and UI, presses in fixed steps, gamepad, dead zone, distance and speed | [64 Input Actions](64_InputActions.md) |
 | Systems and phases, stop and pause, switching scenes, start scene, functions for removed components | [65 Scene Runtime](65_SceneRuntime.md) |
+| Who calls the renderer, a program without drawing code, window without a camera | [65b The Engine Draws](65b_TheEngineDraws.md) |
 
 ---
 

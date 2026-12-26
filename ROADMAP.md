@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 65, the engine contains:
+At the end of Chapter 65b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -190,7 +190,7 @@ At the end of Chapter 65, the engine contains:
 | 63b | Fixed Time Step | Steps of the same length for a simulation, smooth motion between two steps, debug lines from a step | Complete
 | 64 | Input Actions | Named actions with types and their keys in a project file, one place that blocks them while the UI uses the input, one press for one fixed step, captured cursor, Escape belongs to the application, gamepad | Complete
 | 65 | Scene Runtime | The engine owns the active scene and runs named systems in three phases, stop, switching scenes between two frames, first scene in the project file | Complete
-| 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Planned
+| 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Complete
 | 66 | Behaviours | Game logic in C++ attached to entities, game code as a library for the game and the editor | Planned
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
@@ -374,11 +374,10 @@ At the end of Chapter 65, the engine contains:
 
 ## Gaps in the Finished Chapters
 
-Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones. Since Ch 63, a long frame no longer gives a large time step. Since Ch 64, Escape does not close the program, and the cursor can be captured. And since Ch 65, the scene and the order of a frame belong to the engine.
+Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones. Since Ch 63, a long frame no longer gives a large time step. Since Ch 64, Escape does not close the program, and the cursor can be captured. And since Ch 65 and 65b, the scene, the order of a frame and the drawing belong to the engine.
 
 | Gap | Where in the code | Closed in |
 |-----|-------------------|-----------|
-| Each program creates the renderer and calls it | `SandboxApp` | 65b |
 | No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 80 |
 | The shadow map covers only a fixed box around the world origin | `ShadowPass::ComputeLightSpaceMatrix()` | 81 |
 | Instanced objects have simple lighting: only the sun, no received shadows, no IBL | `instanced.shader` | 83 |
@@ -486,9 +485,12 @@ void OnRender() {
     m_SceneRenderer->Render(m_Scene, m_Camera, renderer); // ONE LINE!
     // SceneRenderer internally does what you built
 }
+
+// The engine draws (Chapter 65b+)
+// Nothing. A scene with a camera is enough
 ```
 
-**Key Insight**: Both approaches coexist. Students can bypass SceneRenderer and use raw primitives when needed for custom effects or learning.
+**Key Insight**: Both approaches coexist. Students can bypass SceneRenderer and use raw primitives (in `OnRender()`, with a scene that has no camera) when needed for custom effects or learning.
 
 ---
 
