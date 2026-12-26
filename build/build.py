@@ -98,7 +98,7 @@ def build_pdf(chapters: list[Path]) -> bool:
         "--toc-depth=2",
         "--number-sections",
         "--top-level-division=chapter",
-        "--resource-path", str(DOCS_DIR),
+        "--resource-path", str(DOCS_DIR / "chapters"),  # The chapters write ../images/
         "-V", "geometry:margin=1in",
         "-V", "fontsize=11pt",
     ]
@@ -145,7 +145,7 @@ def build_html(chapters: list[Path]) -> bool:
         "--toc-depth=2",
         "--number-sections",
         "--syntax-highlighting=zenburn",
-        "--resource-path", str(DOCS_DIR),
+        "--resource-path", str(DOCS_DIR / "chapters"),  # The chapters write ../images/
         "-V", "title-prefix=VizPsyche",
     ]
     
@@ -176,7 +176,7 @@ def build_epub(chapters: list[Path]) -> bool:
         "--toc-depth=2",
         "--number-sections",
         "--syntax-highlighting=zenburn",
-        "--resource-path", str(DOCS_DIR),
+        "--resource-path", str(DOCS_DIR / "chapters"),  # The chapters write ../images/
         "--split-level=1",
     ]
     
