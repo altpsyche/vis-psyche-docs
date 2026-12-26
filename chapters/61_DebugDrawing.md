@@ -1147,7 +1147,7 @@ The view of a camera is now something that we can see. Look at it from the side,
 
 **Chapter 62: Bounds and Frustum Culling** puts a box around each mesh, and leaves out what the camera cannot see.
 
-> **Next:** Chapter 62: Bounds and Frustum Culling *(planned)*
+> **Next:** [Chapter 62: Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md)
 
 > **Previous:** [Chapter 60b: Editing Prefabs](60b_EditingPrefabs.md)
 

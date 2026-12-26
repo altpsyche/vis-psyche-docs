@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 61, VizPsyche has:
+As of Chapter 62, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, and **F6** shows the range of all lights and the view of all cameras.
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, and **F7** freezes the view for the culling (Ch62).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -22,13 +22,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
+- CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
 - Entry point abstraction
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), and the shapes of debug drawing (Ch61)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), and culling (Ch62)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -38,7 +39,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Framebuffer — off-screen render-to-texture
 - Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46), scissor test (Ch50)
 - ShaderStorageBuffer — SSBO wrapper for arbitrary-length arrays in shaders (Ch44)
-- GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50); also a debug group for RenderDoc (Ch54)
+- GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50); also a debug group for RenderDoc (Ch54); averages in TimeAverages (Ch62)
 - GLFWManager — window, context, event routing
 - ErrorHandling — OpenGL debug callback, can stop at the wrong call; names for OpenGL objects (Ch54)
 - CubemapUtils — equirectangular-to-cubemap, irradiance map, pre-filtered environment map, BRDF LUT generation
@@ -84,7 +85,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50)
+- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
@@ -143,6 +144,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
+| `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62) |
+| `Core/CPUTimer.h` | CPU time of each stage of a frame (Ch62) |
+| `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60), which knows its copy (Ch60b) |
@@ -185,7 +189,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
-| `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54) |
+| `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54); averages in TimeAverages (Ch62) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback; SetLabel() (Ch54) |
 | `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
@@ -210,8 +214,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61) |
-| `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61), draws a list of casters (Ch62) |
+| `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45), draws a list of objects (Ch62) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
@@ -277,6 +281,7 @@ VizEngine (namespace)
 │   ├── Run() → main game loop, false after a failure [Ch54]
 │   ├── Quit() → request shutdown
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
+│   ├── GetCPUTimer() → CPUTimer& [Ch62]
 │   ├── GetDeltaTime()
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
@@ -347,6 +352,7 @@ VizEngine (namespace)
 ├── Mesh
 │   ├── Bind(), Unbind()
 │   ├── GetVertexArray(), GetIndexBuffer()
+│   ├── GetBounds() → const Bounds& [Ch62]
 │   └── CreateCube(), CreatePlane(), CreatePyramid(), CreateSphere() [static factories]
 │
 │   Vertex (struct)
@@ -498,6 +504,9 @@ VizEngine (namespace)
 │   │   ├── SetCompareSSAO(), SetCompareSSR(), SetSeam() and their getters [Ch50]
 │   │   ├── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
 │   │   ├── GetDebugLines() → DebugLinePass* [Ch61]
+│   │   ├── SetEnableCulling(), SetFreezeCulling(), SetShowObjectBoxes() [Ch62]
+│   │   ├── GetObjectCount(), GetVisibleCount(), GetShadowCasterCount() → size_t [Ch62]
+│   │   ├── SetCPUTimer(timer) [Ch62]
 │   │   └── SetSelectedObject(entity) [Ch51] — entt::null = none
 │   │
 │   ├── RenderPath (abstract)
@@ -518,7 +527,8 @@ VizEngine (namespace)
 │   │
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
-│   │   ├── Process(scene, light, renderer, drawInstanced = true) → ShadowData
+│   │   ├── Process(scene, casters, light, renderer, drawInstanced = true) → ShadowData [casters: Ch62]
+│   │   ├── ComputeLightSpaceMatrix(light) → mat4 [public since Ch62]
 │   │   ├── IsValid(), GetResolution(), GetShadowMap(), SetResolution() [Ch55b]
 │   │   └── GetLastResult() → const ShadowData& [Ch61]
 │   │
@@ -537,7 +547,7 @@ VizEngine (namespace)
 │   │
 │   ├── DepthNormalPrepass [Ch45]
 │   │   ├── DepthNormalPrepass(width, height, depthTexture)
-│   │   ├── Process(scene, camera, renderer, drawInstanced = true) → PrepassOutput
+│   │   ├── Process(scene, objects, camera, renderer, drawInstanced = true) → PrepassOutput [objects: Ch62]
 │   │   ├── OnResize(width, height, depthTexture)
 │   │   └── IsValid(), GetNormalTexture()
 │   │
@@ -665,6 +675,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
 | RenderPath, SSREffect, GPUTimer of side B (Ch50) | SceneRenderer | `unique_ptr` | Until the comparison is switched off |
 | GPUTimer | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| CPUTimer | Engine | value, SceneRenderer has a pointer (Ch62) | Until the program ends |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -732,10 +743,11 @@ VP_INFO("Float: {:.2f}", 3.14159);
 
 ### Current Limitations (appropriate for learning)
 - Single directional light shadow map (no point light shadows, no cascades)
-- No frustum culling (all scene objects submitted every frame)
+- Instanced objects are never culled (Ch62)
+- No occlusion culling: objects behind other objects are drawn
 - No draw call batching
 - No LOD (Level of Detail)
-- The GPU times (Ch50) do not include the CPU or the user interface
+- The GPU times (Ch50) do not include the user interface, and they grow when the GPU waits for the CPU (Ch62)
 
 ---
 
@@ -904,6 +916,7 @@ ctest --test-dir build --output-on-failure
 | Prefabs, links with own values, computed IDs, unpacking | [60 Prefabs](60_Prefabs.md) |
 | Updating entities in place, Apply and Revert, prefabs inside prefabs | [60b Editing Prefabs](60b_EditingPrefabs.md) |
 | Debug lines and shapes, view frustum, wide lines, depth comparison in a shader | [61 Debug Drawing](61_DebugDrawing.md) |
+| Bounds, frustum planes, culling lists, CPUTimer, who is slower: CPU or GPU | [62 Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md) |
 
 ---
 

@@ -2214,7 +2214,7 @@ This is a decision for our scene and our GPU. If your numbers say something else
 
 - **The comparison draws everything twice.** The frame rate drops, but the times of each side are those of a normal frame.
 - **One GPU, one scene.** A GPU in a laptop or a phone has other strong and weak points. A scene with millions of triangles too.
-- **Only the GPU.** If the CPU is the slow part, our table does not show it. A sign for that: the total is much smaller than the time between two frames, although VSync is off.
+- **Only the GPU.** If the CPU is the slow part, our table does not show it. Then the GPU waits for commands, and this wait is a part of the times. A sign for that: the times grow with every object that you add, even with objects outside of the picture.
 - **Only passes with a scope are counted.** The user interface is not in the total.
 - **The borders between passes are not sharp.** A GPU works on several things at once. A timestamp waits for everything before it, but the next pass may have started already.
 

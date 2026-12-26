@@ -103,6 +103,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 60: Prefabs](60_Prefabs.md)
 - [Chapter 60b: Editing Prefabs](60b_EditingPrefabs.md)
 - [Chapter 61: Debug Drawing](61_DebugDrawing.md)
+- [Chapter 62: Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

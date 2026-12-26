@@ -73,6 +73,7 @@ chapters:
   - chapters/60_Prefabs.md
   - chapters/60b_EditingPrefabs.md
   - chapters/61_DebugDrawing.md
+  - chapters/62_BoundsAndFrustumCulling.md
 
 appendices:
   - chapters/A_Reference.md
