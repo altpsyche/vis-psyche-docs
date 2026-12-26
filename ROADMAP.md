@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 55b, the engine contains:
+At the end of Chapter 56, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Settings, Transform |
+| **Core** | Assets, Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
-| **Tests** | Transform and Scene (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings and asset IDs (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
@@ -178,7 +178,8 @@ At the end of Chapter 55b, the engine contains:
 | 54 | Debug and Release Builds | `VP_DEBUG_BUILD`, debug context on request, error policy, exit code, log file, names in RenderDoc, first tests with doctest and CTest | Complete
 | 55 | Projects and Paths | Project file, engine and project folders instead of the working directory and copied files, user folder for the log and the window places, a project outside of the repository | Complete
 | 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels with measured values, shadow map size at runtime, files that people edit by hand | Complete
-| 56 | Asset Manager | Asset IDs, handles, meshes and materials inside a glTF file, built-in meshes, shared materials, color space of a texture | Planned
+| 56 | Asset Manager | Paths as asset IDs, meshes and textures inside a glTF file, built-in meshes, one shared object for all users, pink texture for a missing file, freeing what nobody uses | Complete
+| 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Planned
 | 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
@@ -193,6 +194,11 @@ At the end of Chapter 55b, the engine contains:
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
 > **Left out on purpose**: a cache for compiled shaders, because the port to NVRHI replaces it. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53). Prefabs that stay linked to their file.
+
+**What the planned chapters still need**
+
+- **Ch 57**: shaders are not in `Assets`. They are created with `make_shared<Shader>` in about 20 places, and each user sets uniforms of its own. The chapter needs another way to find all shaders that are in use.
+- **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -219,7 +225,9 @@ At the end of Chapter 55b, the engine contains:
 - **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one, such as a `--project` argument.
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
+- **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
+- **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files and material files too.
 
 > **Why Before Physics?** From Ch 72 on, a project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
@@ -260,6 +268,7 @@ At the end of Chapter 55b, the engine contains:
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
+- **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
 
 **Deliverable**: Complete engine with physics, animation, game UI and audio, all of it usable in the editor.
 
@@ -338,7 +347,7 @@ Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a pla
 | Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
 | The cursor cannot be captured | `GLFWManager` | 64 |
 | A long frame gives one large time step | `Engine::Run()` | 63 |
-| Each object has its own copy of its material | `MeshRenderer` | 56 |
+| Each object has its own copy of its material | `MeshRenderer` | 56b |
 | Every pass draws every object, also outside the view | Render paths, `ShadowPass`, `DepthNormalPrepass` | 62 |
 | Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
 | No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 80 |
@@ -347,7 +356,7 @@ Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a pla
 | No anti-aliasing | `PostProcessPipeline` | 92 |
 | No draw sorting for opaque objects, camera matrices are set per shader | Render paths | 93 |
 
-Left as they are: shadows of point lights, cascaded shadow maps, and converting color textures from sRGB after filtering (Ch 37 explains it, Ch 56 can add the exact way).
+Left as they are: shadows of point lights, cascaded shadow maps, and converting color textures from sRGB after filtering (Ch 37 explains it, Ch 56b can add the exact way).
 
 ---
 
@@ -378,7 +387,7 @@ Left as they are: shadows of point lights, cascaded shadow maps, and converting 
 | XXI | NVRHI Integration | 101–108 | Planned |
 | XXII | Frame Architecture | 109–110 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c and 55b, across 22 parts
+**Total**: chapters 0–110, 42b, 42c, 55b and 56b, across 22 parts
 
 ---
 

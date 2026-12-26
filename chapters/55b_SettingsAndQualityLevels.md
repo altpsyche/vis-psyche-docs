@@ -1263,11 +1263,11 @@ At this point, your engine has:
 
 ## What's Next
 
-The engine knows where its files are, but it loads them carelessly. Two objects with the same model load it twice, and each has its own copy of its material.
+The engine knows where its files are, but it loads them carelessly. Whoever loads the same model twice has it twice in memory, and nobody can say what an object is made of.
 
-**Chapter 56: Asset Manager** loads everything once and gives out handles.
+**Chapter 56: Asset Manager** loads everything once, gives everybody the same one, and gives it a name.
 
-> **Next:** Chapter 56: Asset Manager *(planned)*
+> **Next:** [Chapter 56: Asset Manager](56_AssetManager.md)
 
 > **Previous:** [Chapter 55: Projects and Paths](55_ProjectsAndPaths.md)
 

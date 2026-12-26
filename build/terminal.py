@@ -376,6 +376,12 @@ def ch55b_broken(desk, project):
     terminal.save("55b-broken")
 
 
+def ch56_twice(desk, project):
+    terminal = Terminal(desk, 118, 20, READER)
+    run_and_close(desk, terminal, "./build/bin/Sandbox | grep -i WaterBottle", "Sandbox - VizPsyche")
+    terminal.save("56-twice")
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -412,6 +418,9 @@ SESSIONS = [
     (["55-start-after"], "55", (), ch55_after),
     (["55-user-folder"], "55", (), ch55_user_folder),
     (["55b-broken"], "55b", (), ch55b_broken),
+    (["56-twice"], "55b", (
+        (SANDBOX, "\t\tauto bottleModel = ", '\t\tauto second = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/'
+         'WaterBottle/glTF-Binary/WaterBottle.glb");\n\t\tauto bottleModel = '),), ch56_twice),
 ]
 
 

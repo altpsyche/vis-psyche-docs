@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 55b, VizPsyche has:
+As of Chapter 56, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -16,6 +16,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
+- Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -23,7 +24,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55) and Settings (Ch55b)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b) and the IDs of assets (Ch56)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -45,7 +46,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53)
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53)
-- Model — glTF/GLB model loader (geometry, materials and nodes)
+- Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c)
 - Input — static keyboard, mouse, scroll polling
 
@@ -136,11 +137,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
-| `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53) |
+| `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
-| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55) |
+| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
+| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56) |
 
 ### Events
 
@@ -269,7 +271,15 @@ VizEngine (namespace)
 │   ├── Init(file) → error text, empty if all is well
 │   ├── Resolve(path), HasRoot(path)
 │   ├── GetUserFile(ending) → <user folder>/<program><ending>
+│   ├── Clean(path) → one spelling for each path [Ch56]
 │   └── GetProjectName(), ToUtf8(path)
+│
+├── Assets (static) [Ch56]
+│   ├── GetModel(path), GetMesh(id) → nullptr if missing
+│   ├── GetTexture(id) → pink if missing
+│   ├── FindID(mesh), FindID(texture), CleanID(id)
+│   ├── GetList() → ID and number of users of each asset
+│   └── RemoveUnused(), Clear()
 │
 ├── Log (static)
 │   ├── Init(file) — without a name only the console [Ch54]
@@ -323,6 +333,7 @@ VizEngine (namespace)
 │   ├── GetMeshes(), GetMaterials()
 │   ├── GetNodes() [Ch53] — Node: Name, Parent, Local, FirstMesh, MeshCount
 │   ├── GetMaterialForMesh()
+│   ├── GetTextures(), GetMeshPart(index), CountPartUsers() [Ch56]
 │   ├── GetName(), IsValid()
 │   └── (ModelLoader inner class drives tinygltf)
 │
@@ -679,6 +690,7 @@ VERTEX Shader Error:
 | `must begin with resources/ or assets/` | The path has no owner (Ch55) |
 | No shader is found after the repository was moved | The paths file still has the old folder: delete `build` and run CMake again (Ch55) |
 | A new `config.Width` has no effect | The settings file has a value already: press Reset (Ch55b) |
+| A pink surface | The file of a texture is missing, the log names it (Ch56) |
 
 ---
 
@@ -778,6 +790,7 @@ ctest --test-dir build --output-on-failure
 | Build types, assertions and errors, log file, debug context, names in RenderDoc, tests | [54 Debug and Release Builds](54_DebugAndReleaseBuilds.md) |
 | Paths, project file, folder of the user, projects outside of the repository | [55 Projects and Paths](55_ProjectsAndPaths.md) |
 | Settings file, checking values, quality levels, window size | [55b Settings and Quality Levels](55b_SettingsAndQualityLevels.md) |
+| Asset IDs, shared meshes and textures, counting users, missing files | [56 Asset Manager](56_AssetManager.md) |
 
 ---
 

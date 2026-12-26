@@ -62,6 +62,7 @@ chapters:
   - chapters/54_DebugAndReleaseBuilds.md
   - chapters/55_ProjectsAndPaths.md
   - chapters/55b_SettingsAndQualityLevels.md
+  - chapters/56_AssetManager.md
 
 appendices:
   - chapters/A_Reference.md
