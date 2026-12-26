@@ -19,18 +19,18 @@
 
 ## Current State
 
-At the end of Chapter 58d, the engine contains:
+At the end of Chapter 59, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
+| **Core** | Assets, Camera, ComponentFile, ComponentRegistry, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, SceneFile, Settings, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, and the light of sun and moon (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, and scene files (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents |
 
 ---
 
@@ -165,10 +165,6 @@ At the end of Chapter 58d, the engine contains:
 | 52 | Core Components | Splits SceneObject into Transform, MeshRenderer and others; lights and camera as entities, switching entities off | Complete
 | 53 | Systems Architecture | World transforms, hierarchy, order of systems, camera below a parent, glTF nodes | Complete
 
-**What the planned chapters still need**
-
-- **Ch 59**: of `Hierarchy`, only `Parent` has to be saved, in the order of the list. The other links, `WorldTransform` and `Inactive` follow from it. The matrices of `Instances` are only on the GPU. The active camera needs a mark, and the entities need an order of their own.
-
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 
 **Part XIV: Engine Infrastructure** (In Progress)
@@ -185,7 +181,7 @@ At the end of Chapter 58d, the engine contains:
 | 58b | Environment | Sky, image-based light, exposure, bloom and color grading as components, a sky as an asset, fields for colors and choices | Complete
 | 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Complete
 | 58d | Day and Night | Sun that follows the hour, stars, moon, moonlight, work spread over frames | Complete
-| 59 | Scene Files | Entity IDs, references between entities and to assets, an entity as a field type, save and load, round-trip test | Planned
+| 59 | Scene Files | UUIDs, references between entities, an entity as a field type, pink cube for a missing mesh, materials inside a scene, unknown components, save and load, round-trip test | Complete
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
 | 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects, CPU timers in the overlay | Planned
@@ -202,9 +198,8 @@ At the end of Chapter 58d, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
+- **Ch 60**: a copy of a file needs new IDs, and references inside it must follow. The IDs come from `context.Entities` in `LoadScene()` (Ch 59), and references inside a copied branch from `Scene::Duplicate()`.
 - **Ch 63**: a pause must also stop `SkyAtmosphere::AdvanceTime()` and the twinkling of the stars, which has a clock of its own (Ch 58d).
-- **Ch 59**: `ToJson()` and `FromJson()` (Ch 58) handle the components of one entity. A component in a file that nobody has registered would be lost by loading and saving.
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
 
@@ -234,6 +229,7 @@ At the end of Chapter 58d, the engine contains:
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
+- **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59).
 - **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files and material files too.
@@ -280,6 +276,8 @@ At the end of Chapter 58d, the engine contains:
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
+- **Ch 83**: the matrices of `Instances` are not in a scene file, because so far code makes them (Ch 59). Instances that somebody places must be saved.
+- **Ch 83b**: the list `Materials` in a scene file has the format of the `.material` files (Ch 59), so it changes with it.
 - **Ch 83b**: the format of the `.material` files (Ch 56b) changes, and the material controls of the Sandbox, still written by hand after Ch 58, go away. `DrawField()` can show the parameters.
 
 **Deliverable**: Complete engine with physics, animation, game UI and audio, all of it usable in the editor.

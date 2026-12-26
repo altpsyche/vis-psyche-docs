@@ -1339,7 +1339,7 @@ Our scene has a camera, lamps, materials, a sky and an hour. All of it is still 
 
 **Chapter 59: Scene Files** saves a whole scene to a file, and loads it again.
 
-> **Next:** Chapter 59: Scene Files *(planned)*
+> **Next:** [Chapter 59: Scene Files](59_SceneFiles.md)
 
 > **Previous:** [Chapter 58c: Sky and Atmosphere](58c_SkyAndAtmosphere.md)
 

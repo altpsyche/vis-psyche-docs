@@ -69,6 +69,7 @@ chapters:
   - chapters/58b_Environment.md
   - chapters/58c_SkyAndAtmosphere.md
   - chapters/58d_DayAndNight.md
+  - chapters/59_SceneFiles.md
 
 appendices:
   - chapters/A_Reference.md

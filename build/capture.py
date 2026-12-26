@@ -12,7 +12,7 @@ files. The repositories are only read, except images/ with --copy.
 
 To add a picture, add a Shot to shots/chNN.py. The C++ in it uses the names of the
 reader's code: `scene` and `camera` before Chapter 23, `m_Scene` and `m_Camera`
-after it, and `m_CameraEntity` from Chapter 52 on. Two pictures that share a View line
+after it, `m_CameraEntity` from Chapter 52 on, and the active camera of the scene from Chapter 59 on. Two pictures that share a View line
 up exactly, so use that for a before and after pair. A Shot belongs to a State:
 the reader's code at the end of a chapter, or at a heading inside it, with a
 temporary change if the chapter has no such state. Say so in the caption then.
@@ -151,7 +151,7 @@ def shot_code(state, shots, camera):
             x, y, z = (t - p for t, p in zip(view.target, view.position))
             pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
             position = f'glm::vec3({", ".join(map(cpp, view.position))})'
-            if camera == "m_CameraEntity":  # An entity since Chapter 52. Its pitch has the opposite sign
+            if camera != "m_Camera" and camera != "camera":  # An entity since Chapter 52. Its pitch has the opposite sign
                 code += [f'auto& captureView = m_Scene.GetRegistry().get<VizEngine::Transform>({camera});',
                          f'captureView.Position = {position};',
                          f'captureView.Rotation = glm::vec3({cpp(-pitch)}, {cpp(yaw)}, 0.0f);',
@@ -208,7 +208,7 @@ def add_capture_code(tree, state, shots):
         copy.change(ENGINE, "m_DeltaTime = static_cast<float>(currentTime - prevTime);",
                     'm_DeltaTime = std::getenv("CAPTURE_SECONDS")\n'
                     "\t\t\t\t\t? static_cast<float>(currentTime - prevTime) : 1.0f / 60.0f;")
-        camera = "m_CameraEntity" if "m_CameraEntity" in tree[SANDBOX] else "m_Camera"
+        camera = next((c for c in ("m_CameraEntity", "m_Scene.GetActiveCamera()") if c in tree[SANDBOX]), "m_Camera")
         # From Chapter 53 on, the world matrices are calculated before OnRender(). The shots change
         # the scene after that, so without a second call their objects would be one frame late
         late = "m_Scene.UpdateWorldTransforms();\n" if "UpdateWorldTransforms()" in tree[SANDBOX] else ""

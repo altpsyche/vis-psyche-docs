@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 58d, VizPsyche has:
+As of Chapter 59, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -18,7 +18,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b); skies (Ch58b)
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
-- Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b)
+- Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
+- Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -26,7 +27,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), and the hour and the moonlight (Ch58d)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), and scene files (Ch59)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -47,7 +48,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53); copies an entity with everything below it (Ch58)
-- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d). Identity, Transient and UnknownComponents: for scene files (Ch59)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
 - Input — static keyboard, mouse, scroll polling
@@ -139,8 +140,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58) |
-| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
@@ -152,6 +153,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
 | `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
+| `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59) |
+| `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
+| `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59) |
 
 ### Events
 
@@ -293,7 +297,7 @@ VizEngine (namespace)
 │   └── GetProjectName(), ToUtf8(path)
 │
 ├── Assets (static) [Ch56]
-│   ├── GetModel(path), GetMesh(id) → nullptr if missing
+│   ├── GetModel(path), GetMesh(id) → a missing model is nullptr, a missing mesh a pink cube [Ch59]
 │   ├── GetTexture(id, use) → pink if missing; use: TextureUse::Color or Data [Ch56b]
 │   ├── GetMaterial(id) → pink if missing, SaveMaterial(material, path) [Ch56b]
 │   ├── GetSky(id) → pink if missing, nullptr for an empty text [Ch58b]
@@ -348,12 +352,15 @@ VizEngine (namespace)
 │   ├── Add(model, name) → entt::entity [Ch53] — all nodes below one new entity
 │   ├── SetParent(child, parent, keepWorld), GetParent(), GetChildren(), IsBelow() [Ch53]
 │   ├── Duplicate(entity) → entt::entity [Ch58] — with everything below it, same meshes and materials
+│   ├── GetID(entity) → UUID, Find(id), CreateWithID(id), GetRoots() [Ch59]
+│   ├── GetActiveCamera(), SetActiveCamera(entity) [Ch59]
+│   ├── SaveScene(file, scene), LoadScene(file, scene) — free functions in SceneFile.h [Ch59]
 │   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
 ├── Components (structs) [Ch52]
 │   ├── Name: Value — display name
-│   ├── MeshRenderer: MeshPtr, Surface (a shared Material, never nullptr [Ch56b])
+│   ├── MeshRenderer: MeshPtr, Surface (a shared Material, never nullptr [Ch56b]), GetSurface() for drawing [Ch59]
 │   ├── Instances: Count, Matrices — draws the mesh once per matrix
 │   ├── CameraLens: FOV, NearPlane, FarPlane
 │   ├── Environment: SkyPtr, IBLIntensity, GroundColor, GroundIntensity, Background [Ch58b]
@@ -743,6 +750,8 @@ VERTEX Shader Error:
 | A change of the Environment does nothing | Another one is active and newer, the log names it (Ch58b) |
 | The sun is dark or has an unexpected color | The entity with the Environment has an Atmosphere. It takes from the sun what the air scatters (Ch58c) |
 | Changing the direction of the sun has no effect | `UseTime` of the Atmosphere is on, so the hour decides (Ch58d) |
+| An object is a pink cube | Its mesh is missing. The ID is in red in the **Settings** window (Ch59) |
+| A handle is invalid after loading a scene | Keep the ID from `Scene::GetID()`, and use `Scene::Find()` (Ch59) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
@@ -859,6 +868,7 @@ ctest --test-dir build --output-on-failure
 | Sky as an asset, look of a scene as components, fields for colors and choices | [58b Environment](58b_Environment.md) |
 | Scattering, computed sky, lookup tables, fast maps for IBL, dithering | [58c Sky and Atmosphere](58c_SkyAndAtmosphere.md) |
 | Time of day, path of the sun, spreading work over frames, stars, moonlight | [58d Day and Night](58d_DayAndNight.md) |
+| UUIDs, references between entities, saving and loading a scene, missing meshes | [59 Scene Files](59_SceneFiles.md) |
 
 ---
 
