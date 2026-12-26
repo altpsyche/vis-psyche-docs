@@ -2095,7 +2095,8 @@ So the component gets three more fields. They are not physics, and the comments 
 +vec3 TintSunset(vec3 light, vec3 direction)
 +{
 +    float height = abs(asin(clamp(direction.y, -1.0, 1.0)));
-+    float towardsSun = pow(0.5 + 0.5 * dot(direction, u_SunDirection), 4.0);
++    // Opposite the sun, rounding can give a little less than 0, and pow() would make NaN from it
++    float towardsSun = pow(max(0.5 + 0.5 * dot(direction, u_SunDirection), 0.0), 4.0);
 +    float amount = u_Sunset * exp(-height / radians(14.0)) * mix(0.35, 1.0, towardsSun);
 +    return mix(light, u_SunsetColor * dot(light, vec3(0.2126, 0.7152, 0.0722)), amount);
 +}
@@ -2388,7 +2389,7 @@ The sun moves when you drag it. In a game, it should move by itself, and the nig
 
 **Chapter 58d: Day and Night** turns the sun, and adds stars, a moon and moonlight.
 
-> **Next:** Chapter 58d: Day and Night *(planned)*
+> **Next:** [Chapter 58d: Day and Night](58d_DayAndNight.md)
 
 > **Previous:** [Chapter 58b: Environment](58b_Environment.md)
 

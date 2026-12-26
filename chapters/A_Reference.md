@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 58c, VizPsyche has:
+As of Chapter 58d, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -26,7 +26,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), and the light of the sun (Ch58c)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), and the hour and the moonlight (Ch58d)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -47,7 +47,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Transform — position, rotation, scale with model matrix; a component that also places lights and cameras (Ch52), relative to the parent of the entity (Ch53)
 - Mesh — geometry with factory shapes (Cube, Sphere, Plane, Pyramid); Vertex includes Tangent/Bitangent for TBN
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53); copies an entity with everything below it (Ch58)
-- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c)
+- Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
 - Input — static keyboard, mouse, scroll polling
@@ -61,7 +61,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Shadow mapping — directional light shadow maps at configurable resolution (Ch29)
 - Skybox — HDR equirectangular environment loaded as cubemap (Ch31); draws the sky of the active Environment (Ch58b)
 - Sky — a cubemap with its two maps for IBL, shared as an asset (Ch58b)
-- SkyAtmosphere — computes the sky and its light from the direction of the sun, in three lookup tables (Ch58c)
+- SkyAtmosphere — computes the sky and its light from the direction of the sun, in three lookup tables (Ch58c); the sun follows the hour, night with stars and moonlight, work spread over frames (Ch58d)
 - Normal mapping — TBN matrix in vertex shader, tangent-space normal textures (Ch34)
 - Hardware instancing — `Instances` component (Ch52) + `DrawInstanced` (Ch35)
 
@@ -193,7 +193,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/MaterialFactory.h` | Creates PBR and Unlit materials with presets; shader cache (Ch42) |
 | `Renderer/MaterialParameter.h` | Variant type for typed shader parameters (Ch42) |
 | `Renderer/Sky.h` | A cubemap and the irradiance and prefiltered maps made from it (Ch58b), or given to it (Ch58c) |
-| `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c) |
+| `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c); time of day, moonlight (Ch58d) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
 | `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50); reads Environment and PostProcessing from the scene (Ch58b) |
@@ -246,7 +246,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `resources/shaders/atmosphere_many.shader` | Table 2: light that has scattered more than once (Ch58c) |
 | `resources/shaders/atmosphere_sky.shader` | Table 3: the whole sky (Ch58c) |
 | `resources/shaders/atmosphere_cubemap.shader` | The sky as a cubemap for IBL, without the sun (Ch58c) |
-| `resources/shaders/atmosphere_screen.shader` | The sky as the background, with the disk of the sun (Ch58c) |
+| `resources/shaders/atmosphere_screen.shader` | The sky as the background, with the disk of the sun (Ch58c), stars and the moon (Ch58d) |
 | `resources/shaders/brdf_integration.shader` | BRDF integration LUT generation |
 | `resources/shaders/skybox.shader` | Cubemap skybox rendering |
 | `resources/shaders/bloom_extract.shader` | Bright pass: soft threshold |
@@ -359,6 +359,8 @@ VizEngine (namespace)
 │   ├── Environment: SkyPtr, IBLIntensity, GroundColor, GroundIntensity, Background [Ch58b]
 │   ├── Atmosphere: SkyColor, Air, HazeColor, Haze, GroundColor, SunSize, Brightness, SunsetColor,
 │   │     Sunset, NightColor [Ch58c] — next to an Environment, replaces its sky
+│   │     UseTime, Hour, DayMinutes, NoonHeight, North, Stars, StarBrightness, Twinkling,
+│   │     MoonColor, MoonBrightness, MoonSize, MoonPhase [Ch58d]
 │   ├── PostProcessing: Exposure, ToneMapping, WhitePoint, Bloom*, ColorGrading, LUTContribution,
 │   │     Saturation, Contrast, Brightness [Ch58b] — read from the entity with the active Environment
 │   ├── Disabled — no data; the renderer leaves out the entity and everything below it
@@ -536,6 +538,8 @@ VizEngine (namespace)
 │   │
 │   ├── SkyAtmosphere [Ch58c]
 │   │   ├── GetSunlight(atmosphere, toSun) — static, without OpenGL
+│   │   ├── GetSunDirection(atmosphere), GetMoonlight(atmosphere, toSun) — static [Ch58d]
+│   │   ├── AdvanceTime(scene, deltaTime) — static, moves the hour [Ch58d]
 │   │   ├── Update(atmosphere, toSun, sunColor, renderer, quad) — only works after a change
 │   │   ├── Render(camera, renderer, quad)
 │   │   └── GetSky(), IsValid()
@@ -738,6 +742,7 @@ VERTEX Shader Error:
 | Black background, dark metal | No active entity has an Environment (Ch58b) |
 | A change of the Environment does nothing | Another one is active and newer, the log names it (Ch58b) |
 | The sun is dark or has an unexpected color | The entity with the Environment has an Atmosphere. It takes from the sun what the air scatters (Ch58c) |
+| Changing the direction of the sun has no effect | `UseTime` of the Atmosphere is on, so the hour decides (Ch58d) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
@@ -853,6 +858,7 @@ ctest --test-dir build --output-on-failure
 | Describing components, generated inspector, copies, components as JSON | [58 Component Registry](58_ComponentRegistry.md) |
 | Sky as an asset, look of a scene as components, fields for colors and choices | [58b Environment](58b_Environment.md) |
 | Scattering, computed sky, lookup tables, fast maps for IBL, dithering | [58c Sky and Atmosphere](58c_SkyAndAtmosphere.md) |
+| Time of day, path of the sun, spreading work over frames, stars, moonlight | [58d Day and Night](58d_DayAndNight.md) |
 
 ---
 

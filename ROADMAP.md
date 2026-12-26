@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 58c, the engine contains:
+At the end of Chapter 58d, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -28,7 +28,7 @@ At the end of Chapter 58c, the engine contains:
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry and the light of the sun (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, and the light of sun and moon (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere |
 
@@ -184,7 +184,7 @@ At the end of Chapter 58c, the engine contains:
 | 58 | Component Registry | Name and fields per component type, inspector generated from them, adding and removing, duplicating an entity, one component as JSON and back | Complete
 | 58b | Environment | Sky, image-based light, exposure, bloom and color grading as components, a sky as an asset, fields for colors and choices | Complete
 | 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Complete
-| 58d | Day and Night | Turning sun, stars, moon, moonlight | Planned
+| 58d | Day and Night | Sun that follows the hour, stars, moon, moonlight, work spread over frames | Complete
 | 59 | Scene Files | Entity IDs, references between entities and to assets, an entity as a field type, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
@@ -202,8 +202,8 @@ At the end of Chapter 58c, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 58d**: a change of the sun costs about 2 ms on a fast GPU (Ch 58c), and a turning sun changes in every frame. On a small GPU, the work may have to be spread over several frames. The shadow map covers a fixed box (until Ch 81), and a low sun makes long shadows.
 - **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
+- **Ch 63**: a pause must also stop `SkyAtmosphere::AdvanceTime()` and the twinkling of the stars, which has a clock of its own (Ch 58d).
 - **Ch 59**: `ToJson()` and `FromJson()` (Ch 58) handle the components of one entity. A component in a file that nobody has registered would be lost by loading and saving.
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
@@ -237,7 +237,7 @@ At the end of Chapter 58c, the engine contains:
 - **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files and material files too.
-- **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change.
+- **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
 
 > **Why Before Physics?** From Ch 72 on, a project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
