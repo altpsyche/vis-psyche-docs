@@ -1654,7 +1654,7 @@ Do you remember the slider? When the frame took 43 ms, everything that moves sti
 
 **Chapter 63: Time** gives the engine a clock of its own.
 
-> **Next:** Chapter 63: Time *(planned)*
+> **Next:** [Chapter 63: Time](63_Time.md)
 
 > **Previous:** [Chapter 61: Debug Drawing](61_DebugDrawing.md)
 

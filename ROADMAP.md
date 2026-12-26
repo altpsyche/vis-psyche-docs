@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 62, the engine contains:
+At the end of Chapter 63, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, Settings, TimeAverages, Transform, UUID |
+| **Core** | Assets, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, Settings, TimeAverages, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, and culling (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, and the clock of the game (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart |
 
@@ -186,7 +186,8 @@ At the end of Chapter 62, the engine contains:
 | 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Complete
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, wide lines after the tone mapping, weaker behind objects, shapes of lights, cameras and the shadow map | Complete
 | 62 | Bounds and Frustum Culling | Box around each mesh, planes from a matrix, one list for the camera and one for the sun, frozen view, CPU time of each stage of a frame | Complete
-| 63 | Time | Limit for long frames, pause, time scale, fixed time step | Planned
+| 63 | Time | Game time instead of measured time: limit for long frames, pause, single steps, time scale, unscaled time for the camera | Complete
+| 63b | Fixed Time Step | Steps of the same length for a simulation, smooth motion between two steps, debug lines from a step | Planned
 | 64 | Input Actions | Named actions, one place that blocks them while the UI uses the input (so far each caller asks, Ch 26), captured cursor, Escape belongs to the application, gamepad | Planned
 | 65 | Scene Runtime | The engine owns the active scene and the order of systems, start and stop, switching scenes | Planned
 | 66 | Behaviours | Game logic in C++ attached to entities, game code as a library for the game and the editor | Planned
@@ -200,8 +201,8 @@ At the end of Chapter 62, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 65**: the Sandbox makes the pink cube for a missing prefab in `CreateGenerated()` (Ch 60). The call of `UpdatePrefabs()` once per frame (Ch 60b) moves into the scene runtime too.
-- **Ch 63**: debug lines exist for one frame (Ch 61). Lines from a fixed time step are missing in frames without a step.
-- **Ch 63**: a pause must also stop `SkyAtmosphere::AdvanceTime()` and the twinkling of the stars, which has a clock of its own (Ch 58d).
+- **Ch 63b**: debug lines exist for one frame (Ch 61). Lines from a fixed time step are missing in frames without a step.
+- **Ch 63b**: one press of F9 moves a paused game on by `GameClock::StepTime` (Ch 63). It must be exactly one fixed step.
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
 
@@ -227,6 +228,7 @@ At the end of Chapter 62, the engine contains:
 
 - **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
 - **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66).
+- **Ch 67**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one, such as a `--project` argument.
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
@@ -363,13 +365,12 @@ At the end of Chapter 62, the engine contains:
 
 ## Gaps in the Finished Chapters
 
-Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones.
+Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones. And since Ch 63, a long frame no longer gives a large time step.
 
 | Gap | Where in the code | Closed in |
 |-----|-------------------|-----------|
 | Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
 | The cursor cannot be captured | `GLFWManager` | 64 |
-| A long frame gives one large time step | `Engine::Run()` | 63 |
 | Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
 | No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 80 |
 | The shadow map covers only a fixed box around the world origin | `ShadowPass::ComputeLightSpaceMatrix()` | 81 |
@@ -408,7 +409,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | NVRHI Integration | 101–108 | Planned |
 | XXII | Frame Architecture | 109–110 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 83b, 92b and 92c, across 22 parts
 
 ---
 

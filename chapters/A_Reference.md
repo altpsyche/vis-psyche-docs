@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 62, VizPsyche has:
+As of Chapter 63, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, and **F7** freezes the view for the culling (Ch62).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -23,13 +23,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
+- GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63)
 - Entry point abstraction
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), and culling (Ch62)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), and the clock of the game (Ch63)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -146,6 +147,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62) |
 | `Core/CPUTimer.h` | CPU time of each stage of a frame (Ch62) |
+| `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63) |
 | `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60) |
@@ -282,14 +284,15 @@ VizEngine (namespace)
 │   ├── Quit() → request shutdown
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetCPUTimer() → CPUTimer& [Ch62]
-│   ├── GetDeltaTime()
+│   ├── GetClock() → GameClock& [Ch63]
+│   ├── GetDeltaTime() — measured, without pause and limit
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
 │   └── OnEvent() → routes to Application
 │
 ├── Application (base class)
 │   ├── OnCreate() → initialization
-│   ├── OnUpdate(deltaTime) → game logic
+│   ├── OnUpdate(deltaTime) → game logic, in game time [Ch63]
 │   ├── OnRender() → rendering
 │   ├── OnImGuiRender() → UI
 │   ├── OnEvent() → event handling
@@ -507,6 +510,7 @@ VizEngine (namespace)
 │   │   ├── SetEnableCulling(), SetFreezeCulling(), SetShowObjectBoxes() [Ch62]
 │   │   ├── GetObjectCount(), GetVisibleCount(), GetShadowCasterCount() → size_t [Ch62]
 │   │   ├── SetCPUTimer(timer) [Ch62]
+│   │   ├── SetTime(seconds) — game time, for the stars [Ch63]
 │   │   └── SetSelectedObject(entity) [Ch51] — entt::null = none
 │   │
 │   ├── RenderPath (abstract)
@@ -585,7 +589,7 @@ VizEngine (namespace)
 │   │   ├── GetSunDirection(atmosphere), GetMoonlight(atmosphere, toSun) — static [Ch58d]
 │   │   ├── AdvanceTime(scene, deltaTime) — static, moves the hour [Ch58d]
 │   │   ├── Update(atmosphere, toSun, sunColor, renderer, quad) — only works after a change
-│   │   ├── Render(camera, renderer, quad)
+│   │   ├── Render(camera, renderer, quad, time) [time: Ch63]
 │   │   └── GetSky(), IsValid()
 │   │
 │   ├── Skybox
@@ -676,6 +680,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | RenderPath, SSREffect, GPUTimer of side B (Ch50) | SceneRenderer | `unique_ptr` | Until the comparison is switched off |
 | GPUTimer | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | CPUTimer | Engine | value, SceneRenderer has a pointer (Ch62) | Until the program ends |
+| GameClock | Engine | value (Ch63) | New at each `Run()` |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -798,6 +803,7 @@ VERTEX Shader Error:
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | A debug line is visible for one moment only | It exists for one frame. Draw it in every `OnUpdate()` (Ch61) |
+| Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
 | `must begin with resources/ or assets/` | The path has no owner (Ch55) |
@@ -917,6 +923,7 @@ ctest --test-dir build --output-on-failure
 | Updating entities in place, Apply and Revert, prefabs inside prefabs | [60b Editing Prefabs](60b_EditingPrefabs.md) |
 | Debug lines and shapes, view frustum, wide lines, depth comparison in a shader | [61 Debug Drawing](61_DebugDrawing.md) |
 | Bounds, frustum planes, culling lists, CPUTimer, who is slower: CPU or GPU | [62 Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md) |
+| Game time, limit for long frames, pause, single steps, time scale | [63 Time](63_Time.md) |
 
 ---
 
