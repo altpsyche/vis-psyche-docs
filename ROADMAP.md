@@ -19,7 +19,7 @@
 
 ## Current State
 
-At the end of Chapter 60, the engine contains:
+At the end of Chapter 60b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -183,7 +183,7 @@ At the end of Chapter 60, the engine contains:
 | 58d | Day and Night | Sun that follows the hour, stars, moon, moonlight, work spread over frames | Complete
 | 59 | Scene Files | UUIDs, references between entities, an entity as a field type, pink cube for a missing mesh, materials inside a scene, unknown components, save and load, round-trip test | Complete
 | 60 | Prefabs | A branch of the scene as a file, copies that are links, computed IDs, own values at the root, Duplicate and Unpack, missing prefabs | Complete
-| 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Planned
+| 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Complete
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, shapes of lights and cameras | Planned
 | 62 | Bounds and Frustum Culling | Box around each mesh, view frustum, counter of drawn objects, CPU timers in the overlay | Planned
 | 63 | Time | Limit for long frames, pause, time scale, fixed time step | Planned
@@ -199,8 +199,7 @@ At the end of Chapter 60, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 60b**: a copy is old if `PrefabCopy::Source` is not the object that `Assets::GetPrefab()` returns (Ch 60). The design is in `plans/ch60b.md` of the engine repository.
-- **Ch 65**: the Sandbox makes the pink cube for a missing prefab in `CreateGenerated()` (Ch 60). The update of old copies once per frame (Ch 60b) moves into the scene runtime too.
+- **Ch 65**: the Sandbox makes the pink cube for a missing prefab in `CreateGenerated()` (Ch 60). The call of `UpdatePrefabs()` once per frame (Ch 60b) moves into the scene runtime too.
 - **Ch 63**: a pause must also stop `SkyAtmosphere::AdvanceTime()` and the twinkling of the stars, which has a clock of its own (Ch 58d).
 - **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
@@ -231,12 +230,13 @@ At the end of Chapter 60, the engine contains:
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
-- **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60).
+- **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60). `PrefabPart::Copy` is a handle, so it must point to the root in the new scene (Ch 60b).
 - **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
+- **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
 - **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
 
 > **Why Before Physics?** From Ch 72 on, a project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.

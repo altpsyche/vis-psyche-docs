@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 60, VizPsyche has:
+As of Chapter 60b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -20,7 +20,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
-- Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60)
+- Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -28,7 +28,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), and prefabs (Ch60)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), and prefabs (Ch60, Ch60b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -142,7 +142,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60) |
-| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60), which knows its copy (Ch60b) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
@@ -156,7 +156,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
-| `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60) |
+| `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
 ### Events
@@ -360,6 +360,9 @@ VizEngine (namespace)
 │   ├── SaveScene(file, scene), LoadScene(file, scene) — free functions in SceneFile.h [Ch59]
 │   ├── GetPrefabRoot(entity) → root of its copy, or entt::null [Ch60]
 │   ├── SaveAsPrefab(scene, entity, path), AddPrefab(scene, path), UnpackPrefab(scene, root) — in Prefab.h [Ch60]
+│   ├── UpdatePrefabs(scene) once per frame, before UpdateWorldTransforms() [Ch60b]
+│   ├── ApplyToPrefab(scene, root, withRootValues), RevertPrefab(scene, root), AddToPrefab(scene, entity) [Ch60b]
+│   ├── GetPrefabCopies(scene, entity) → roots from the inside to the outside, GetOwnValues(scene, root) [Ch60b]
 │   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
@@ -756,8 +759,8 @@ VERTEX Shader Error:
 | The sun is dark or has an unexpected color | The entity with the Environment has an Atmosphere. It takes from the sun what the air scatters (Ch58c) |
 | Changing the direction of the sun has no effect | `UseTime` of the Atmosphere is on, so the hour decides (Ch58d) |
 | An object is a pink cube | Its mesh is missing. The ID is in red in the **Settings** window (Ch59) |
-| **Save Scene** does nothing | The file of a prefab is missing. The log names it (Ch60) |
-| A change of an entity is gone after loading | It is a part of a prefab copy. Change the prefab, or unpack the copy (Ch60) |
+| **Save Scene** does nothing | The file of a prefab is missing (Ch60), or a new part is not applied yet (Ch60b). The log names the prefab |
+| A change of an entity is gone after loading, or after a change of the file | It is a part of a prefab copy. Press **Apply to Prefab** (Ch60b), or unpack the copy (Ch60) |
 | `SetParent()` returns false for a part | It cannot leave its copy. Unpack first (Ch60) |
 | A handle is invalid after loading a scene | Keep the ID from `Scene::GetID()`, and use `Scene::Find()` (Ch59) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
@@ -878,6 +881,7 @@ ctest --test-dir build --output-on-failure
 | Time of day, path of the sun, spreading work over frames, stars, moonlight | [58d Day and Night](58d_DayAndNight.md) |
 | UUIDs, references between entities, saving and loading a scene, missing meshes | [59 Scene Files](59_SceneFiles.md) |
 | Prefabs, links with own values, computed IDs, unpacking | [60 Prefabs](60_Prefabs.md) |
+| Updating entities in place, Apply and Revert, prefabs inside prefabs | [60b Editing Prefabs](60b_EditingPrefabs.md) |
 
 ---
 

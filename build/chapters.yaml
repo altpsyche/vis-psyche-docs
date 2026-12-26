@@ -71,6 +71,7 @@ chapters:
   - chapters/58d_DayAndNight.md
   - chapters/59_SceneFiles.md
   - chapters/60_Prefabs.md
+  - chapters/60b_EditingPrefabs.md
 
 appendices:
   - chapters/A_Reference.md

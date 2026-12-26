@@ -2266,7 +2266,7 @@ You change the file, and press **Load Scene**. That is still one step too many. 
 
 **Chapter 60b: Editing Prefabs** lets all copies in the open scene follow the file at once. You will change one lamp in the inspector, and give the change to all of them. Then prefabs can also contain other prefabs.
 
-> **Next:** Chapter 60b: Editing Prefabs *(planned)*
+> **Next:** [Chapter 60b: Editing Prefabs](60b_EditingPrefabs.md)
 
 > **Previous:** [Chapter 59: Scene Files](59_SceneFiles.md)
 
