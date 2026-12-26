@@ -76,6 +76,7 @@ chapters:
   - chapters/62_BoundsAndFrustumCulling.md
   - chapters/63_Time.md
   - chapters/63b_FixedTimeStep.md
+  - chapters/64_InputActions.md
 
 appendices:
   - chapters/A_Reference.md

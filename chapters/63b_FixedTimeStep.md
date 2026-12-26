@@ -968,7 +968,7 @@ We have a rule that is easy to forget: read single key presses in `OnUpdate()`. 
 
 **Chapter 64: Input Actions** gives names such as "jump" to keys, and one place that answers all these questions.
 
-> **Next:** Chapter 64: Input Actions *(planned)*
+> **Next:** [Chapter 64: Input Actions](64_InputActions.md)
 
 > **Previous:** [Chapter 63: Time](63_Time.md)
 

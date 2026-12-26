@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 63b, VizPsyche has:
+As of Chapter 64, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -17,7 +17,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b); skies (Ch58b)
-- Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
+- Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57); input actions too (Ch64)
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
@@ -29,9 +29,10 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnFixedUpdate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
-- Input system (keyboard, mouse, scroll polling with edge detection)
+- Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
+- Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), and fixed steps (Ch63b)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), and input actions (Ch64)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -55,7 +56,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53). Environment and PostProcessing: what the scene looks like (Ch58b). Atmosphere: a computed sky (Ch58c), with the hour, stars and a moon (Ch58d). Identity, Transient and UnknownComponents: for scene files (Ch59). PrefabCopy and PrefabPart: what comes from a prefab (Ch60)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
 - Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
-- Input — static keyboard, mouse, scroll polling
+- Input — static keyboard, mouse, scroll polling; gamepad (Ch64)
 
 ### Lighting
 - DirectionalLight — parallel rays, one color (Ch37)
@@ -156,7 +157,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
-| `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
+| `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection; gamepad with dead zone, SetCursorCaptured() (Ch64) |
+| `Core/InputActions.h` | Actions with names and types, and their keys from `assets/input.json` (Ch64) |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60) |
@@ -286,6 +288,7 @@ VizEngine (namespace)
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetCPUTimer() → CPUTimer& [Ch62]
 │   ├── GetClock() → GameClock& [Ch63] — GetStepFraction() for UpdateWorldTransforms() [Ch63b]
+│   ├── GetActions() → const InputActions& [Ch64]
 │   ├── GetDeltaTime() — measured, without pause and limit
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
@@ -305,7 +308,16 @@ VizEngine (namespace)
 │   ├── IsKeyPressed/Held/Released()
 │   ├── IsMouseButtonPressed/Held/Released()
 │   ├── GetMousePosition(), GetMouseDelta()
-│   └── GetScrollDelta()
+│   ├── GetScrollDelta()
+│   ├── SetCursorCaptured(captured), IsCursorCaptured() [Ch64]
+│   └── IsGamepadConnected(), IsGamepadButtonHeld(), GetGamepadStick(), GetGamepadTrigger() [Ch64]
+│
+├── InputActions [Ch64]
+│   ├── IsPressed/IsHeld/IsReleased(name) — for a button
+│   ├── GetAxis(name), GetVector(name) — GetVector() also for a motion, which is a distance already
+│   ├── GetAll(), IsFileBroken()
+│   ├── Load(file), ReloadChanged() — by the Engine
+│   └── Update(frame), BeginStep(), EndSteps() — by the Engine, after UIManager::BeginFrame()
 │
 ├── Paths (static) [Ch55]
 │   ├── Init(file) → error text, empty if all is well
@@ -687,6 +699,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | GPUTimer | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | CPUTimer | Engine | value, SceneRenderer has a pointer (Ch62) | Until the program ends |
 | GameClock | Engine | value (Ch63) | New at each `Run()` |
+| InputActions | Engine | value (Ch64) | Until the program ends |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -810,7 +823,9 @@ VERTEX Shader Error:
 | A light does nothing | Its entity has no `Transform` (Ch52) |
 | A debug line is visible for one moment only | It exists for one frame. Draw it in every `OnUpdate()` (Ch61), or in a fixed step (Ch63b) |
 | An object moves in little jumps, mostly in slow motion | It moves in fixed steps and has no `SmoothMotion`, or `OnUpdate()` moves it too (Ch63b) |
-| A key press is missing or counts twice | A fixed step reads `IsKeyPressed()`. Read it in `OnUpdate()` (Ch63b) |
+| A key press is missing or counts twice | A fixed step reads `IsKeyPressed()`. Read it in `OnUpdate()` (Ch63b), or use an action (Ch64) |
+| An action does nothing | Wrong name or type, see the log, or `assets/input.json` is missing (Ch64) |
+| Mouse movement does nothing in an action | The cursor is not captured (Ch64) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
@@ -933,6 +948,7 @@ ctest --test-dir build --output-on-failure
 | Bounds, frustum planes, culling lists, CPUTimer, who is slower: CPU or GPU | [62 Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md) |
 | Game time, limit for long frames, pause, single steps, time scale | [63 Time](63_Time.md) |
 | Fixed time step, smooth motion between two steps, quaternions with slerp, debug lines from a step | [63b Fixed Time Step](63b_FixedTimeStep.md) |
+| Input actions, captured cursor, input and UI, presses in fixed steps, gamepad, dead zone, distance and speed | [64 Input Actions](64_InputActions.md) |
 
 ---
 
