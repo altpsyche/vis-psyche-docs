@@ -64,7 +64,8 @@ namespace VizEngine
         static bool saved = false;
         const char* path = std::getenv("CAPTURE_FILE");
         const char* seconds = std::getenv("CAPTURE_SECONDS");
-        if (!path || saved || ++frame < @FRAME@) return;
+        const char* wanted = std::getenv("CAPTURE_FRAME");
+        if (!path || saved || ++frame < (wanted ? std::atoi(wanted) : @FRAME@)) return;
         if (seconds && glfwGetTime() < std::atof(seconds)) return;
         saved = true;
 
@@ -207,11 +208,15 @@ def add_capture_code(tree, state, shots):
         copy.after(ENGINE, '#include "Engine.h"\n', "#include <cstdlib>\n")
         copy.change(ENGINE, "m_DeltaTime = static_cast<float>(currentTime - prevTime);",
                     'm_DeltaTime = std::getenv("CAPTURE_SECONDS")\n'
-                    "\t\t\t\t\t? static_cast<float>(currentTime - prevTime) : 1.0f / 60.0f;")
+                    "\t\t\t\t\t? static_cast<float>(currentTime - prevTime)\n"
+                    '\t\t\t\t\t: std::getenv("CAPTURE_STEP") ? static_cast<float>(std::atof(std::getenv("CAPTURE_STEP"))) : 1.0f / 60.0f;')
         camera = next((c for c in ("m_CameraEntity", "m_Scene.GetActiveCamera()") if c in tree[SANDBOX]), "m_Camera")
         # From Chapter 53 on, the world matrices are calculated before OnRender(). The shots change
         # the scene after that, so without a second call their objects would be one frame late
-        late = "m_Scene.UpdateWorldTransforms();\n" if "UpdateWorldTransforms()" in tree[SANDBOX] else ""
+        call = re.search(r"m_Scene\.UpdateWorldTransforms\(.*?\);", tree[SANDBOX])
+        late = call[0] + "\n" if call else ""
+        if "clock." in late:  # since Chapter 63b, with a local variable of OnUpdate()
+            late = "{ const auto& clock = VizEngine::Engine::Get().GetClock(); " + call[0] + " }\n"
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
                     lambda m: m[0] + shot_code(state, shots, camera) + late, regex=True)
     else:
@@ -275,6 +280,10 @@ def take(shot, program, target):
     raw.unlink(missing_ok=True)
     env = dict(os.environ, CAPTURE_SHOT=shot.name, CAPTURE_FILE=str(raw), XDG_DATA_HOME=str(data),
                CAPTURE_PANELS="|" + "|".join(shot.panels) + "|")
+    if shot.frame != FRAME:
+        env["CAPTURE_FRAME"] = str(shot.frame)
+    if shot.step != 1.0 / 60.0:
+        env["CAPTURE_STEP"] = repr(shot.step)
     if shot.seconds:
         env["CAPTURE_SECONDS"] = str(shot.seconds)
     result = subprocess.run([str(program)], cwd=program.parent, env=env, timeout=60,

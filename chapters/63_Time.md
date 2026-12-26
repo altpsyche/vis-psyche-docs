@@ -747,7 +747,7 @@ A spinning cube does not care how long the steps are. A falling ball does. It ge
 
 **Chapter 63b: Fixed Time Step** gives such code steps that always have the same length.
 
-> **Next:** Chapter 63b: Fixed Time Step *(planned)*
+> **Next:** [Chapter 63b: Fixed Time Step](63b_FixedTimeStep.md)
 
 > **Previous:** [Chapter 62: Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md)
 

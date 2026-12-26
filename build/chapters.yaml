@@ -75,6 +75,7 @@ chapters:
   - chapters/61_DebugDrawing.md
   - chapters/62_BoundsAndFrustumCulling.md
   - chapters/63_Time.md
+  - chapters/63b_FixedTimeStep.md
 
 appendices:
   - chapters/A_Reference.md

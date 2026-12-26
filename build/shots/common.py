@@ -42,6 +42,8 @@ class Shot:
     panels: dict = field(default_factory=dict)  # ImGui windows to show: name: (x, y, width, height), or None for the default place
     texture: str = ""   # C++ expression with a texture ID: save that texture, up to the picture size, not the window
     seconds: float = 0.0  # run at least this long, with the real time step: the GPU times (Chapter 50) are averages
+    frame: int = FRAME  # save this frame. With `step`, it says how much time has passed
+    step: float = 1.0 / 60.0  # length of a frame in seconds
     crop: tuple = ()    # keep only this part of the window: (x, y, width, height)
 
 

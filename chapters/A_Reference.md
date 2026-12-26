@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 63, VizPsyche has:
+As of Chapter 63b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -23,14 +23,15 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
-- GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63)
+- GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63); hands out fixed steps (Ch63b)
+- SmoothMotion — draws an object between its last two fixed steps (Ch63b)
 - Entry point abstraction
 - Window and context management (GLFWManager)
 - Engine singleton with game loop
-- Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
+- Application lifecycle (OnCreate, OnFixedUpdate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), and the clock of the game (Ch63)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), and fixed steps (Ch63b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -147,11 +148,11 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62) |
 | `Core/CPUTimer.h` | CPU time of each stage of a frame (Ch62) |
-| `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63) |
+| `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63), and in how many fixed steps (Ch63b) |
 | `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60) |
-| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60), which knows its copy (Ch60b) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60); BeginStep(), EndStep(), SkipSmoothing(), ComputeWorldMatrix() (Ch63b) |
+| `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60), which knows its copy (Ch60b); SmoothMotion (Ch63b) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
@@ -222,7 +223,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
 | `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50); takes a PostProcessing (Ch58b) |
-| `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61) |
+| `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b) |
 | `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw into the window (Ch61) |
 | `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
@@ -284,7 +285,7 @@ VizEngine (namespace)
 │   ├── Quit() → request shutdown
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetCPUTimer() → CPUTimer& [Ch62]
-│   ├── GetClock() → GameClock& [Ch63]
+│   ├── GetClock() → GameClock& [Ch63] — GetStepFraction() for UpdateWorldTransforms() [Ch63b]
 │   ├── GetDeltaTime() — measured, without pause and limit
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
@@ -292,6 +293,7 @@ VizEngine (namespace)
 │
 ├── Application (base class)
 │   ├── OnCreate() → initialization
+│   ├── OnFixedUpdate(step) → simulation, 0 or more times per frame, before OnUpdate() [Ch63b]
 │   ├── OnUpdate(deltaTime) → game logic, in game time [Ch63]
 │   ├── OnRender() → rendering
 │   ├── OnImGuiRender() → UI
@@ -378,7 +380,10 @@ VizEngine (namespace)
 │   ├── UpdatePrefabs(scene) once per frame, before UpdateWorldTransforms() [Ch60b]
 │   ├── ApplyToPrefab(scene, root, withRootValues), RevertPrefab(scene, root), AddToPrefab(scene, entity) [Ch60b]
 │   ├── GetPrefabCopies(scene, entity) → roots from the inside to the outside, GetOwnValues(scene, root) [Ch60b]
-│   ├── UpdateWorldTransforms() [Ch53] — once per frame, after all that changes a Transform
+│   ├── UpdateWorldTransforms(stepFraction = 1) [Ch53] — once per frame, after all that changes a Transform. Below 1, it shows SmoothMotion between two steps [Ch63b]
+│   ├── BeginStep(), EndStep() — around the systems of a fixed step [Ch63b]
+│   ├── SkipSmoothing(entity) — for a jump inside a step [Ch63b]
+│   ├── ComputeWorldMatrix(entity) — the exact place, not the one in the picture [public: Ch63b]
 │   └── GetRegistry() → entt::registry& [Ch51]
 │
 ├── Components (structs) [Ch52]
@@ -564,7 +569,8 @@ VizEngine (namespace)
 │   ├── DebugDraw [Ch61] — all static
 │   │   ├── Line(from, to, color), Arrow(from, to, color), Box(matrix, color)
 │   │   ├── Sphere(center, radius, color), Frustum(viewProjection, color), Axes(matrix, length = 1)
-│   │   └── GetLines(), Clear() — once per frame, by the Engine
+│   │   ├── GetLines(), Clear() — once per frame, by the Engine
+│   │   └── BeginStep(), EndSteps() — by the Engine, around the fixed steps [Ch63b]
 │   │
 │   ├── DrawEntityShapes(scene, selected, all, aspectRatio, renderer) [Ch61]
 │   │
@@ -802,7 +808,9 @@ VERTEX Shader Error:
 | A handle is invalid after loading a scene | Keep the ID from `Scene::GetID()`, and use `Scene::Find()` (Ch59) |
 | No shadows | `ShadowPass` not initialized, light direction is zero, or no enabled entity with a DirectionalLight |
 | A light does nothing | Its entity has no `Transform` (Ch52) |
-| A debug line is visible for one moment only | It exists for one frame. Draw it in every `OnUpdate()` (Ch61) |
+| A debug line is visible for one moment only | It exists for one frame. Draw it in every `OnUpdate()` (Ch61), or in a fixed step (Ch63b) |
+| An object moves in little jumps, mostly in slow motion | It moves in fixed steps and has no `SmoothMotion`, or `OnUpdate()` moves it too (Ch63b) |
+| A key press is missing or counts twice | A fixed step reads `IsKeyPressed()`. Read it in `OnUpdate()` (Ch63b) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53) |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
@@ -924,6 +932,7 @@ ctest --test-dir build --output-on-failure
 | Debug lines and shapes, view frustum, wide lines, depth comparison in a shader | [61 Debug Drawing](61_DebugDrawing.md) |
 | Bounds, frustum planes, culling lists, CPUTimer, who is slower: CPU or GPU | [62 Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md) |
 | Game time, limit for long frames, pause, single steps, time scale | [63 Time](63_Time.md) |
+| Fixed time step, smooth motion between two steps, quaternions with slerp, debug lines from a step | [63b Fixed Time Step](63b_FixedTimeStep.md) |
 
 ---
 
