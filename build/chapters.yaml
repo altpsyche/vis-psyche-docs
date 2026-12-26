@@ -64,6 +64,7 @@ chapters:
   - chapters/55b_SettingsAndQualityLevels.md
   - chapters/56_AssetManager.md
   - chapters/56b_SharedMaterials.md
+  - chapters/57_HotReload.md
 
 appendices:
   - chapters/A_Reference.md

@@ -2219,6 +2219,20 @@ There is no aspect ratio in `CameraLens`. It belongs to the window, not to the c
 
 **Why a check for the aspect ratio?** When you minimize the window, its size is 0 x 0, and 0 / 0 is not a number. `glm::perspective()` stops a debug build with an assertion then. Until now the aspect ratio was only set when the window had a size.
 
+`GetCamera()` makes a new camera in every frame. The constructor writes a line into the log, which was fine for the one camera of **Chapter 14**. Now it would fill the log, so it has to go.
+
+**Update `VizEngine/src/VizEngine/Core/Camera.cpp`:**
+
+```diff
+     {
+         RecalculateViewMatrix();
+         RecalculateProjectionMatrix();
+-        VP_CORE_TRACE("Camera created: FOV={}, Aspect={}", m_FOV, m_AspectRatio);
+     }
+ 
+     void Camera::SetPosition(const glm::vec3& position)
+```
+
 > [!NOTE]
 > glTF and most editors define that a camera looks along -Z. Ours looks along +Z, as it has since **Chapter 14**. This also means that the right side of the camera is the -X axis of its `Transform`.
 

@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 56b, the engine contains:
+At the end of Chapter 57, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Camera, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
+| **Core** | Assets, Camera, FileWatch, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs and material files (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files and watched files (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
@@ -180,7 +180,7 @@ At the end of Chapter 56b, the engine contains:
 | 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels with measured values, shadow map size at runtime, files that people edit by hand | Complete
 | 56 | Asset Manager | Paths as asset IDs, meshes and textures inside a glTF file, built-in meshes, one shared object for all users, pink texture for a missing file, freeing what nobody uses | Complete
 | 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Complete
-| 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
+| 57 | Hot Reload | Shaders, textures and materials reload when their file changes, the old version stays if the new one has an error, shaders keep their uniforms, errors with the right file and line | Complete
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
 | 60 | Prefabs | A saved file that is added as a branch of the scene, new IDs for each copy | Planned
@@ -197,7 +197,6 @@ At the end of Chapter 56b, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 57**: shaders are not in `Assets`. They are created with `make_shared<Shader>` in about 20 places, and each user sets uniforms of its own. The chapter needs another way to find all shaders that are in use.
 - **Ch 59**: a missing mesh is `nullptr`, so its ID is lost. The scene must keep the ID, or saving it would delete the reference. A material without an ID belongs into the scene file. The mesh of an entity with `Instances` has no ID either.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.

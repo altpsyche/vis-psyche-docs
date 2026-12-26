@@ -1126,8 +1126,8 @@ namespace VizEngine
         // =====================================================================
 
         /**
-         * Clear cached shaders.
-         * Call when shaders need to be reloaded (e.g., hot-reload).
+         * Let go of the cached shaders. The engine calls it while the OpenGL context still exists.
+         * Materials that exist keep their shader.
          */
         static void ClearCache();
 

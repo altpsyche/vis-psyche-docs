@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 56b, VizPsyche has:
+As of Chapter 57, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -17,6 +17,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b)
+- Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -24,11 +25,11 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56) and material files (Ch56b)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b) and watched files (Ch57)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
-- Shader — GLSL compilation, linking, uniform caching
+- Shader — GLSL compilation, linking; remembers its uniforms and survives a reload (Ch57)
 - Texture — 2D image loading as color or data (Ch56b), HDR, cubemap, framebuffer attachment
 - Texture3D — 3D LUT for color grading
 - Framebuffer — off-screen render-to-texture
@@ -124,7 +125,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55) |
 | `Application.h` | Base class with lifecycle methods |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57) |
 | `Log.h` | Logging macros and assertions, log file (Ch54) |
 
 ### Core
@@ -142,8 +143,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
-| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b) |
+| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
+| `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
 
 ### Events
 
@@ -162,7 +164,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/IndexBuffer.h` | IBO wrapper |
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
-| `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47) |
+| `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47); Reload(), ReloadChanged(), GetBrokenFiles(), `#line` for errors (Ch57) |
 | `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54); TextureUse, LoadFile() (Ch56b) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54) |
@@ -203,7 +205,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 | File | Purpose |
 |------|---------|
-| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50) |
+| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50); ErrorText() (Ch57) |
 
 ### Resources (shaders)
 
@@ -281,6 +283,7 @@ VizEngine (namespace)
 │   ├── GetMaterial(id) → pink if missing, SaveMaterial(material, path) [Ch56b]
 │   ├── FindID(mesh), FindID(material), FindID(texture), CleanID(id)
 │   ├── GetList() → ID and number of users of each asset
+│   ├── ReloadChanged(), GetBrokenFiles() [Ch57]
 │   └── RemoveUnused(), Clear()
 │
 ├── Log (static)
@@ -360,8 +363,9 @@ VizEngine (namespace)
 │   ├── IndexBuffer: Bind(), Unbind(), GetCount()
 │   ├── VertexArray: LinkVertexBuffer(), LinkInstanceBuffer(), Bind(), Unbind()
 │   ├── VertexBufferLayout: Push<T>(), GetElements()
-│   ├── Shader: Bind(), Unbind(), Set*() uniforms, GetUniformLocation() cached,
-│   │     #shader compute files [Ch46], #include "file" [Ch47]
+│   ├── Shader: Bind(), Unbind(), Set*() uniforms, remembered for a reload [Ch57],
+│   │     #shader compute files [Ch46], #include "file" [Ch47],
+│   │     Reload(), ReloadChanged() [static], GetBrokenFiles() [static] [Ch57]
 │   ├── Texture: Bind(slot), Unbind(), GetWidth(), GetHeight()
 │   │     LoadHDR() [static], empty cubemap constructor [Ch30]
 │   │     SetFilter(), SetWrap(), SetBorderColor() [Ch28]
@@ -516,6 +520,7 @@ VizEngine (namespace)
 │   ├── Combo() [Ch39], SliderInt() [Ch40]
 │   ├── Image() [Ch27], CollapsingHeader() [Ch32]
 │   ├── SetNextWindowPlace(), StartOverlay(), StartSection(), EndSection() [Ch50]
+│   ├── ErrorText() [Ch57]
 │   └── OnEvent(), WantsKeyboard(), WantsMouse() [Ch26]
 │
 └── ErrorHandling (namespace)
@@ -694,6 +699,7 @@ VERTEX Shader Error:
 | A new `config.Width` has no effect | The settings file has a value already: press Reset (Ch55b) |
 | A pink surface | The file of a texture or material is missing, the log names it (Ch56, Ch56b) |
 | Textures are pale and too bright | Loaded without `TextureUse::Color` (Ch56b) |
+| A change in a shader does nothing, a red line in the panel | The new version has an error, so the old one stays: read the log (Ch57) |
 
 ---
 
@@ -795,6 +801,7 @@ ctest --test-dir build --output-on-failure
 | Settings file, checking values, quality levels, window size | [55b Settings and Quality Levels](55b_SettingsAndQualityLevels.md) |
 | Asset IDs, shared meshes and textures, counting users, missing files | [56 Asset Manager](56_AssetManager.md) |
 | Shared materials, material files, color and data textures, orientation of images | [56b Shared Materials](56b_SharedMaterials.md) |
+| Reloading changed files, watching files, uniforms that survive, lines in shader errors | [57 Hot Reload](57_HotReload.md) |
 
 ---
 

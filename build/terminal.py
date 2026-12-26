@@ -382,6 +382,22 @@ def ch56_twice(desk, project):
     terminal.save("56-twice")
 
 
+def ch57_log(desk, project):
+    shader = READER / "VizEngine/src/resources/shaders/defaultlit.shader"
+    text = shader.read_text(encoding="utf-8")
+    terminal = Terminal(desk, 112, 30, READER)
+    terminal.type("./build/bin/Sandbox")
+    window = desk.find("Sandbox - VizPsyche")
+    time.sleep(3)
+    shader.write_text(text.replace("vec4(color, alpha)", "vec4(colour, alpha)"), encoding="utf-8")
+    time.sleep(2)
+    terminal.save("57-log", first="FRAGMENT Shader Error", last="keeps its old version")
+    shader.write_text(text, encoding="utf-8")
+    window.send_event(desk.close_message(window))
+    desk.display.sync()
+    terminal.wait()
+
+
 # Pictures, chapter of the code, temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -421,6 +437,7 @@ SESSIONS = [
     (["56-twice"], "55b", (
         (SANDBOX, "\t\tauto bottleModel = ", '\t\tauto second = VizEngine::Model::LoadFromFile("assets/gltf-samples/Models/'
          'WaterBottle/glTF-Binary/WaterBottle.glb");\n\t\tauto bottleModel = '),), ch56_twice),
+    (["57-log"], "57", (), ch57_log),
 ]
 
 

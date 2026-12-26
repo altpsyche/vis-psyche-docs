@@ -1012,7 +1012,6 @@ Our `Camera` stores pitch and yaw, and two angles cannot even describe a camera 
 -        RecalculateViewMatrix();
 +        SetRotation(0.0f, 0.0f);
          RecalculateProjectionMatrix();
-         VP_CORE_TRACE("Camera created: FOV={}, Aspect={}", m_FOV, m_AspectRatio);
      }
 ...
  

@@ -1842,9 +1842,9 @@ At this point, your engine has:
 
 A material is a file now, and so are the shaders and the images. But after each change in one of them, we have to start the program again.
 
-**Chapter 57: Hot Reload** watches the files. A changed shader or texture appears in the running program, and if the new version has an error, the old one stays.
+**Chapter 57: Hot Reload** watches the files. A changed shader, texture or material appears in the running program, and if the new version has an error, the old one stays.
 
-> **Next:** Chapter 57: Hot Reload *(planned)*
+> **Next:** [Chapter 57: Hot Reload](57_HotReload.md)
 
 > **Previous:** [Chapter 56: Asset Manager](56_AssetManager.md)
 
