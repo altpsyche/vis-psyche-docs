@@ -217,6 +217,8 @@ def add_capture_code(tree, state, shots):
         late = call[0] + "\n" if call else ""
         if "clock." in late:  # since Chapter 63b, with a local variable of OnUpdate()
             late = "{ const auto& clock = VizEngine::Engine::Get().GetClock(); " + call[0] + " }\n"
+        if not call and "GetSceneRuntime()" in tree[SANDBOX]:  # since Chapter 65, the engine calls it
+            late = "m_Scene.UpdateWorldTransforms(VizEngine::Engine::Get().GetClock().GetStepFraction());\n"
         copy.change(SANDBOX, r"void OnRender\(\) override\s*\{\n",
                     lambda m: m[0] + shot_code(state, shots, camera) + late, regex=True)
     else:

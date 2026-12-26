@@ -107,6 +107,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 63: Time](63_Time.md)
 - [Chapter 63b: Fixed Time Step](63b_FixedTimeStep.md)
 - [Chapter 64: Input Actions](64_InputActions.md)
+- [Chapter 65: Scene Runtime](65_SceneRuntime.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

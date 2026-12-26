@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 64, the engine contains:
+At the end of Chapter 65, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, Settings, TimeAverages, Transform, UUID |
+| **Core** | Assets, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, TimeAverages, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, and input actions (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, and the scene runtime (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion |
 
@@ -189,7 +189,8 @@ At the end of Chapter 64, the engine contains:
 | 63 | Time | Game time instead of measured time: limit for long frames, pause, single steps, time scale, unscaled time for the camera | Complete
 | 63b | Fixed Time Step | Steps of the same length for a simulation, smooth motion between two steps, debug lines from a step | Complete
 | 64 | Input Actions | Named actions with types and their keys in a project file, one place that blocks them while the UI uses the input, one press for one fixed step, captured cursor, Escape belongs to the application, gamepad | Complete
-| 65 | Scene Runtime | The engine owns the active scene and the order of systems, start and stop, switching scenes | Planned
+| 65 | Scene Runtime | The engine owns the active scene and runs named systems in three phases, stop, switching scenes between two frames, first scene in the project file | Complete
+| 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Planned
 | 66 | Behaviours | Game logic in C++ attached to entities, game code as a library for the game and the editor | Planned
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
@@ -200,12 +201,9 @@ At the end of Chapter 64, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 65**: the Sandbox makes the pink cube for a missing prefab in `CreateGenerated()` (Ch 60). The call of `UpdatePrefabs()` once per frame (Ch 60b) moves into the scene runtime too.
-- **Ch 65**: `OnFixedUpdate()`, and the calls of `Scene::BeginStep()` and `EndStep()` in it, belong to the Sandbox (Ch 63b). They move into the scene runtime, and so does the fraction for `UpdateWorldTransforms()`.
-- **Ch 65**: an application connects functions such as `on_destroy<Hover>` to one registry (Ch 58). Each new scene has to connect them again.
 - **Ch 66**: a behaviour needs a function for fixed steps next to the one for each frame (Ch 63b).
 - **Ch 66**: behaviours find actions by name (Ch 64), so the game library needs no part of them. In a fixed step, the same functions give the answer for that step.
-- **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry.
+- **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), and for its storages in the scene, which `registry.reset(id)` removes. The `Scene` object stays the same all the time, so nothing of this goes by itself. `SceneRuntime` has no function to remove a system yet.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -236,12 +234,14 @@ At the end of Chapter 64, the engine contains:
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
 - **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60). `PrefabPart::Copy` is a handle, so it must point to the root in the new scene (Ch 60b).
-- **Ch 67**: the copy of the scene is another registry, so connections such as `on_destroy<Hover>` have to be made there too (Ch 58).
+- **Ch 67**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Play mode has to fill this object, or give everybody a new reference. A copy in another registry needs `ComponentRegistry::ConnectHooks()` too.
+- **Ch 67**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
+- **Ch 67**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
 - **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handles too.
 - **Ch 71**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
-- **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own.
+- **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own. The engine owns one renderer, for the window (Ch 65b).
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
 - **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
@@ -284,9 +284,10 @@ At the end of Chapter 64, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
-- **Ch 74**: the simulation runs in `OnFixedUpdate()` and writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
+- **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65), and its place among the others must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
+- **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
 - **Ch 80**: `DebugDraw::Frustum()` can show the cone of a spot light as the view of its shadow map (Ch 61). It is one more view, so it needs one more list from `SceneRenderer::CollectVisible()` (Ch 62).
 - **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`. `ShadowPass::ComputeLightSpaceMatrix()` is public since Ch 62, and the list of shadow casters follows it.
@@ -373,11 +374,11 @@ At the end of Chapter 64, the engine contains:
 
 ## Gaps in the Finished Chapters
 
-Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones. Since Ch 63, a long frame no longer gives a large time step. And since Ch 64, Escape does not close the program, and the cursor can be captured.
+Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a planned chapter, which extends the existing code, so the diffs of the finished chapters stay valid. One was fixed in its own chapter: since Ch 26, the camera ignores input that the UI uses. One is closed: since Ch 55, the program finds its files from any working directory. Another one too: since Ch 62, no pass draws the objects outside of its view, except for instanced ones. Since Ch 63, a long frame no longer gives a large time step. Since Ch 64, Escape does not close the program, and the cursor can be captured. And since Ch 65, the scene and the order of a frame belong to the engine.
 
 | Gap | Where in the code | Closed in |
 |-----|-------------------|-----------|
-| Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
+| Each program creates the renderer and calls it | `SandboxApp` | 65b |
 | No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 80 |
 | The shadow map covers only a fixed box around the world origin | `ShadowPass::ComputeLightSpaceMatrix()` | 81 |
 | Instanced objects have simple lighting: only the sun, no received shadows, no IBL | `instanced.shader` | 83 |
@@ -415,7 +416,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | NVRHI Integration | 101–108 | Planned |
 | XXII | Frame Architecture | 109–110 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 83b, 92b and 92c, across 22 parts
 
 ---
 

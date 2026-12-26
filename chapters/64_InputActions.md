@@ -1794,7 +1794,7 @@ Look at `OnUpdate()` and `OnFixedUpdate()` in the Sandbox. They hold the order o
 
 **Chapter 65: Scene Runtime** moves it into the engine: one active scene, one order of systems, start, stop, and switching to another scene.
 
-> **Next:** Chapter 65: Scene Runtime *(planned)*
+> **Next:** [Chapter 65: Scene Runtime](65_SceneRuntime.md)
 
 > **Previous:** [Chapter 63b: Fixed Time Step](63b_FixedTimeStep.md)
 
