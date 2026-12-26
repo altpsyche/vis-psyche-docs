@@ -9,11 +9,33 @@
 | Aspect | Decision |
 |--------|----------|
 | **Game** | First-Person Puzzle (Papers Please inspired) |
-| **Graphics API** | OpenGL up to the finished game, then NVRHI for Vulkan and D3D12 |
-| **Libraries** | Production libraries (EnTT, Jolt, miniaudio, NVRHI) |
+| **Graphics API** | OpenGL up to the finished game, then our own Vulkan renderer next to it |
+| **Libraries** | Production libraries (EnTT, Jolt, miniaudio) |
+| **Platforms** | Windows and Linux, for the engine, the book and the releases |
+| **Users of the engine** | C++ programmers, with a prebuilt engine: editor, engine library and player |
 | **Editor** | Featured but practical |
 | **Audience** | Intermediate (assumes C++ and graphics fundamentals) |
-| **Learning Goal** | Deep understanding of modern graphics APIs |
+| **Learning Goal** | How an engine is built, from the first triangle to an editor, a finished game and a Vulkan renderer |
+
+The book, a usable engine, the game and modern graphics are all goals, and none has priority. Their order settles conflicts: each one is finished at a release.
+
+---
+
+## Releases
+
+| Release | After | Contains |
+|---------|-------|----------|
+| **0.1** Editor preview | Ch 73b | Prebuilt editor, engine library and player, the street scene as example project. No game yet |
+| **0.5** Playable Checkpoint | Ch 78 | Walking and physics, simple graphics. No final text, no sound, no animated visitors |
+| **1.0** Checkpoint | Ch 94 | The finished game on OpenGL, and the engine that made it |
+| **2.0** Vulkan | Ch 111 | The same engine and game on Vulkan, with OpenGL still available |
+
+Each release is for Windows and Linux. Before it goes out:
+
+- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is Ch 66, where a library is loaded and unloaded.
+- A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
+
+Between releases, a build with `clang-cl` that runs in Wine can find many Windows errors on Linux. It does not replace MSVC or real Windows drivers. This way is not tried yet.
 
 ---
 
@@ -42,7 +64,8 @@ At the end of Chapter 65b, the engine contains:
 | Serialization | nlohmann/json | XIV |
 | Physics | Jolt Physics | XVI |
 | Audio | miniaudio | XVII |
-| Graphics Abstraction | NVRHI | XXI |
+| Gizmos | ImGuizmo | XV |
+| Vulkan helpers | Vulkan Memory Allocator (memory), volk (loads functions) | XX |
 
 ---
 
@@ -54,6 +77,29 @@ At the end of Chapter 65b, the engine contains:
 
 **Concept**: The player is a bureaucrat in a surreal 3D checkpoint. Examine documents, inspect objects, interrogate visitors. Make decisions. Face consequences.
 
+**Place**: one booth and one yard. The player walks.
+
+**Look**: simple shapes. The visitors are animated people from free character packs (CC0). The license of each pack is checked before use.
+
+**Start**: Ch 73c makes a playable version out of boxes, with three visitors, a document, approve or deny, and one consequence. The puzzle is designed before that chapter. Each later system chapter ends with a short step that uses its feature in the game:
+
+| Ch | Use in Checkpoint |
+|----|-------------------|
+| 74, 75 | Objects on the desk fall and collide, triggers at the gate |
+| 76 | Pointing at objects |
+| 77 | Walking |
+| 78 | Finding errors in the level, nothing visible in the game |
+| 79 | Loading picture between menu and game |
+| 80 | Desk lamp, searchlight |
+| 81 | A road outside the fence, longer than today's shadow box of 30 m |
+| 82 | Barrier, doors, stamp |
+| 83 | Fence and crates as instances |
+| 83b | Scanner |
+| 84 | Visitors |
+| 85, 86 | Papers, menus, prompts |
+| 87 | Voices, stamp, ambience |
+| 92, 92b, 92c | Dust and smoke, smooth edges, sky over the yard |
+
 ---
 
 ## Pedagogical Approach
@@ -61,8 +107,8 @@ At the end of Chapter 65b, the engine contains:
 | Stage | API | Purpose |
 |-------|-----|---------|
 | **Learn** | OpenGL | Concrete, immediate feedback, understand GPU concepts |
-| **Understand** | Vulkan/D3D12 theory | Explicit memory, command buffers, synchronization |
-| **Abstract** | NVRHI | Production-ready, portable, informed abstraction |
+| **Understand** | Raw Vulkan | Two small programs: explicit memory, command buffers, synchronization |
+| **Abstract** | Our own rendering layer | Each pass is written once and runs on OpenGL and Vulkan |
 
 ---
 
@@ -73,10 +119,10 @@ At the end of Chapter 65b, the engine contains:
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
 | 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66 | (In Progress)
-| 4. Editor | Scene editor, creating and opening projects | XV | 67–73 | (Not Started)
+| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (Not Started)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
-| 7. Modern Graphics | Vulkan/D3D12 concepts, NVRHI, render graph | XX–XXII | 95–110 | (Not Started)
+| 7. Modern Graphics | Raw Vulkan, one layer for OpenGL and Vulkan, render graph | XX–XXII | 95–111 | (Not Started)
 
 ---
 
@@ -191,19 +237,22 @@ At the end of Chapter 65b, the engine contains:
 | 64 | Input Actions | Named actions with types and their keys in a project file, one place that blocks them while the UI uses the input, one press for one fixed step, captured cursor, Escape belongs to the application, gamepad | Complete
 | 65 | Scene Runtime | The engine owns the active scene and runs named systems in three phases, stop, switching scenes between two frames, first scene in the project file | Complete
 | 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Complete
-| 66 | Behaviours | Game logic in C++ attached to entities, game code as a library for the game and the editor | Planned
+| 66 | Behaviours | Game logic in C++ attached to entities, game code as a library, one player program that starts any game | Planned
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
 > **Why a Sky Here?** A scene file should contain everything that a scene looks like, so the environment becomes a component before Ch 59. The two chapters after it use the same component for a sky that is calculated.
 
-> **Left out on purpose**: a cache for compiled shaders, because the port to NVRHI replaces it. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53).
+> **Left out on purpose**: a cache for compiled shaders, because Ch 99 brings one for SPIR-V. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53).
 
 **What the planned chapters still need**
 
 - **Ch 66**: a behaviour needs a function for fixed steps next to the one for each frame (Ch 63b).
 - **Ch 66**: behaviours find actions by name (Ch 64), so the game library needs no part of them. In a fixed step, the same functions give the answer for that step.
 - **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), and for its storages in the scene, which `registry.reset(id)` removes. The `Scene` object stays the same all the time, so nothing of this goes by itself. `SceneRuntime` has no function to remove a system yet.
+- **Ch 66**: `VizEngine.h` includes `EntryPoint.h`, which defines `main()`. A game library would contain one. Only programs may include it.
+- **Ch 66**: EnTT makes the storage of a component in the library that touches it first. If that is the game library, even an engine component such as `PointLight` keeps code in it, and the program crashes after unloading. The engine has to make all its storages in the constructor of `Scene`. Objects such as `shared_ptr` and `std::function` that the game made must be gone too.
+- **Ch 66**: with GCC, a library may stay loaded after `dlclose()`, which hides such errors. Game libraries need `-fno-gnu-unique`. Windows locks a loaded library, so the engine loads a copy with a name of its own. A test loads, unloads and uses the scene afterwards.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -217,20 +266,36 @@ At the end of Chapter 65b, the engine contains:
 |----|-------|--------|--------|
 | 67 | Editor Architecture | EditorApp, docking, play mode on a copy of the scene | Planned
 | 68 | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building and loading its game code | Planned
+| 68b | Installed Engine | Install rules, CMake package, headers of the dependencies, resource folder, a test project that uses only the installed copy | Planned
 | 69 | Scene Hierarchy | Entity tree, selection, parenting | Planned
 | 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities | Planned
-| 71 | Viewport and Gizmos | Framebuffer viewport, picking an object by its bounds (Ch 62), transform handles | Planned
+| 71 | Viewport | Framebuffer viewport, camera of the editor, grid, picking an object by its bounds (Ch 62) | Planned
+| 71b | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
 | 73 | Undo System | Command pattern, history, macros | Planned
+| 73b | Export | A folder or zip with player, game library and the assets that the game uses, files of the Sandbox move to its own folder, release 0.1 | Planned
+| 73c | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
 
 **What the planned chapters still need**
 
 - **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
+- **Ch 67**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Either the engine exports ImGui, or the UI of the editor belongs to the engine library. ImGuizmo goes to the same side.
+- **Ch 67**: `capture.py` starts only the Sandbox or a project outside the repository. It needs a way to take pictures of the editor and the player.
 - **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66).
 - **Ch 67**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 67**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
 - **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one, such as a `--project` argument.
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code has to share one engine library with it, built with the same compiler and the same settings.
+- **Ch 68b**: `vizpsyche_add_project` writes the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program.
+- **Ch 68b**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
+- **Ch 68b**: `replay.py` never runs `cmake --install`.
+- **Ch 73b**: the export follows scenes, prefabs, materials and textures, because `gltf-samples` alone has 1.4 GB. Assets that only C++ code names need a list in the project file.
+- **Ch 73b**: the street scene uses `Spin`, a component of the Sandbox, so the example project needs a game library.
+- **Ch 73b**: the Duck has a license of its own (SCEA) and should be replaced. Damask and marble need credits (CC BY 4.0). A file lists the licenses of all assets and libraries.
+- **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
+- **Ch 73b**: moving the files of the Sandbox changes `Sandbox.vizproject`, `.gitmodules`, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The files in `VizEngine/src/resources` do not move, because Ch 30 downloads one from there. The replay tool ignores `git mv`, so the chapter uses `mv`.
+- **Ch 73b**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
+- **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
 - **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60). `PrefabPart::Copy` is a handle, so it must point to the root in the new scene (Ch 60b).
@@ -239,17 +304,18 @@ At the end of Chapter 65b, the engine contains:
 - **Ch 67**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
-- **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handles too.
-- **Ch 71**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
+- **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handle of Ch 71b too.
+- **Ch 71b**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
 - **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own. The engine owns one renderer, for the window (Ch 65b).
+- **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 73).
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
 - **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
-- **Ch 73**: with undo, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the port to NVRHI.
+- **Ch 73**: with undo, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
 
-> **Why Before Physics?** From Ch 72 on, a project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
+> **Why Before Physics?** From Ch 73c on, the game itself is made in the editor. A project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
-**Deliverable**: Functional level editor that creates and opens projects, with asset management.
+**Deliverable**: Release 0.1, an editor that creates, opens and exports projects, and the first playable version of Checkpoint.
 
 ---
 
@@ -286,6 +352,8 @@ At the end of Chapter 65b, the engine contains:
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
 - **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65), and its place among the others must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
+- **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). ImGui does not know that, so the invisible cursor would point at panels. While `Input::IsCursorCaptured()` is true, `UIManager` has to set `ImGuiConfigFlags_NoMouse`.
+- **Ch 78**: ends with release 0.5.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
@@ -297,6 +365,7 @@ At the end of Chapter 65b, the engine contains:
 - **Ch 83**: the matrices of `Instances` are not in a scene file, because so far code makes them (Ch 59). Instances that somebody places must be saved.
 - **Ch 83b**: the list `Materials` in a scene file or a prefab file has the format of the `.material` files (Ch 59), so it changes with it.
 - **Ch 83b**: the format of the `.material` files (Ch 56b) changes, and the material controls of the Sandbox, still written by hand after Ch 58, go away. `DrawField()` can show the parameters.
+- **Ch 83 and 83b**: games use this shader format, and 1.0 fixes it. It should already declare parameters in blocks with fixed bindings, because Vulkan has no loose uniforms. Then only the inside of the engine changes in Ch 99.
 - **Ch 86**: the player cannot choose keys yet (Ch 64). A page for that needs a second file in the folder of the user, on top of `assets/input.json`. A menu needs a group of actions of its own, and has to work with the gamepad.
 
 **Deliverable**: Complete engine with physics, animation, game UI and audio, all of it usable in the editor.
@@ -309,7 +378,7 @@ At the end of Chapter 65b, the engine contains:
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 88 | First-Person Controller | Movement, physics character | Planned
+| 88 | First-Person Controller | How the walking of Ch 77 feels: head height, steps, sprinting | Planned
 | 89 | Object Interaction | Pick up, inspect, place | Planned
 | 90 | Document System | Inspection UI, stamps, decisions | Planned
 | 91 | Game State | State machine, transitions, saved games | Planned
@@ -322,54 +391,64 @@ At the end of Chapter 65b, the engine contains:
 | 92b | Flat Clouds | High, thin clouds as a layer of the sky (Ch 58c) | Planned
 | 92c | Volumetric Clouds | Low, thick clouds with ray marching, reuse of earlier frames | Planned
 | 93 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned
-| 94 | Distribution | Release builds, packaging, a paths file with relative paths (Ch 55) | Planned
+| 94 | Distribution | Release 1.0 on the base of the export (Ch 73b): optimized builds, credits, icon, version, test on clean computers | Planned
 
-**What the planned chapters still need**
-
-- **Ch 88**: the cursor is captured the whole time, not only while a button is held (Ch 64). ImGui does not know that, so the invisible cursor would point at panels. While `Input::IsCursorCaptured()` is true, `UIManager` has to set `ImGuiConfigFlags_NoMouse`.
-
-**Deliverable**: Complete, polished game on OpenGL.
+**Deliverable**: Release 1.0, the complete game on OpenGL.
 
 ---
 
 ## Phase 7: Modern Graphics
 
-> **Why Last?** NVRHI supports Vulkan and D3D12, but not OpenGL. The port therefore replaces every pass, every shader and the ImGui backend. With this order the game is finished before that work starts, and the port has a complete program to be compared with.
+> **Why Last?** The game is finished before this work starts, and the Vulkan renderer has a complete program to be compared with. The price: there are more passes to move than today.
 
-**Part XX: Understanding Modern APIs** (Not Started)
+> **Why Not a Library?** NVRHI would hide memory, barriers and descriptors, and it has no OpenGL backend, so OpenGL would be lost. With a layer of our own, the reader writes these parts, and everything that the earlier chapters built keeps working.
 
-| Ch | Title | Topics | Status |
-|----|-------|--------|--------|
-| 95 | GPU Architecture | Queues, command processors, async compute | Planned
-| 96 | Vulkan Concepts | Instance, device, queues, command buffers | Planned
-| 97 | D3D12 Concepts | Devices, command lists, descriptor heaps | Planned
-| 98 | Memory Management | Heaps, allocation strategies, residency | Planned
-| 99 | Synchronization | Fences, semaphores, barriers, hazards | Planned
-| 100 | Pipeline State | PSOs, root signatures, descriptor sets | Planned
+> **How Both Stay**: A thin layer lies between the passes and the graphics API. It has the shape of Vulkan, and OpenGL imitates it. First all passes move to the layer while it still runs on OpenGL, and the pictures must stay the same. Then Vulkan is added behind it. So each pass exists once.
 
-**Part XXI: NVRHI Integration** (Not Started)
+**Part XX: Raw Vulkan** (Not Started)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 101 | NVRHI Architecture | How it maps to Vulkan and D3D12, what replaces our OpenGL classes | Planned
-| 102 | Device and Swapchain | Window without an OpenGL context, device creation, frames in flight, presenting, resize | Planned
-| 103 | Porting Buffers and Textures | Resource creation, views, memory, mipmap generation | Planned
-| 104 | Shader Compilation | GLSL to HLSL, HLSL to SPIR-V and DXIL, DXC, offline compilation | Planned
-| 105 | Shader Permutations | The variants of Ch 83 compiled offline, caching, reflection | Planned
-| 106 | Porting Pipelines | Graphics/compute PSOs, binding layouts | Planned
-| 107 | Porting the UI | ImGui backend, 2D drawing and text, viewport of the editor | Planned
-| 108 | Porting the Passes | Shadows, render paths, screen-space effects and post-processing, comparison with the OpenGL pictures | Planned
+| 95 | Vulkan Triangle | A small program of its own: GPU queues and command processors, instance, device, validation layers, command buffers, fences and semaphores, first pipeline, GLSL to SPIR-V | Planned
+| 96 | Vulkan Textured Cube | Memory heaps and allocation, staging, barriers and layouts for an upload, depth buffer, descriptor sets | Planned
+
+**Part XXI: Two Backends** (Not Started)
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
+| 97 | A Rendering Layer | Pipelines, binding groups, command lists, rules for bindings, which OpenGL class each part replaces. D3D12 devices, command lists, descriptor heaps and root signatures as a comparison | Planned
+| 98 | OpenGL Behind the Layer | Buffers, textures and pipelines on OpenGL, formats and depth range that both APIs support, reading pictures back to compare them | Planned
+| 99 | Shaders for Both | Uniform blocks instead of loose uniforms, one GLSL source, SPIR-V compiled offline and in the editor, cache. HLSL, DXC and DXIL as a comparison | Planned
+| 100 | Shader Permutations | The variants of Ch 83 compiled offline, caching, reflection | Planned
+| 101 | Moving Shadows and Render Paths | All shadow maps, prepass, Forward and Deferred on the layer | Planned
+| 102 | Moving Compute and Screen Space | Light culling of Forward+, SSAO, SSR | Planned
+| 103 | Moving the Rest | Sky, clouds, particles, post-processing, debug lines, 2D drawing | Planned
+| 104 | Vulkan Device and Swapchain | Choosing the API at the start, window without an OpenGL context, frames in flight, presenting, resize, debug names | Planned
+| 105 | Vulkan Resources | Buffers, textures, views, memory and residency, mipmap generation | Planned
+| 106 | Vulkan Pipelines and Bindings | Graphics and compute pipelines, pipeline cache, GPU timers, reloading a shader | Planned
+| 107 | The UI on Vulkan | ImGui backend, its textures as descriptor sets, 2D drawing and text, viewport of the editor | Planned
+| 108 | Shadows and Render Paths on Vulkan | Barriers by hand, also between compute and graphics, comparison with the OpenGL pictures | Planned
+| 109 | The Other Passes on Vulkan | Screen-space effects, sky, post-processing, the whole game on both APIs | Planned
 
 **Part XXII: Frame Architecture** (Not Started)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 109 | Render Graph Concepts | Frame graphs, resource lifetimes, render passes | Planned
-| 110 | Implementing Render Graph | Automatic barriers, resource aliasing, pass ordering | Planned
+| 110 | Render Graph Concepts | Frame graphs, resource lifetimes, render passes, hazards of a whole frame | Planned
+| 111 | Implementing Render Graph | Automatic barriers, resource aliasing, pass ordering, async compute | Planned
 
 > **Production Features**: Render Graph automates resource barriers, enables async compute, and optimizes resource memory usage through aliasing.
 
-**Deliverable**: The game on Vulkan and D3D12, with render graph and shader pipeline.
+**What the planned chapters still need**
+
+- **Ch 97**: OpenGL has separate numbers for textures and storage buffers, a set in Vulkan has not. Today `u_AlbedoTexture` and the buffer of the lights both have binding 0. `set` and `push_constant` do not compile for OpenGL, and `gl_VertexID` and `gl_InstanceID` have other names in Vulkan. Macros can hide these differences. Combined samplers work in both.
+- **Ch 97**: the raw classes `Shader`, `Texture` and `Framebuffer` stay public, but they work only when the program starts with OpenGL. The types of the layer get other names. A game made with 1.0 starts with OpenGL.
+- **Ch 98**: many GPUs cannot use textures with three channels in Vulkan, and some have no 24 bit depth. The engine uses RGB16F, RGB8 and D24S8. They become RGBA16F, RGBA8 and a 32 bit depth. New OpenGL pictures for the comparison are taken after this step.
+- **Ch 98**: `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)` gives OpenGL the depth range of Vulkan and keeps the direction of rendered textures. Only the presented picture is flipped, and front faces change sides in the Vulkan backend. The new depth range changes `view_position.glsl`, `ssr.shader`, `deferred_lighting.shader`, `light_culling.shader`, `pbr_lighting.glsl`, the near plane in `Bounds.cpp`, `DebugDraw.cpp` and every projection matrix.
+- **Ch 99**: about 150 loose uniforms move into blocks, and members of a block cannot have default values. The old functions `Shader::Set...()` have to work until Ch 103, so that each chapter compiles.
+- **Ch 99**: hot reload (Ch 57) and the shaders of a project (Ch 83b) need a compiler in the editor. The player gets only compiled files.
+
+**Deliverable**: Release 2.0, the engine and the game on Vulkan and OpenGL, with render graph and shader pipeline.
 
 ---
 
@@ -407,16 +486,16 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
 | XIV | Engine Infrastructure | 54–66 | In Progress |
-| XV | Editor | 67–73 | Planned |
+| XV | Editor | 67–73c | Planned |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
 | XVIII | Game Systems | 88–91 | Planned |
 | XIX | Polish and Ship | 92–94 | Planned |
-| XX | Understanding Modern APIs | 95–100 | Planned |
-| XXI | NVRHI Integration | 101–108 | Planned |
-| XXII | Frame Architecture | 109–110 | Planned |
+| XX | Raw Vulkan | 95–96 | Planned |
+| XXI | Two Backends | 97–109 | Planned |
+| XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–110, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 
@@ -504,8 +583,15 @@ void OnRender() {
 | Scene Renderer before Deferred | Architecture enables clean render path plug-in |
 | Forward+ before Deferred | Compute shaders + tile culling are simpler than full G-buffer |
 | SSAO before SSR | Both read depth and normals before the lighting, in all three paths. SSAO teaches the comparison with the depth buffer, SSR adds the ray and the last frame |
-| Dedicated modern API theory | Deep understanding, not just NVRHI usage |
-| Modern graphics after the game | NVRHI has no OpenGL backend, so the port replaces the whole renderer. The game does not have to wait for it |
+| Raw Vulkan before our own layer | The reader has done by hand what the layer hides |
+| Our own layer instead of NVRHI | OpenGL stays, and memory, barriers and descriptors are part of the book |
+| Passes move to the layer before Vulkan exists | Each step can be compared with a picture that is known to be right |
+| Shaders stay in GLSL | Vulkan does not need HLSL, and the reader knows the shaders |
+| Modern graphics after the game | The work touches every pass. The game does not have to wait for it |
+| Prebuilt engine for C++ programmers | Nobody has to build the engine to use it. Scripting can follow on top of the behaviours |
+| Checkpoint starts before physics | The game shows what the later systems must do, and early whether it is fun |
+| Own handle, then ImGuizmo | The mathematics is taught, and the editor gets complete gizmos |
+| Sandbox stays after the editor | It tests single features and compares pictures of both APIs |
 | Component registry before scene files | Files, inspector, undo and play mode use one description of each component |
 | Editor before physics and the runtime systems | Projects can be used much earlier, and each later system is built and tried in the editor |
 | Shader variants before skeletal animation | Without them, skinning would double the shader files of every pass that draws meshes |
@@ -525,8 +611,9 @@ void OnRender() {
 ## Future Considerations
 
 - **Scripting**: Lua or C# integration, on top of the behaviours in C++ (Ch 66)
-- **Cross-Platform**: macOS support (its OpenGL stops at 4.1, and NVRHI lists only Windows and Linux, so this needs a Vulkan layer such as MoltenVK)
+- **Cross-Platform**: macOS support (its OpenGL stops at 4.1, so this needs our Vulkan backend on a layer such as MoltenVK)
 - **Networking**: Multiplayer foundations
-- **Ray Tracing**: NVRHI supports DXR and VK_KHR_ray_tracing
+- **D3D12**: a third backend behind the layer of Ch 97, for Windows only
+- **Ray Tracing**: with the Vulkan extension `VK_KHR_ray_tracing_pipeline`, only on Vulkan
 - **Mesh Shaders**: Modern geometry pipeline
 - **Virtual Texturing**: Large world streaming
