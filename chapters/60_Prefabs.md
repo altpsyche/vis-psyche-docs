@@ -1748,12 +1748,12 @@ If you want exactly our files, download them. They belong together, because the 
 
 ```bash
 # Windows
-curl.exe -L --create-dirs -o VizEngine\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/prefabs/lamp.prefab
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L --create-dirs -o VizEngine\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/prefabs/lamp.prefab
+curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/scenes/sandbox.scene
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/prefabs/lamp.prefab
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/scenes/sandbox.scene
+curl -L --create-dirs -o VizEngine/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/prefabs/lamp.prefab
+curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---

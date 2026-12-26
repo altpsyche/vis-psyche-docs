@@ -1005,10 +1005,10 @@ namespace VizEngine
 
 ```bash
 # Windows
-curl.exe -L -o Tests\src\DebugDrawTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/DebugDrawTests.cpp
+curl.exe -L -o Tests\src\DebugDrawTests.cpp https://github.com/altpsyche/vis-psyche/raw/43ca78b8d5384158804bbc4d384f5d41f71c6c9f/Tests/src/DebugDrawTests.cpp
 
 # Linux
-curl -L -o Tests/src/DebugDrawTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/DebugDrawTests.cpp
+curl -L -o Tests/src/DebugDrawTests.cpp https://github.com/altpsyche/vis-psyche/raw/43ca78b8d5384158804bbc4d384f5d41f71c6c9f/Tests/src/DebugDrawTests.cpp
 ```
 
 **Update `Tests/CMakeLists.txt`:**

@@ -1469,10 +1469,10 @@ Boxes, planes and averages know nothing about OpenGL. Download the tests:
 
 ```bash
 # Windows
-curl.exe -L -o Tests\src\CullingTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/CullingTests.cpp
+curl.exe -L -o Tests\src\CullingTests.cpp https://github.com/altpsyche/vis-psyche/raw/3830e83a344d0d83b5ed645fc3c14c05f3a8b892/Tests/src/CullingTests.cpp
 
 # Linux
-curl -L -o Tests/src/CullingTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/CullingTests.cpp
+curl -L -o Tests/src/CullingTests.cpp https://github.com/altpsyche/vis-psyche/raw/3830e83a344d0d83b5ed645fc3c14c05f3a8b892/Tests/src/CullingTests.cpp
 ```
 
 **Update `Tests/CMakeLists.txt`:**

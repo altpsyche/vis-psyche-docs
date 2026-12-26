@@ -1897,10 +1897,10 @@ This chapter has more special cases than any before, and most of them cannot be 
 
 ```bash
 # Windows
-curl.exe -L -o Tests\src\PrefabEditingTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/PrefabEditingTests.cpp
+curl.exe -L -o Tests\src\PrefabEditingTests.cpp https://github.com/altpsyche/vis-psyche/raw/b370973f2b2bc6e30be36c7a83169e751dcf4855/Tests/src/PrefabEditingTests.cpp
 
 # Linux
-curl -L -o Tests/src/PrefabEditingTests.cpp https://github.com/altpsyche/vis-psyche/raw/main/Tests/src/PrefabEditingTests.cpp
+curl -L -o Tests/src/PrefabEditingTests.cpp https://github.com/altpsyche/vis-psyche/raw/b370973f2b2bc6e30be36c7a83169e751dcf4855/Tests/src/PrefabEditingTests.cpp
 ```
 
 **Update `Tests/CMakeLists.txt`:**
@@ -2016,10 +2016,10 @@ Or download ours:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\lamps.prefab https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/prefabs/lamps.prefab
+curl.exe -L -o VizEngine\assets\prefabs\lamps.prefab https://github.com/altpsyche/vis-psyche/raw/b370973f2b2bc6e30be36c7a83169e751dcf4855/VizEngine/assets/prefabs/lamps.prefab
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/lamps.prefab https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/assets/prefabs/lamps.prefab
+curl -L -o VizEngine/assets/prefabs/lamps.prefab https://github.com/altpsyche/vis-psyche/raw/b370973f2b2bc6e30be36c7a83169e751dcf4855/VizEngine/assets/prefabs/lamps.prefab
 ```
 
 Open the file. There is no light in it, and no mesh. This is one of the three lamps:
