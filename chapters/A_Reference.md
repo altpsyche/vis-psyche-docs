@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 56, VizPsyche has:
+As of Chapter 56b, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU times in the upper right corner](../images/A-panels.png)
 
@@ -16,7 +16,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
-- Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56)
+- Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55)
 - Entry point abstraction
 - Window and context management (GLFWManager)
@@ -24,12 +24,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Application lifecycle (OnCreate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Input system (keyboard, mouse, scroll polling with edge detection)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b) and the IDs of assets (Ch56)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56) and material files (Ch56b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
 - Shader — GLSL compilation, linking, uniform caching
-- Texture — 2D image loading, HDR, cubemap, framebuffer attachment
+- Texture — 2D image loading as color or data (Ch56b), HDR, cubemap, framebuffer attachment
 - Texture3D — 3D LUT for color grading
 - Framebuffer — off-screen render-to-texture
 - Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46), scissor test (Ch50)
@@ -47,7 +47,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Scene — owns the entities and their components in an `entt::registry` (Ch51), connects them as parent and child, and calculates their world matrices (Ch53)
 - Components — Name, MeshRenderer, Instances, CameraLens and Disabled (Ch52). They replace SceneObject (Ch15 to Ch51). Hierarchy, WorldTransform and Inactive (Ch53)
 - Model — glTF/GLB model loader (geometry, materials and nodes); knows which part of the file each mesh and texture comes from (Ch56)
-- Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c)
+- Material — glTF material struct (baseColor, metallic, roughness, emissive, textures); alpha mask, blending and double-sided surfaces (Ch42c); shared by many objects, saved as a `.material` file (Ch56b)
 - Input — static keyboard, mouse, scroll polling
 
 ### Lighting
@@ -63,7 +63,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ### Physically Based Rendering
 - Cook-Torrance BRDF — GGX/Smith microfacet model (Ch37)
-- Linear lighting — color textures decoded from sRGB (Ch37)
+- Linear lighting — color textures decoded from sRGB (Ch37), by the GPU before it filters them (Ch56b)
 - Image-based lighting — irradiance map (diffuse), pre-filtered env map (specular), BRDF LUT (Ch38)
 - HDR pipeline — HDR framebuffer, tone mapping (ACES), gamma correction (Ch39)
 - Bloom — threshold + Gaussian blur + additive composite (Ch40)
@@ -133,16 +133,17 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
-| `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34) |
+| `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
 | `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
-| `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56) |
+| `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection |
 | `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
-| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56) |
+| `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b) |
+| `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 
 ### Events
 
@@ -162,7 +163,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
 | `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47) |
-| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54) |
+| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54); TextureUse, LoadFile() (Ch56b) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
@@ -276,8 +277,9 @@ VizEngine (namespace)
 │
 ├── Assets (static) [Ch56]
 │   ├── GetModel(path), GetMesh(id) → nullptr if missing
-│   ├── GetTexture(id) → pink if missing
-│   ├── FindID(mesh), FindID(texture), CleanID(id)
+│   ├── GetTexture(id, use) → pink if missing; use: TextureUse::Color or Data [Ch56b]
+│   ├── GetMaterial(id) → pink if missing, SaveMaterial(material, path) [Ch56b]
+│   ├── FindID(mesh), FindID(material), FindID(texture), CleanID(id)
 │   ├── GetList() → ID and number of users of each asset
 │   └── RemoveUnused(), Clear()
 │
@@ -320,7 +322,7 @@ VizEngine (namespace)
 │
 ├── Components (structs) [Ch52]
 │   ├── Name: Value — display name
-│   ├── MeshRenderer: MeshPtr, Surface (a Material)
+│   ├── MeshRenderer: MeshPtr, Surface (a shared Material, never nullptr [Ch56b])
 │   ├── Instances: Count, Matrices — draws the mesh once per matrix
 │   ├── CameraLens: FOV, NearPlane, FarPlane
 │   ├── Disabled — no data; the renderer leaves out the entity and everything below it
@@ -333,7 +335,7 @@ VizEngine (namespace)
 │   ├── GetMeshes(), GetMaterials()
 │   ├── GetNodes() [Ch53] — Node: Name, Parent, Local, FirstMesh, MeshCount
 │   ├── GetMaterialForMesh()
-│   ├── GetTextures(), GetMeshPart(index), CountPartUsers() [Ch56]
+│   ├── GetTextures(use), GetMeshPart(index), CountPartUsers() [Ch56]
 │   ├── GetName(), IsValid()
 │   └── (ModelLoader inner class drives tinygltf)
 │
@@ -572,7 +574,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Camera | SandboxApp | stack | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
 | Instance buffer | Instances component (Ch52) | `shared_ptr` | Until its entity destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
-| Material (glTF) | Model | value (vector) | Until Model destroyed |
+| Material (glTF or file) | Model or Assets, MeshRenderer | `shared_ptr` (Ch56b) | Until last reference gone |
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
 | RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
 | RenderPath, SSREffect, GPUTimer of side B (Ch50) | SceneRenderer | `unique_ptr` | Until the comparison is switched off |
@@ -690,7 +692,8 @@ VERTEX Shader Error:
 | `must begin with resources/ or assets/` | The path has no owner (Ch55) |
 | No shader is found after the repository was moved | The paths file still has the old folder: delete `build` and run CMake again (Ch55) |
 | A new `config.Width` has no effect | The settings file has a value already: press Reset (Ch55b) |
-| A pink surface | The file of a texture is missing, the log names it (Ch56) |
+| A pink surface | The file of a texture or material is missing, the log names it (Ch56, Ch56b) |
+| Textures are pale and too bright | Loaded without `TextureUse::Color` (Ch56b) |
 
 ---
 
@@ -791,6 +794,7 @@ ctest --test-dir build --output-on-failure
 | Paths, project file, folder of the user, projects outside of the repository | [55 Projects and Paths](55_ProjectsAndPaths.md) |
 | Settings file, checking values, quality levels, window size | [55b Settings and Quality Levels](55b_SettingsAndQualityLevels.md) |
 | Asset IDs, shared meshes and textures, counting users, missing files | [56 Asset Manager](56_AssetManager.md) |
+| Shared materials, material files, color and data textures, orientation of images | [56b Shared Materials](56b_SharedMaterials.md) |
 
 ---
 

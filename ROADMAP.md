@@ -19,16 +19,16 @@
 
 ## Current State
 
-At the end of Chapter 56, the engine contains:
+At the end of Chapter 56b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Camera, Input, Light, Material, Mesh, Model, Paths, Scene, Settings, Transform |
+| **Core** | Assets, Camera, Input, Light, Material, MaterialFile, Mesh, Model, Paths, Scene, Settings, Transform |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Skybox |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui) |
-| **Tests** | Transform, Scene, Paths, Settings and asset IDs (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs and material files (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive |
 
@@ -179,7 +179,7 @@ At the end of Chapter 56, the engine contains:
 | 55 | Projects and Paths | Project file, engine and project folders instead of the working directory and copied files, user folder for the log and the window places, a project outside of the repository | Complete
 | 55b | Settings and Quality Levels | JSON settings file in the user folder, window and VSync, quality levels with measured values, shadow map size at runtime, files that people edit by hand | Complete
 | 56 | Asset Manager | Paths as asset IDs, meshes and textures inside a glTF file, built-in meshes, one shared object for all users, pink texture for a missing file, freeing what nobody uses | Complete
-| 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Planned
+| 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Complete
 | 57 | Hot Reload | Shaders and textures reload when their file changes, the old version stays if the new one has an error | Planned
 | 58 | Component Registry | Name, fields, save, load and copy per component type, inspector generated from it, duplicating an entity | Planned
 | 59 | Scene Files | Entity IDs, references between entities and to assets, save and load, round-trip test | Planned
@@ -347,7 +347,6 @@ Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a pla
 | Escape always closes the program | `GLFWManager::ProcessInput()` | 64 |
 | The cursor cannot be captured | `GLFWManager` | 64 |
 | A long frame gives one large time step | `Engine::Run()` | 63 |
-| Each object has its own copy of its material | `MeshRenderer` | 56b |
 | Every pass draws every object, also outside the view | Render paths, `ShadowPass`, `DepthNormalPrepass` | 62 |
 | Scene and frame order belong to the Sandbox | `SandboxApp` | 65 |
 | No spot light, and only the sun has a shadow | `Light.h`, `ShadowPass` | 80 |
@@ -356,7 +355,7 @@ Found in a review of Chapters 0 to 53 on 2026-12-25. Each one is closed in a pla
 | No anti-aliasing | `PostProcessPipeline` | 92 |
 | No draw sorting for opaque objects, camera matrices are set per shader | Render paths | 93 |
 
-Left as they are: shadows of point lights, cascaded shadow maps, and converting color textures from sRGB after filtering (Ch 37 explains it, Ch 56b can add the exact way).
+Left as they are: shadows of point lights and cascaded shadow maps.
 
 ---
 

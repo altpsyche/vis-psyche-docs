@@ -63,6 +63,7 @@ chapters:
   - chapters/55_ProjectsAndPaths.md
   - chapters/55b_SettingsAndQualityLevels.md
   - chapters/56_AssetManager.md
+  - chapters/56b_SharedMaterials.md
 
 appendices:
   - chapters/A_Reference.md

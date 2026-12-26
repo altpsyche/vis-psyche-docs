@@ -17,7 +17,7 @@ This book takes you from an empty folder to a working engine capable of:
 
 ![The finished scene: flowers in a glass vase, a wicker cube, a yellow duck, a metal water bottle, a black pyramid with a copper pattern, a gold sphere and a small glowing orange lamp on a marble floor, with a tall glass pane in front of the duck](../images/00-finished-scene.png)
 
-This is the scene after Chapter 56, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
+This is the scene after Chapter 56b, drawn by the engine you will write. You can see most of the topics of the book in it: the glTF duck and bottle, the shadows, the bumps of the wicker, the reflections on the metal, the transparent glass, the cut-out leaves, and the light of the lamp.
 
 ---
 
@@ -282,7 +282,8 @@ Part XIV: Engine Infrastructure
 ├── Ch 54: Debug and Release Builds
 ├── Ch 55: Projects and Paths
 ├── Ch 55b: Settings and Quality Levels
-└── Ch 56: Asset Manager
+├── Ch 56: Asset Manager
+└── Ch 56b: Shared Materials
 
 Appendices
 └── A: Code Reference

@@ -1244,7 +1244,7 @@ Meshes and textures are shared now. Materials are not: each object has its own c
 
 **Chapter 56b: Shared Materials** makes them assets too, with files of their own, and tells the engine which textures contain colors and which contain numbers.
 
-> **Next:** Chapter 56b: Shared Materials *(planned)*
+> **Next:** [Chapter 56b: Shared Materials](56b_SharedMaterials.md)
 
 > **Previous:** [Chapter 55b: Settings and Quality Levels](55b_SettingsAndQualityLevels.md)
 
