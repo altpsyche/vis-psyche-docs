@@ -18,6 +18,29 @@ In this chapter, we'll refactor the engine to cleanly separate **engine infrastr
 
 ---
 
+## Background
+
+### Who Calls Whom?
+
+A library waits until you call it. `Camera` and `Mesh` work like that: our program decides when to use them. The engine in this chapter turns this around. It has the loop, and it calls **your** code at certain moments. This is the difference between a library and a **framework**, and it is often called "inversion of control".
+
+You give something away: the application can no longer decide what a frame looks like. In return, it cannot forget anything. Nobody has to remember to poll the events, to swap the buffers, or to begin a frame of ImGui before the first panel.
+
+### Why Several Functions Instead of One?
+
+One function `OnFrame()` would be enough to run a game. But the engine has work to do between the parts, and the order matters:
+
+- **`OnUpdate()` before `OnRender()`.** The picture then shows the state of this frame, and not of the last one.
+- **`OnImGuiRender()` after `OnRender()`.** The panels must be on top of the scene.
+- **`OnCreate()` instead of the constructor.** The constructor of an application runs before there is a window. Without a window, there is no OpenGL, so it cannot load a shader or a texture.
+- **`OnDestroy()` before the destructor.** Everything still exists at this moment, the engine too.
+
+### One Engine
+
+A program has one window and one loop, and many places need them. So `Engine` is a **singleton**: there is one object, and `Engine::Get()` returns it from everywhere. This is convenient, and it has a price. A function that calls `Engine::Get()` needs a running engine, but you cannot see that from its parameters, and you cannot test it alone. So we use it in the application and at the edges. A class such as `Camera` or `Scene` does not call it, and gets what it needs as a parameter.
+
+---
+
 ## Migrating Your Existing Code
 
 If you've been building the engine through previous chapters, your `Application::Run()` contains the entire game loop. Here's how to distribute that code across lifecycle methods:
@@ -438,6 +461,8 @@ namespace VizEngine
 	}
 }
 ```
+
+Look at the place of `prevTime`: it gets its first value after `OnCreate()`. Loading models can take seconds. If the clock started before that, the first frame would get this whole time as its `deltaTime`, and everything that moves would jump.
 
 > [!NOTE]
 > An application hook can throw an exception. The `try` block catches it, so a normal exit and a failed one continue at the same place: `OnDestroy()`, then the application's destructor, then `Shutdown()`. `OnDestroy()` runs once, and only if `OnCreate()` finished. If `OnCreate()` throws, the destructor frees what the application had already created.
@@ -938,6 +963,35 @@ You should see an 800 x 800 window with a dark background and one panel. The pan
 | ![Dark window with the Engine panel: frame time, Clear Color and a Quit button](../images/23-engine-panel.png) | ![The same panel with new color values, and a blue-green window](../images/23-clear-color.png) |
 
 The panel comes from `OnImGuiRender()`, and the background from `OnRender()`. Both use `m_ClearColor`, so a new color in the panel changes the whole window in the next frame. For the right picture we set the color in the code. The pictures are 960 x 720 like all others in this book, so your window is a little smaller and square.
+
+---
+
+## Check it
+
+Use the log to see that the engine calls the hooks in the right order, also if something goes wrong. Add this function to the Sandbox, you can keep it until the next chapter replaces the file:
+
+```cpp
+void OnDestroy() override
+{
+	VP_INFO("Sandbox destroyed");
+}
+```
+
+1. **A normal end.** Press **Quit**. The last lines must be in this order:
+
+   ```
+   [HH:MM:SS] [Client] [info] Sandbox destroyed
+   [HH:MM:SS] [VizPsyche] [info] Shutting down Engine...
+   [HH:MM:SS] [VizPsyche] [trace] GLFW terminated
+   [HH:MM:SS] [VizPsyche] [info] Engine shutdown complete
+   ```
+
+2. **An exception in a frame.** Add `throw std::runtime_error("Test");` to `OnRender()`, and `#include <stdexcept>` at the top. The window closes after a moment. Above the same four lines is now `Exception in engine loop: Test`. The application could clean up, although it has failed.
+3. **An exception in `OnCreate()`.** Move the line there. The error is the same, but `Sandbox destroyed` is missing. An application that was never completely created gets no `OnDestroy()`.
+4. **Too early.** Add a constructor to the Sandbox that calls `VizEngine::Engine::Get().GetRenderer();`. A debug build stops with `Check failed: m_Renderer - Engine not initialized or already shut down!`. The constructor runs before the engine starts.
+5. **Without VSync.** Write `config.VSync = false;` in `CreateApplication()`. The frame time falls far below that of your screen, unless the settings of your graphics driver force VSync.
+
+Remove the changes of 2 to 5 again.
 
 ---
 

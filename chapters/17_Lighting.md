@@ -36,6 +36,21 @@ The **dot product** of two directions with length 1 is the cosine of the angle b
 
 **Specular** is `max(dot(N, H), 0)` raised to a power. A mirror sends the light to the camera only where N lies exactly in the middle between L and V, which means where N and H are the same. The exponent says how exact that must be. The dot product is at most 1, and a high power makes every value below 1 fall quickly: `0.95` to the power of 8 is 0.66, but to the power of 256 it is almost 0. So a high exponent gives a small highlight, and a low one gives a wide highlight. We calculate the exponent from the roughness.
 
+### Normals of a Scaled Object
+
+The normals are in the local space of the mesh, and the light is in world space. So the vertex shader has to bring the normals to world space too. The model matrix alone is wrong for that.
+
+Our pyramid shows why. Its scale is (2, 4, 2), so it is stretched upwards, and its sides get steeper. The normal of the front side is about (0, 0.53, 0.85) in the mesh. A steeper side has a normal that points *less* upwards. But if we multiply the normal with the scale, y grows the most, and it points *more* upwards:
+
+| Calculation | Result with length 1 |
+|---|---|
+| Multiplied with the scale | (0, 0.78, 0.62) |
+| Divided by the scale | (0, 0.30, 0.95) |
+
+The second row is right. "Divide by the scale, but keep the rotation" is what the transposed inverse of the matrix does: `transpose(inverse(u_Model))`. We use only its 3x3 part, because a direction cannot be moved.
+
+### The Three Parts Alone
+
 The next pictures show each part alone. They are from the end of this chapter, with the roughness of the cube at 0. To make them yourself, finish the chapter first. Then change the line that adds the parts in `defaultlit.shader`, and build again so that the shader is copied:
 
 ```glsl
@@ -347,6 +362,29 @@ Move the **Roughness** slider in the Inspector to change the highlight of the cu
 | ![Top of the cube with a small bright highlight, next to the Inspector with Roughness at 0.000](../images/17-roughness-low.png) | ![The same view with Roughness at 0.600: the highlight covers most of the top of the cube](../images/17-roughness-high.png) |
 
 A smooth cube has a small highlight, and a rough one has a wide highlight. Only the cube changes: the slider belongs to the cube, and the floor keeps its roughness of 0.5. So the glow on the floor around the cube is the same in both pictures.
+
+---
+
+## Check it
+
+1. **Light from above.** Set `light.Direction` to `glm::vec3(0.0f, -1.0f, 0.0f)` for a moment. All four sides of the cube are equally dark now, and they stay so while it turns. The light runs along them, so the diffuse part is 0, and only the ambient part is left. The sides of the pyramid still get some light, because they lean back.
+2. **What depends on the camera?** Fly around the cube from above. The highlight on its top moves with you, but the brightness of the rest does not change. The diffuse part contains only N and L. The view direction V is only in the specular part.
+3. **Without `normalize`.** Replace `normalize(v_Normal)` with `v_Normal` in the fragment shader for a moment:
+
+   | With `normalize` | Without |
+   |---|---|
+   | ![The lit scene: cube, pyramid and floor](../images/17-lit.png) | ![The same view: cube and pyramid are darker, the floor is the same](../images/17-not-normalized.png) |
+
+   The cube has a scale of 2, so its normals have a length of 0.5 after the vertex shader, and it gets half of the diffuse light. The floor has a scale of 1 and does not change. A dot product is the cosine of an angle only if both directions have the length 1.
+
+---
+
+## Limits of the Method
+
+- **There are no shadows.** The cube does not know the pyramid, and the floor below the cube is as bright as the rest. Each fragment looks only at its own normal.
+- **Ambient light is a guess.** It has the same strength everywhere, also in a corner that no light would reach.
+- **Highlights are too simple.** A rough surface spreads its light over a larger area, so its highlight should also get weaker. Ours only gets wider. A shiny surface also does not show its surroundings.
+- **One light.** The scene has a sun, and no lamps.
 
 ---
 

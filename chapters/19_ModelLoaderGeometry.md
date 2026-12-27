@@ -8,6 +8,29 @@ This chapter focuses on geometry: extracting positions, normals, and UV coordina
 
 ---
 
+## Background
+
+### What Has to Change on the Way
+
+**Chapter 18** has shown how a glTF file is built. Its data is close to what we need, but not the same:
+
+| | In the file | In our `Mesh` |
+|---|---|---|
+| Attributes | One block of all positions, then one of all normals, and so on | All four attributes of a vertex next to each other |
+| Position | 3 floats | 4 floats, with w = 1 |
+| Missing attributes | Allowed, except for the position | Every vertex has all four |
+| Indices | 1, 2 or 4 bytes, or none at all | Always 4 bytes |
+
+So we cannot give the bytes of the file directly to a `VertexBuffer`. The loader takes one value from each block, builds a `Vertex` from them, and does this for all vertices.
+
+A glTF mesh can have several **primitives**, for example one for each material. We make one `Mesh` of each primitive, because each one is one draw call. So one glTF file gives a list of meshes.
+
+### A File Is Not Our Code
+
+A mistake in our code should stop the program, so that we find it. A mistake in a file is different: it can come from another person or another program, and it can happen to a player. `LoadFromFile()` returns `nullptr` then, and logs the reason. The caller decides what to do without the model. The `Shader` class of **Chapter 10** throws an exception instead, because without its shader the program cannot show anything.
+
+---
+
 ## Keeping tinygltf out of Model.h
 
 The natural first instinct is to put all the loading logic directly in `Model`. The problem is that `Model.h` is included by scene code, application code, and anywhere else that works with models. If `Model.h` includes `tiny_gltf.h`, that header — which is large — gets compiled into every one of those translation units. Compile times grow, and tinygltf's internal types pollute the namespace of every file that needed only `GetMeshes()`.
@@ -253,6 +276,10 @@ namespace VizEngine
     }
 ```
 
+Both functions follow the same way, which you know from **Chapter 18**: accessor, buffer view, buffer. Each step is an index from the file, so each one is checked before we use it. The last check compares the end of the data with the end of the buffer.
+
+Why two functions? A primitive without positions is useless, so a mistake there is an error. Normals and texture coordinates can be replaced, so a mistake there is only a warning. The second function also compares with the number of **positions**: a file with 100 positions and 50 normals would make our loop read past the end.
+
 ---
 
 ## Step 3: ModelLoader — the inner class
@@ -337,6 +364,8 @@ Still inside `Model.cpp`, define `Model::ModelLoader` and its `Load` entry point
         return model;
     }
 ```
+
+`new Model()` instead of `std::make_unique`: the constructor is private, and `ModelLoader` may call it, because a nested class can use the private parts of the class around it. `make_unique` is a function outside of the class, so it may not.
 
 ---
 
@@ -664,6 +693,33 @@ cd ../..
 ![A plain white duck on the marble floor, with the wicker cube and the black pyramid behind it](../images/19-duck-geometry.png)
 
 The camera of this picture is lower and closer than the start position, at (0, 2.3, -8.3). The duck stands between it and the other objects, lit by `defaultlit.shader` with the normals from the glTF file. It is plain white, because it has no texture and no color of its own yet. Chapter 20 will replace that with the glTF material.
+
+---
+
+## Check it
+
+1. **The numbers.** The log must contain these lines:
+
+   ```
+   [HH:MM:SS] [VizPsyche] [trace] Mesh created: 2399 vertices, 12636 indices
+   [HH:MM:SS] [VizPsyche] [info] Loaded 'Duck.glb': 1 mesh(es)
+   ```
+
+   12636 indices are 4212 triangles. On average, five triangles use the same vertex, so the index buffer saves a lot here. For the cube, it was only one and a half.
+
+2. **The normals as colors.** Change the last line of `defaultlit.shader` for a moment:
+
+   ```glsl
+   FragColor = vec4(norm * 0.5 + 0.5, 1.0);
+   ```
+
+   ![The scene in artificial colors: the floor is light green, each side of cube and pyramid has one color, and the colors flow smoothly over the duck](../images/19-normals.png)
+
+   Red, green and blue are x, y and z of the normal. Everything that points up is light green. A side of the cube has one color, because its four vertices have the same normal. On the duck, the colors flow into each other. Its triangles are as flat as those of the cube, but neighbors share their vertices and with them their normals, so the light sees a round body. If the duck had a single color here, its normals would be missing.
+
+   The log now has some warnings about uniforms that were not found. The compiler has removed the light, because nothing uses it any more (**Chapter 10**).
+
+3. **A missing file.** Write `Dukc.glb` in `Application.cpp`. The log shows `Model file not found` and `Failed to load the duck model`. The scene appears without the duck, and the program runs.
 
 ---
 

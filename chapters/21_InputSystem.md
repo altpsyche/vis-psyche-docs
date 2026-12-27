@@ -9,6 +9,24 @@ Create an `Input` class with keyboard and mouse polling using typed enums for ke
 
 ---
 
+## Background
+
+### Asking or Being Told
+
+There are two ways to learn about a key. A **callback** tells us when something happens: the key went down. Or we **ask** in every frame: is it down now?
+
+For movement, asking is the better way. The camera should move in every frame while **W** is down, and we do not care about the moment when it began. For a single action such as closing the window, we want the moment and not the state.
+
+`Input` answers both questions by asking only. It stores the state of all keys twice, of this frame and of the one before. If a key is down now and was up before, it has just been pressed. This needs no list of events, and all code in a frame gets the same answer, no matter when it asks.
+
+It has a price. If a key goes down and up again between two frames, we never see it. At 60 frames per second, this would be a tap of less than 17 milliseconds. You will hardly manage that, but at 5 frames per second you will.
+
+### Movement and Scrolling
+
+The mouse works in the same way: two positions, and their difference is the way since the last frame. The scroll wheel has no state that we could ask for. A wheel is not "at" a place, it only turns. So GLFW can only tell us, and we have to add up what comes in during a frame. At the end of the frame, somebody has to set the sum back to 0.
+
+---
+
 ## Design
 
 | Feature | Purpose |
@@ -316,6 +334,13 @@ namespace VizEngine
 }  // namespace VizEngine
 ```
 
+Some details:
+
+- **The numbers of `KeyCode` are those of GLFW.** So a `static_cast` is enough, and there is no table to translate them. But only `Input.cpp` relies on that. A program that uses `KeyCode::W` never includes GLFW.
+- **All functions are `static`.** The computer has one keyboard and one mouse, so there is nothing to make a second object of.
+- **`Update()` copies first and asks after that.** The other way around, both arrays would always be the same.
+- **`s_FirstMouse`** throws away the way from the first frame. Between `Init()` and the first `Update()`, the program loads its models, and you may have moved the mouse in that time.
+
 ---
 
 ## Step 3: Update CMakeLists.txt
@@ -511,6 +536,24 @@ Run the Sandbox and tap the space bar once:
 The key was down for three frames, so there are three `held` lines, but only one `pressed` and one `released`. Hold the key longer, and only the number of `held` lines grows. The line `Key pressed: 32` comes from the `KeyCallback` of Chapter 6, and 32 is the value of `KeyCode::Space`.
 
 Remove the three lines again.
+
+---
+
+## Check it
+
+You have already seen the log of a single tap. Three more things to try. Take the changes back after that.
+
+1. **The scroll wheel.** Add this line after `window.ProcessInput();`, and turn the wheel up and down:
+
+   ```cpp
+   if (Input::GetScrollDelta() != 0.0f) VP_CORE_INFO("Scroll: {}", Input::GetScrollDelta());
+   ```
+
+   Up is positive and down is negative. A mouse wheel usually gives whole numbers, and a touchpad small parts of them. Now remove the call of `Input::EndFrame()`. After the first turn, the line appears in every frame, because nobody sets the sum back.
+
+2. **Another window.** Hold **W**, and switch to another program with the keyboard while the key is down. The camera stops. GLFW releases all keys when the window loses the focus. Without that, the camera would fly on until you come back.
+
+3. **Twice per frame.** Call `Input::Update();` a second time, directly after `window.ProcessInput();`, and add the three lines for the space bar again. You see `held`, but never `pressed` or `released`. The second call has compared the frame with itself.
 
 ---
 

@@ -6,20 +6,37 @@ Create a `Camera` class that generates view and projection matrices. This lets y
 
 ---
 
-## Camera Concepts
+## Background
 
-### View Matrix
+### The View Matrix
 
-Transforms world space → camera space. Created using:
-- Camera position
-- Pitch (up/down) and Yaw (left/right) rotation
+There is no camera in OpenGL. The GPU draws what is in front of the origin, and nothing can change that. So we do not move the camera through the world. We move the whole world in the opposite direction.
 
-### Projection Matrix
+An example: our camera stands at (0, 0, -10) and looks along +Z. A cube at the origin is 10 units in front of it. The **view matrix** moves and turns the world, until the camera is at the origin and looks along -Z. That is the direction that OpenGL uses for "forward". The cube is at (0, 0, -10) after that, again 10 units in front.
 
-Transforms camera space → clip space. We use **perspective projection**:
-- Field of view (FOV)
-- Aspect ratio
-- Near/far planes: the camera sees only what is between these two distances (**Chapter 7**). A near plane that is very close to 0 makes the depth test less exact for far objects, so we use `0.1f` and `100.0f`
+We build this matrix with `glm::lookAt` from the position of the camera and the point it looks at.
+
+### Two Angles and a Direction
+
+The camera stores where it looks as two angles: **yaw** turns it to the left and right, and **pitch** up and down. `GetForward()` turns them into a direction:
+
+$$\text{forward} = (\cos p \cdot \sin y,\ \ \sin p,\ \ \cos p \cdot \cos y)$$
+
+Read it in two steps. The pitch $p$ decides how steep the direction is: $\sin p$ is the height, and $\cos p$ is what is left for the ground. The yaw $y$ then divides this rest between x and z. With both angles at 0, the result is (0, 0, 1).
+
+The other two directions follow from the cross product, which gives a vector at a right angle to two others. Forward and the up of the world give right. Right and forward give the up of the camera, which is tilted when it looks down.
+
+This has a limit. If the camera looks straight up, forward and up are the same direction, and there is no right angle to find. So the code below stops the pitch at 1.5 radians, about 86 degrees.
+
+### The Projection Matrix
+
+The **projection matrix** decides how much of the world fits into the picture, and makes far objects small. It needs three things:
+
+- **Field of view (FOV)**: the angle between the upper and the lower edge of the picture. At a distance $d$, the picture is $2 \cdot d \cdot \tan(\text{FOV} / 2)$ units high. With 45 degrees and 10 units, that is 8.3. So our cube with a height of 2 takes about a quarter of the picture.
+- **Aspect ratio**: the width of the window divided by its height. Without it, a cube in a wide window would be wide too.
+- **Near and far plane**: the camera sees only what is between these two distances (**Chapter 7**). We use `0.1f` and `100.0f`.
+
+Why not a near plane of 0.0001, to be safe? The depth buffer does not spread its values evenly. With our two numbers, half of all values are used up at a distance of only 0.2, and everything behind it shares the other half. The closer the near plane, the worse this gets. Then two surfaces far away get the same depth, and flicker.
 
 ---
 
@@ -212,6 +229,8 @@ namespace VizEngine
 > [!IMPORTANT]
 > **Which way is forward?** At yaw 0, `GetForward()` returns `(0, 0, 1)`, so the camera looks along **+Z**. To see objects at the origin, place the camera at a **negative** Z.
 
+Each setter calculates only the matrix that it changes. The position and the angles belong to the view matrix, and the field of view and the aspect ratio to the projection matrix. Both are stored, so asking for one of them several times in a frame costs nothing.
+
 ---
 
 ## Step 3: Update CMakeLists.txt
@@ -318,6 +337,10 @@ Movement needs **delta time**, the seconds since the last frame. Multiplying the
              // Set uniforms
 ```
 
+**Why the minus in the mouse code?** The camera looks along +Z, so +X is on its left (**Chapter 13**). A larger yaw turns it towards +X, which means to the left. If the mouse moves to the right, `dx` is positive, and the yaw has to become smaller. The y coordinate of a cursor grows downwards, so `dy` needs a minus too.
+
+**Why `+= deltaTime` for the cube?** Before, the angle was the time since the start. Now each frame adds what belongs to it, as for the camera. After one second, the cube has turned by one radian, no matter how many frames that took.
+
 > [!NOTE]
 > **Raw GLFW**: This code asks GLFW directly for the state of a key. For four keys that is good enough.
 
@@ -351,6 +374,20 @@ The first value in the constructor is the field of view. Change the `45.0f` in `
 | ![The wicker cube fills the middle of the picture](../images/14-fov-narrow.png) | ![The same cube is small, with a lot of empty space around it](../images/14-fov-wide.png) |
 
 The camera stands at the same place in both pictures. A narrow field of view shows a small part of the world, so the cube looks large. A wide one shows more of the world, so the cube looks small. Set it back to `45.0f` before you continue.
+
+---
+
+## Check it
+
+1. Hold **W** until you are inside of the cube. You see its sides from inside, and then you leave it on the other side. The camera is only a point, and nothing stops it.
+2. Hold the right mouse button and turn around by 180 degrees. Now press **W**. You move away from the cube: forward is where the camera looks, and not a fixed axis.
+3. Look down and press **W**. You sink. `GetForward()` contains the pitch.
+4. **The far plane.** Change `100.0f` in the constructor to `11.0f` for a moment:
+
+   ![Wicker cube whose rear corners are cut off in a straight line, against an empty background](../images/14-far-plane.png)
+
+   The center of the cube is 11.2 units away from the start position, so the plane goes through the middle of it. Everything behind the plane is missing. Move closer, and the cube becomes complete.
+5. **Without the limit.** Remove the line with `glm::clamp` for a moment, and look up farther and farther. Behind the highest point, the picture turns over, and left and right are swapped. Put the line back.
 
 ---
 

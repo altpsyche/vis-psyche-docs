@@ -15,6 +15,8 @@ def only(part):
                                              f"vec3 result = {part};"),))
 
 
+NOT_NORMALIZED = State("17", setup=TURN, changes=((LIT_SHADER, "vec3 norm = normalize(v_Normal);", "vec3 norm = v_Normal;"),))
+
 SHOTS = [
     Shot("17-ambient", only("ambient"), CUBE_TOP, SMOOTH),
     Shot("17-diffuse", only("diffuse"), CUBE_TOP, SMOOTH),
@@ -22,6 +24,7 @@ SHOTS = [
     Shot("17-combined", CH17, CUBE_TOP, SMOOTH),
     Shot("17-unlit", CH16, FRONT_17),
     Shot("17-lit", CH17, FRONT_17),
+    Shot("17-not-normalized", NOT_NORMALIZED, FRONT_17),
     Shot("17-roughness-low", CH17, CUBE_TOP, SMOOTH, INSPECTOR),
     Shot("17-roughness-high", CH17, CUBE_TOP, "scene[2].Roughness = 0.6f;", INSPECTOR),
 ]

@@ -16,6 +16,29 @@ Create `Transform` and `Mesh` classes to represent 3D objects with position, rot
 
 ---
 
+## Background
+
+### One shape, many places
+
+The vertices of a mesh are in **local space**, around the origin of the object. To put the object somewhere, we could change all its vertices and upload them again. But they are on the GPU already, and moving a million vertices costs time. So the vertices stay as they are, and we send one matrix with 16 numbers. The vertex shader multiplies each vertex with it.
+
+That is why we need two classes. The `Mesh` says what an object looks like, and the `Transform` says where it is. Ten cubes need one mesh and ten transforms.
+
+### The order matters
+
+A model matrix contains three steps: scale, rotate, move. Let us follow the point (1, 0, 0), with a scale of 2, a quarter turn around the y axis, and a move by (5, 0, 0):
+
+| Order | After step 1 | After step 2 | After step 3 |
+|---|---|---|---|
+| Scale, rotate, move | (2, 0, 0) | (0, 0, -2) | **(5, 0, -2)** |
+| Move, scale, rotate | (6, 0, 0) | (12, 0, 0) | **(0, 0, -12)** |
+
+In the first row, the object grows and turns around its own center, and lands at (5, 0, 0) plus a little. That is what we expect if we say "it is at x = 5". In the second row, the scale also doubles the way, and the turn swings the object around the origin of the world. So the first order is the one that we use.
+
+With matrices, the step that happens first is written last: `move * rotate * scale * point`. The point is on the right, so the matrix next to it acts first.
+
+---
+
 ## Step 1: Create Transform.h
 
 These classes do not wrap OpenGL, so they go in a new folder, `VizEngine/src/VizEngine/Core/`.
@@ -83,6 +106,8 @@ namespace VizEngine
 > Rotation is stored in **radians** internally. Use `GetRotationDegrees()` and `SetRotationDegrees()` for UI.
 
 **Why this order of rotations?** With more than one angle, the result depends on the order. Turn your head to the right, then look up. You nod around the axis through your ears, and this axis has turned together with your head. To get the same with fixed axes, the nod must come first and the turn last. If the nod came last, it would always go around the x axis of the world, and after a quarter turn you would tilt your head to the side instead of looking up. The same holds for an object on the ground: whatever its pitch and roll are, changing the yaw turns it around the vertical axis.
+
+Three angles have a weak point. If the pitch is exactly 90 degrees, yaw and roll turn the object around the same axis, and one direction is lost. This is called **gimbal lock**. For our objects and our camera, which never looks straight up, that is no problem.
 
 ---
 
@@ -163,6 +188,12 @@ namespace VizEngine
 > - `Position` is `vec4` (homogeneous coordinates from Chapter 7, w=1 for points)
 > - `GetVertexArray()` and `GetIndexBuffer()` are used by `Renderer::Draw()`
 > - Internal buffers use `unique_ptr` for RAII
+
+---
+
+The four members of `Vertex` are the table of **Chapter 9**: 13 floats in the same order, 52 bytes without a gap. This is why the constructor of `Mesh` can upload the whole array with `vertices.size() * sizeof(Vertex)`.
+
+A mesh returns `unique_ptr` from its factory functions. The caller owns it, and can turn it into a `shared_ptr` if several objects should use it.
 
 ---
 
@@ -341,6 +372,12 @@ namespace VizEngine
 
 ---
 
+**Why does a cube have 24 vertices, and not 8?** It has 8 corners, but a vertex is more than a corner. Three sides meet in each corner, and each side has a normal of its own. The texture coordinates are different too. If one of the attributes differs, it is another vertex. So we need 3 vertices per corner, or 4 per side. The index buffer still saves something: without it, the 6 sides with 2 triangles each would need 36.
+
+**Why do the corners go around counter-clockwise?** Seen from outside, the three corners of each triangle follow each other against the direction of a clock. OpenGL uses this order to tell the front of a triangle from its back. It draws both, so a mistake would not be visible now. We keep to the rule, because a mesh that breaks it is hard to repair later.
+
+---
+
 ## Step 4: Update CMakeLists.txt
 
 Add the new `Mesh.cpp` to the build system.
@@ -515,6 +552,33 @@ We enabled the test in **Chapter 6**. Put its line in `Application.cpp` in a com
 | ![Solid cube of wicker with two sides and the top visible](../images/13-depth-on.png) | ![The same cube, but the side on the right is missing, and the bottom and a rear side are visible inside it](../images/13-depth-off.png) |
 
 Without the test, the last side that is drawn wins. `CreateCube` adds the bottom and one of the rear sides after the side on the right, so they cover it, and you look into the cube. Enable the test again before you continue.
+
+---
+
+## Check it
+
+Make each change for a moment in `Application.cpp`, and take it back after that.
+
+1. **Two cubes, one mesh.** Add this before `window.SwapBuffers();`:
+
+   ```cpp
+   Transform second = cubeTransform;
+   second.Position = glm::vec3(3.0f, 0.0f, 0.0f);
+   shader.SetMatrix4fv("u_MVP", projection * view * second.GetModelMatrix());
+   renderer.Draw(cubeMesh->GetVertexArray(), cubeMesh->GetIndexBuffer(), shader);
+   ```
+
+   ![Two wicker cubes next to each other, turned by the same angle](../images/13-two-cubes.png)
+
+   Each cube turns around its own center. The log still says `Mesh created: 24 vertices, 36 indices` only once. And the second cube is on the **left**, although its x is positive: our camera looks along +Z, and then +X points to the left.
+
+2. **The wrong order.** Give the cube the scale `glm::vec3(4.0f, 1.0f, 1.0f)`. It becomes a beam, and the beam turns. Now move the line with `glm::scale` in `Transform.h` up, directly below the one with `glm::translate`, so that the scale happens after the rotation:
+
+   | Scale first | Rotation first |
+   |---|---|
+   | ![Long beam of wicker with right angles, turned to one side](../images/13-scale-first.png) | ![The same object, but flat and wide, and its corners are no longer right angles](../images/13-rotation-first.png) |
+
+   On the right, the cube turns first, and then it is stretched along the x axis of the world. Its angles are no longer right, and they change while it turns. No object in the real world does that.
 
 ---
 

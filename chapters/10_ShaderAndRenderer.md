@@ -17,6 +17,31 @@ Create a `Shader` class that handles loading, compiling, and using GLSL shader p
 
 ---
 
+## Background
+
+### A compiler inside of the driver
+
+Our C++ code is compiled once, before the program starts. A shader is different: the program carries its source code as text, and the graphics driver compiles it while the program runs. Each GPU has its own machine code, and only the driver knows it.
+
+So the work of our class has these stages, and each of them can fail:
+
+```mermaid
+flowchart LR
+    file["Shader file"] -->|parse| source["Two texts"]
+    source -->|compile| objects["Two shader objects"]
+    objects -->|link| program["One program"]
+```
+
+Compiling finds mistakes inside of one shader, such as a missing semicolon. Linking connects the two, and finds what does not fit together, such as an `in` of the fragment shader for which the vertex shader has no `out`. OpenGL does not report either on its own. We have to ask after each stage, and the text with the reason comes from the driver.
+
+### Uniforms have numbers
+
+A uniform has a name in the shader, but OpenGL sets it by a number, its **location**. `glGetUniformLocation` translates the name. It has to search for it, and we set several uniforms for each object in every frame. So the class remembers each answer in a map.
+
+The answer is -1 if there is no such uniform. There are two reasons for that: a typing mistake, or a uniform that the shader declares but does not use. The compiler removes the second kind. OpenGL ignores a value for location -1 without an error, so we write a warning ourselves.
+
+---
+
 ## Shader File Format
 
 Both shaders of a program live in one file. A `#shader` line marks where each one starts:
@@ -395,6 +420,14 @@ namespace VizEngine
 }  // namespace VizEngine
 ```
 
+Some details that are easy to miss:
+
+- **`Bind()` comes before the setters.** `glUniform...` has no parameter for the program. It writes into the one that is in use. If you set a value while another shader is bound, the wrong shader gets it.
+- **A program keeps its values.** A uniform stays as it is until somebody sets it again, also over several frames.
+- **We delete the two shader objects after linking.** The program contains the result, as an executable contains the result of object files.
+- **The map also remembers -1.** So a missing uniform gives one warning, and not one in every frame.
+- **`GL_FALSE` in the matrix functions** means that OpenGL should not swap rows and columns. GLM stores its matrices column by column, exactly as OpenGL expects them.
+
 ---
 
 ## Step 4: Update CMakeLists.txt
@@ -515,6 +548,33 @@ A quad with a different color in each corner fills the middle of the window. Fro
 ![Rectangle with red, green, blue and yellow corners that blend into each other](../images/10-quad.png)
 
 Look at the diagonal from red to blue. This is the edge where the two triangles of the quad meet. Each triangle blends only the colors of its own three corners. The quad is wider than it is high because positions go straight to the screen, and the window is wider than it is high.
+
+---
+
+## Check it
+
+Make each change for a moment, build, and look. Take it back after that.
+
+1. **A uniform.** Before you start the program, predict what the quad looks like with this color:
+
+   ```cpp
+   shader.SetVec4("u_ObjectColor", glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
+   ```
+
+   ![Rectangle that is red on the left side and becomes black towards the right side](../images/10-tint.png)
+
+   The shader multiplies, so only the red part of each corner is left. Red and yellow contain red, and both are on the left. Green and blue have none, so the right side is black.
+
+2. **An error in the shader.** Write `u_ObjectColour` in the last line of the fragment shader. No C++ file has changed, and the build only copies the shader. The program ends at once, with a message such as this one from an NVIDIA driver:
+
+   ```
+   [HH:MM:SS] [VizPsyche] [error] FRAGMENT Shader Error:
+   0(12) : error C1503: undefined variable "u_ObjectColour"
+   ```
+
+   The error is in line 12, but not of the file. Our parser gives each shader to the driver as a text of its own, so the driver counts from the line after `#shader fragment`.
+
+3. **An error in C++.** Now write the wrong name in `Application.cpp` instead: `shader.SetVec4("u_ObjectColour", ...)`. The program runs. There is one warning, `Uniform 'u_ObjectColour' not found`, and the quad is black. Nobody has set the real uniform, and all uniforms start with 0.
 
 ---
 

@@ -17,6 +17,29 @@ Apply the RAII patterns from Chapter 8 to create OpenGL buffer wrappers. By the 
 
 ---
 
+## Background
+
+### One vertex in memory
+
+In **Chapter 2** and **Chapter 7**, a vertex had a position and a color. In this book, a vertex has four attributes. They stand next to each other in one long array of floats:
+
+| Attribute | Floats | Starts at byte |
+|---|---|---|
+| Position (x, y, z, w) | 4 | 0 |
+| Normal (x, y, z) | 3 | 16 |
+| Color (r, g, b, a) | 4 | 28 |
+| Texture coordinates (u, v) | 2 | 44 |
+
+That makes 13 floats, or 52 bytes. The next vertex begins at byte 52, the one after it at byte 104. This distance is the **stride**.
+
+The GPU sees only bytes. For each attribute, `glVertexAttribPointer` has to say how many floats it has, where it starts and how large the stride is. By hand, that is six numbers per attribute. If you add an attribute in front, all the numbers after it change, and a wrong one gives no error, only a broken picture. So `VertexBufferLayout` calculates them: you say which attributes there are, and in which order.
+
+### Why four classes?
+
+Each class has one job. A buffer owns memory on the GPU, and does not know what its bytes mean. The layout knows the meaning, and owns nothing. The vertex array connects the two. So a buffer class can hold any kind of vertex, and only the layout has to change.
+
+---
+
 ## Step 1: Create VertexBuffer
 
 **Create `VizEngine/src/VizEngine/OpenGL/VertexBuffer.h`:**
@@ -115,6 +138,10 @@ namespace VizEngine
 
 }  // namespace VizEngine
 ```
+
+`glBufferData` does two things: it reserves memory on the GPU, and copies our data into it. After the constructor, nobody needs the array in our own memory any more. `GL_STATIC_DRAW` is a hint for the driver: we write the data once and draw it often.
+
+The constructor takes `const void*` and a number of bytes, because the class does not care what is inside. The other functions follow the pattern of **Chapter 8**: copying is forbidden, and a move leaves the ID 0 behind, so that only one object deletes the buffer.
 
 ---
 
@@ -221,6 +248,8 @@ namespace VizEngine
 
 }  // namespace VizEngine
 ```
+
+This class looks almost the same, with one difference. It takes a number of indices, not of bytes, and remembers it. The draw call has to know how many indices it should read, and OpenGL does not remember that for us.
 
 ---
 
@@ -412,6 +441,14 @@ namespace VizEngine
 }  // namespace VizEngine
 ```
 
+`LinkVertexBuffer()` is the heart of this chapter. It goes through the attributes in the order of the `Push` calls:
+
+- `i` is the location, the number that a shader uses for this attribute. The first `Push` gets location 0, the second one location 1.
+- `offset` grows by the size of each attribute. For our vertex, it takes the values 0, 16, 28 and 44 from the table.
+- The stride is the same for all of them.
+
+The order of the first two lines matters. The vertex array must be bound, because it stores the settings. The vertex buffer must be bound too, because `glVertexAttribPointer` has no parameter for it and takes the one that is bound (**Chapter 7**).
+
 ---
 
 ## Step 5: Update CMakeLists.txt
@@ -535,6 +572,22 @@ Press Escape. The three "deleted" messages prove that the destructors run.
 ![Terminal with the log: three created lines for the buffers, then a key press and three deleted lines](../images/09-log.png)
 
 Compare the order. C++ destroys local objects in the reverse order of their creation, so the index buffer is created last and deleted first. All three are gone before `GLFW terminated`, because `window` is the first object that `Run()` creates and the last one it destroys.
+
+---
+
+## Check it
+
+There is no picture yet, but we can test the classes. Make each change for a moment, and take it back after that.
+
+1. **The stride.** Add this line after the four `Push` calls. The log must say 52, as in the table:
+
+   ```cpp
+   VP_CORE_INFO("Stride: {} bytes", layout.GetStride());
+   ```
+
+2. **No copies.** Add `VertexBuffer copy = vbo;` after the index buffer. The program must not compile: `use of deleted function`. Without this rule, two objects would delete the same buffer.
+3. **A move.** Now write `VertexBuffer moved = std::move(vbo);` instead. The log still shows one `VertexBuffer deleted: ID=1`, and not two. But the line comes first now, before the index buffer. Can you say why? `moved` owns the buffer, and it was created last.
+4. **A wrong type.** Change the last `Push<float>(2)` to `Push<int>(2)`. The compiler accepts it, but the linker does not find `Push<int>`.
 
 ---
 
