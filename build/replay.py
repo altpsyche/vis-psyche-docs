@@ -20,14 +20,16 @@ What it understands:
 A path such as `../MyGame/src/MyGame.cpp` is outside the reader's repository (Chapter 55).
 It is written to <out>/chNN-outside/MyGame, and that project is built after the engine.
 
-Every instruction gets one of three results:
+Every instruction gets one of these results:
   exact          The file has the lines the book shows.
   worked around  It does not, but a rule below found the place. Always reported.
   failed         The change is not in the tree. Always reported, exit code 1.
+  left out       A decoration that is not on this computer. Always reported, no failure.
 
 Nothing is downloaded, and nothing is written outside --out. Libraries and
 binary files come from the working tree of the engine repository. The folders of
-VizEngine/assets/polyhaven must be there too: Chapters 56b, 60 and 65 say how to get them.
+VizEngine/assets/polyhaven are not in it: Chapters 56b, 60 and 65 say how to get them.
+Without them everything is built, but pictures and programs show pink instead.
 """
 import argparse
 import concurrent.futures
@@ -58,7 +60,8 @@ DOWNLOADS = {
     "11": [
         ("VizEngine/vendor/stb_image/stb_image.h", "VizEngine/vendor/stb_image/stb_image.h"),
     ],
-    # Whole folders, as links. They are not in the engine repository either: everybody downloads them once
+    # Whole folders, as links. They are not in the engine repository either: everybody downloads them once.
+    # They are only decoration, see DECORATION
     **{chapter: [(f"VizEngine/assets/polyhaven/{name}", f"VizEngine/assets/polyhaven/{name}") for name in names]
        for chapter, names in {
            "56b": ("large_grey_tiles", "medieval_red_brick", "white_sandstone_bricks_03"),
@@ -66,6 +69,9 @@ DOWNLOADS = {
            "65": ("cobblestone_floor_04", "concrete_pavement", "street_lamp_01", "utility_box_01"),
        }.items()},
 }
+
+# Without these files the program still works, so a computer that does not have them can check the book
+DECORATION = "VizEngine/assets/polyhaven/"
 
 # Boundaries where the book itself says that the project does not build.
 NOT_BUILDABLE = {
@@ -276,7 +282,8 @@ class Replay:
         """Use a file or folder of the engine repository in the reader's tree."""
         source = self.engine / source
         if not source.exists() or (source.is_dir() and not any(source.iterdir())):
-            self.report(line, path, "failed", f"not available offline: {source}")
+            self.report(line, path, "left out" if path.startswith(DECORATION) else "failed",
+                        f"not available offline: {path if path.startswith(DECORATION) else source}")
             return
         if source.is_file():
             with open(source, "rb") as f:
@@ -769,6 +776,7 @@ def print_results(results, skipped, verbose):
                 print(f"        not in the file | {line.strip()}")
 
     show("Failed:", [r for r in results if r.status == "failed"])
+    show("Left out, only decoration:", [r for r in results if r.status == "left out"])
     show("Worked around:", [r for r in results if r.status == "worked around"])
     show("Exact, but in more than one place:",
          [r for r in results if r.status == "exact" and r.text])
@@ -776,9 +784,9 @@ def print_results(results, skipped, verbose):
         print("\nCode blocks without an instruction, not applied:")
         for chapter, line, language, lead in skipped:
             print(f"  {chapter}:{line}  {language}  {lead[:100]}")
-    count = {s: sum(r.status == s for r in results) for s in ("exact", "worked around", "failed")}
+    count = {s: sum(r.status == s for r in results) for s in ("exact", "worked around", "failed", "left out")}
     print(f"\nInstructions: {count['exact']} exact, {count['worked around']} worked around, "
-          f"{count['failed']} failed. {len(skipped)} code blocks have no instruction"
+          f"{count['failed']} failed" + (f", {count['left out']} left out" if count["left out"] else "") + f". {len(skipped)} code blocks have no instruction"
           + ("." if verbose else " (--verbose lists them)."))
 
 
