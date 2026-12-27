@@ -73,7 +73,7 @@ DOWNLOADS = {
            "65": ("cobblestone_floor_04", "concrete_pavement", "street_lamp_01", "utility_box_01"),
        }.items()},
     # The game beside the repository has the same decoration, in a folder of its own
-    "66f": [(f"../MyGame/assets/polyhaven/{name}", f"Sandbox/assets/polyhaven/{name}") for name in
+    "66f": [(f"../DuckDuckRun/assets/polyhaven/{name}", f"Sandbox/assets/polyhaven/{name}") for name in
             ("herringbone_parquet", "quatrefoil_jacquard_fabric", "book_encyclopedia_set_01", "chess_set",
              "baseball_01", "vintage_oil_lamp")],
 }

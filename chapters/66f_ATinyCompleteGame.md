@@ -2,7 +2,7 @@
 
 # Chapter 66f: A Tiny Complete Game
 
-An engine is proven by a game. In this chapter, MyGame becomes one: a rubber duck has to cross a street of toy cars on the floor of a living room. It has a goal, a way to lose, two levels and an end. We do not add a single line to the engine. Whatever is missing goes on a list, and that list is as useful as the game.
+An engine is proven by a game. In this chapter, MyGame becomes one, and gets a real name, **DuckDuckRun**: a rubber duck has to cross a street of toy cars on the floor of a living room. It has a goal, a way to lose, two levels and an end. We do not add a single line to the engine. Whatever is missing goes on a list, and that list is as useful as the game.
 
 ---
 
@@ -36,7 +36,7 @@ The engine has everything for the opposite: keys with names (**Chapter 64**), fi
 | **Level** | The rules: wait, win or lose, show a text, load the next scene. |
 | **level1.scene**, **level2.scene** | The two levels. The second one needs no new code. |
 
-All of it is in the folder of MyGame. The repository of the engine does not change in this chapter.
+All of it is in the folder of the game. The repository of the engine does not change in this chapter.
 
 ---
 
@@ -81,7 +81,67 @@ Is that not slow? No. The models and textures belong to `Assets`, and they stay 
 
 ---
 
-## Step 1: Things for the Room
+## Step 1: A Name, and Things for the Room
+
+"MyGame" was a good name for a program that only had to start. A real game deserves a real one. Close the player, and rename the folder and the two files with the old name. The `build` folder goes, because CMake writes the whole path of a project into it:
+
+```bash
+# Windows
+move ..\MyGame ..\DuckDuckRun
+move ..\DuckDuckRun\MyGame.vizproject ..\DuckDuckRun\DuckDuckRun.vizproject
+move ..\DuckDuckRun\src\MyGame.cpp ..\DuckDuckRun\src\DuckDuckRun.cpp
+rmdir /s /q ..\DuckDuckRun\build
+
+# Linux
+mv ../MyGame ../DuckDuckRun
+mv ../DuckDuckRun/MyGame.vizproject ../DuckDuckRun/DuckDuckRun.vizproject
+mv ../DuckDuckRun/src/MyGame.cpp ../DuckDuckRun/src/DuckDuckRun.cpp
+rm -r ../DuckDuckRun/build
+```
+
+**Update `../DuckDuckRun/CMakeLists.txt`:**
+
+```diff
+ cmake_minimum_required(VERSION 3.21)
+-project(MyGame LANGUAGES C CXX)
++project(DuckDuckRun LANGUAGES C CXX)
+
+ # The folder of the engine. Give it once: cmake -S . -B build -DVIZPSYCHE_DIR=<path to vis-psyche>
+...
+ add_subdirectory(${VIZPSYCHE_DIR} vis-psyche)
+
+-vizpsyche_add_game(MyGame MyGame.vizproject src/MyGame.cpp)
++vizpsyche_add_game(DuckDuckRun DuckDuckRun.vizproject src/DuckDuckRun.cpp)
+```
+
+**Update `../DuckDuckRun/DuckDuckRun.vizproject`:**
+
+```diff
+ {
+-  "name": "My Game",
++  "name": "DuckDuckRun",
+   "assets": "assets",
+```
+
+This name is in the title of the window. It is also the name of the folder of the user (**Chapter 55**), so the window and the settings begin with their first values again. Now build everything once under the new name:
+
+```bash
+# Windows
+cd ..\DuckDuckRun
+cmake -B build -DVIZPSYCHE_DIR=../VizPsyche
+cmake --build build --config Debug
+cd ..\VizPsyche
+
+# Linux
+cd ../DuckDuckRun
+cmake -B build -DVIZPSYCHE_DIR=../VizPsyche
+cmake --build build
+cd ../VizPsyche
+```
+
+No engine file mentions the game, so none has to change. That is the reward for **Chapter 55**.
+
+### Things for the room
 
 A game is also what it looks like. This one takes place on the floor of a living room, seen by somebody who plays with toys.
 
@@ -89,21 +149,21 @@ The car is from the Khronos samples. Two photos of a living room, which serve as
 
 ```bash
 # Windows
-mkdir ..\MyGame\assets\prefabs ..\MyGame\assets\polyhaven
-curl.exe -L -o ..\MyGame\assets\ToyCar.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ToyCar/glTF-Binary/ToyCar.glb
-curl.exe -L -o ..\MyGame\assets\polyhaven\lythwood_lounge_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_lounge_1k.hdr
-curl.exe -L -o ..\MyGame\assets\polyhaven\lythwood_room_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_room_1k.hdr
+mkdir ..\DuckDuckRun\assets\prefabs ..\DuckDuckRun\assets\polyhaven
+curl.exe -L -o ..\DuckDuckRun\assets\ToyCar.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ToyCar/glTF-Binary/ToyCar.glb
+curl.exe -L -o ..\DuckDuckRun\assets\polyhaven\lythwood_lounge_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_lounge_1k.hdr
+curl.exe -L -o ..\DuckDuckRun\assets\polyhaven\lythwood_room_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_room_1k.hdr
 
 # Linux
-mkdir -p ../MyGame/assets/prefabs ../MyGame/assets/polyhaven
-curl -L -o ../MyGame/assets/ToyCar.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ToyCar/glTF-Binary/ToyCar.glb
-curl -L -o ../MyGame/assets/polyhaven/lythwood_lounge_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_lounge_1k.hdr
-curl -L -o ../MyGame/assets/polyhaven/lythwood_room_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_room_1k.hdr
+mkdir -p ../DuckDuckRun/assets/prefabs ../DuckDuckRun/assets/polyhaven
+curl -L -o ../DuckDuckRun/assets/ToyCar.glb https://github.com/KhronosGroup/glTF-Sample-Assets/raw/5109ab2a499c5a2c784b86e460fa491d52256e25/Models/ToyCar/glTF-Binary/ToyCar.glb
+curl -L -o ../DuckDuckRun/assets/polyhaven/lythwood_lounge_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_lounge_1k.hdr
+curl -L -o ../DuckDuckRun/assets/polyhaven/lythwood_room_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/lythwood_room_1k.hdr
 ```
 
 If a link to a photo does not work, take it from its page: [lythwood_lounge](https://polyhaven.com/a/lythwood_lounge) and [lythwood_room](https://polyhaven.com/a/lythwood_room), with **1K** and **HDR**.
 
-The other things are sets. Download each one as in **Chapter 56b**, with **1K** and **glTF**, and unpack it into a folder with its name in `../MyGame/assets/polyhaven/`:
+The other things are sets. Download each one as in **Chapter 56b**, with **1K** and **glTF**, and unpack it into a folder with its name in `../DuckDuckRun/assets/polyhaven/`:
 
 | Set | For |
 |---|---|
@@ -120,10 +180,10 @@ The room itself is a prefab, and the four chess pieces in front are another one.
 
 ```bash
 # Windows
-curl.exe -L -o "../MyGame/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/prefabs/{room,chess_pieces}.prefab"
+curl.exe -L -o "../DuckDuckRun/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/prefabs/{room,chess_pieces}.prefab"
 
 # Linux
-curl -L -o "../MyGame/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/prefabs/{room,chess_pieces}.prefab"
+curl -L -o "../DuckDuckRun/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/prefabs/{room,chess_pieces}.prefab"
 ```
 
 Open `room.prefab`. Three things in it are worth a look.
@@ -138,7 +198,7 @@ Open `room.prefab`. Three things in it are worth a look.
 
 ## Step 2: The First Level
 
-**Create `../MyGame/assets/scenes/level1.scene`:**
+**Create `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```json
 {
@@ -206,10 +266,10 @@ The light needs some words, because it decides if the picture is beautiful:
 
 The project should start with this scene:
 
-**Update `../MyGame/MyGame.vizproject`:**
+**Update `../DuckDuckRun/DuckDuckRun.vizproject`:**
 
 ```diff
-   "name": "My Game",
+   "name": "DuckDuckRun",
    "assets": "assets",
 -  "startScene": "assets/scenes/duck.scene"
 +  "startScene": "assets/scenes/level1.scene"
@@ -220,13 +280,13 @@ The old scene is not needed any more:
 
 ```bash
 # Windows
-del ..\MyGame\assets\scenes\duck.scene
+del ..\DuckDuckRun\assets\scenes\duck.scene
 
 # Linux
-rm ../MyGame/assets/scenes/duck.scene
+rm ../DuckDuckRun/assets/scenes/duck.scene
 ```
 
-Start the player with MyGame. You do not have to build, because no code has changed:
+Start the player with DuckDuckRun. You do not have to build again, because no code has changed:
 
 ![The room without cars. The duck stands alone on the parquet, in the shadow of a window bar](../images/66f-room.png)
 
@@ -234,9 +294,9 @@ Start the player with MyGame. You do not have to build, because no code has chan
 
 ## Step 3: One Press, One Hop
 
-First, the keys. Until now, MyGame had none.
+First, the keys. Until now, the game had none.
 
-**Create `../MyGame/assets/input.json`:**
+**Create `../DuckDuckRun/assets/input.json`:**
 
 ```json
 {
@@ -248,10 +308,10 @@ One action with three ways to use it: letters, arrows and a gamepad.
 
 Now the code. `Spin` and the old `Hop` go, and a player comes. It is a new file from the first line to the last:
 
-**Replace `../MyGame/src/MyGame.cpp`:**
+**Replace `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```cpp
-// MyGame/src/MyGame.cpp
+// DuckDuckRun/src/DuckDuckRun.cpp
 // Chapter 65b: The engine draws. What is left is the game.
 // Chapter 66d: The game is a library, and the player starts it.
 // Chapter 66f: A Tiny Complete Game — a duck has to cross the street.
@@ -336,7 +396,7 @@ VP_GAME(SceneRuntime&)
 
 The duck in the scene gets the behaviour. It moves in fixed steps, so it also needs `SmoothMotion` from **Chapter 63b**:
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
        "Components": {
@@ -351,7 +411,7 @@ The duck in the scene gets the behaviour. It moves in fixed steps, so it also ne
    ]
 ```
 
-Build MyGame, start the player, and hop around. The duck cannot leave the picture to the sides, and it cannot go back behind its first row. But the rug does not mean anything yet, and there is nothing to be afraid of.
+Build DuckDuckRun, start the player, and hop around. The duck cannot leave the picture to the sides, and it cannot go back behind its first row. But the rug does not mean anything yet, and there is nothing to be afraid of.
 
 ![The duck in the air above the parquet, with its shadow on the floor next to it](../images/66f-hop.png)
 
@@ -361,7 +421,7 @@ Build MyGame, start the player, and hop around. The duck cannot leave the pictur
 
 A car drives along x. When it leaves the picture on one side, it comes back on the other. So we never create or remove one while the game runs, and a lane is always the same: if you wait, the same gap comes again. The player can learn it.
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  	float m_FirstRow = 0.0f;
@@ -405,7 +465,7 @@ A car drives along x. When it leaves the picture on one side, it comes back on t
 
 The prefab has two entities. The root drives, and the model is below it:
 
-**Create `../MyGame/assets/prefabs/car.prefab`:**
+**Create `../DuckDuckRun/assets/prefabs/car.prefab`:**
 
 ```json
 {
@@ -438,7 +498,7 @@ The model lies on its side and is 380 units long, so its own entity turns it, ma
 
 Nine cars in four lanes. Each one is a link, a place and a speed:
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
          "SmoothMotion": {},
@@ -547,7 +607,7 @@ Build, and start. The street is alive, and the duck walks through the cars like 
 
 ## Step 5: Hit
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
 
@@ -659,7 +719,7 @@ Build, and start. The street is alive, and the duck walks through the cars like 
 
 All that is missing is somebody who knows the rules.
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  	}
@@ -751,7 +811,7 @@ All that is missing is somebody who knows the rules.
 
 The level is an entity like all others:
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
          "MeshRenderer": { "Mesh": "assets/Duck.glb#mesh/0", "Material": "assets/Duck.glb#material/0" },
@@ -775,7 +835,7 @@ Build, and play. This is the moment when it becomes a game. You will notice it, 
 
 ## Step 7: A Second Level, and an End
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  // The rules of the game, from top to bottom
@@ -854,7 +914,7 @@ The story of the level now has three ends instead of two. Compare it with the ru
 
 Two more keys:
 
-**Update `../MyGame/assets/input.json`:**
+**Update `../DuckDuckRun/assets/input.json`:**
 
 ```diff
  {
@@ -867,7 +927,7 @@ Two more keys:
 
 The first level has to know which one is next:
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
        "ID": "66f00000-0000-4000-8000-000000000007",
@@ -882,7 +942,7 @@ The first level has to know which one is next:
 
 For the second level, we need a lamp:
 
-**Create `../MyGame/assets/prefabs/oil_lamp.prefab`:**
+**Create `../DuckDuckRun/assets/prefabs/oil_lamp.prefab`:**
 
 ```json
 {
@@ -942,10 +1002,10 @@ And the level:
 
 ```bash
 # Windows
-curl.exe -L -o ..\MyGame\assets\scenes\level2.scene https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/scenes/level2.scene
+curl.exe -L -o ..\DuckDuckRun\assets\scenes\level2.scene https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/scenes/level2.scene
 
 # Linux
-curl -L -o ../MyGame/assets/scenes/level2.scene https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/scenes/level2.scene
+curl -L -o ../DuckDuckRun/assets/scenes/level2.scene https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/scenes/level2.scene
 ```
 
 It is a copy of the first one with other values:
@@ -970,14 +1030,14 @@ It is the same room, the same window and the same shadows. Only the light is dif
 
 ```bash
 # Windows
-cd ..\MyGame
+cd ..\DuckDuckRun
 cmake --build build --config Debug
-build\bin\Debug\Player.exe build\bin\Debug\MyGame.paths.json
+build\bin\Debug\Player.exe build\bin\Debug\DuckDuckRun.paths.json
 
 # Linux
-cd ../MyGame
+cd ../DuckDuckRun
 cmake --build build
-./build/bin/Player build/bin/MyGame.paths.json
+./build/bin/Player build/bin/DuckDuckRun.paths.json
 ```
 
 ### Check it
@@ -1049,7 +1109,7 @@ The most tiring one was the editor. Between two positions of a chess piece, ther
 
 At this point, you have:
 
-**A game**, with a beginning, two levels, a way to lose and an end.
+**DuckDuckRun**, a game with a beginning, two levels, a way to lose and an end.
 
 **Rules in one place**, as a function that you can read from top to bottom.
 

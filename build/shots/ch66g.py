@@ -1,7 +1,7 @@
 from .ch66f import LEVEL_1, SMALL, TEXT, WIDE
 from .common import Shot, State
 
-GAME = State("66g", project="MyGame", changes=SMALL, size=WIDE)
+GAME = State("66g", project="DuckDuckRun", changes=SMALL, size=WIDE)
 DUCK = (364, 320, 240, 200)
 
 SHOTS = [

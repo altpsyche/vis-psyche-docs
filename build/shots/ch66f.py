@@ -6,8 +6,8 @@ SMALL = ((PLAYER, "config.Width = 1280;", "config.Width = 960;"),
 WIDE = (960, 540)
 TEXT = {"Game": None}
 
-ROOM = State("66f", until="## Step 3", project="MyGame", changes=SMALL, size=WIDE)
-GAME = State("66f", project="MyGame", changes=SMALL, size=WIDE)
+ROOM = State("66f", until="## Step 3", project="DuckDuckRun", changes=SMALL, size=WIDE)
+GAME = State("66f", project="DuckDuckRun", changes=SMALL, size=WIDE)
 
 # A safe way over both streets. The cars start at the same places each time, so the keys can too
 LEVEL_1 = "90:W 116:W 138:W 164:W 186:W"

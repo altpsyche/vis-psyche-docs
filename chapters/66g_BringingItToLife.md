@@ -80,7 +80,7 @@ The stretching of the duck is the exception. It is a part of the hop, and the ho
 
 ## Step 1: A Duck That Is Not Made of Stone
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  // Chapter 65b: The engine draws. What is left is the game.
@@ -203,7 +203,7 @@ The stretching of the duck is the exception. It is a part of the hop, and the ho
 
 Why does the duck cross the street? Until now, because the rules say so. A better reason costs one behaviour.
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  // Chapter 66g: Life — nothing in the room stands still.
@@ -269,7 +269,7 @@ Why does the duck cross the street? Until now, because the rules say so. A bette
 
 **They are happy when the duck arrives.** It is the same movement, three times as fast and more than twice as high. The game does not have to say "well done". You see it.
 
-**Create `../MyGame/assets/prefabs/ducklings.prefab`:**
+**Create `../DuckDuckRun/assets/prefabs/ducklings.prefab`:**
 
 ```json
 {
@@ -321,7 +321,7 @@ It is the model of the duck, about half as big. The three sizes are a little dif
 
 Both levels get them. The rug is at the same place in both, so the entry is the same too:
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
          "Transform": { "Position": [ 5.0, 0.0, -1.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
@@ -340,7 +340,7 @@ Both levels get them. The rug is at the same place in both, so the entry is the 
  }
 ```
 
-**Update `../MyGame/assets/scenes/level2.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level2.scene`:**
 
 ```diff
          "Transform": { "Position": [ 7.0, 0.0, -1.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
@@ -367,7 +367,7 @@ Both levels get them. The rug is at the same place in both, so the entry is the 
 
 The floor is the biggest thing in the picture, and nothing happens on it. But we already have a window that nobody sees. So let us put a plant behind it that nobody sees either.
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  	glm::vec3 m_Scale = glm::vec3(1.0f);
@@ -425,15 +425,15 @@ The plant is seven twigs with 59 pairs of leaves, made from flat spheres. It is 
 
 ```bash
 # Windows
-curl.exe -L -o ..\MyGame\assets\prefabs\garden.prefab https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/prefabs/garden.prefab
+curl.exe -L -o ..\DuckDuckRun\assets\prefabs\garden.prefab https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/prefabs/garden.prefab
 
 # Linux
-curl -L -o ../MyGame/assets/prefabs/garden.prefab https://github.com/altpsyche/vis-psyche-docs/raw/84b983a29e698f7cdf3f7fcdea845f73f999bc79/files/MyGame/assets/prefabs/garden.prefab
+curl -L -o ../DuckDuckRun/assets/prefabs/garden.prefab https://github.com/altpsyche/vis-psyche-docs/raw/d54b18b2d3ca86687b2ee44e70e1203a97b5b980/files/DuckDuckRun/assets/prefabs/garden.prefab
 ```
 
 Only the twigs have a `Sway`, seven in total. The leaves are children, and go along. Each twig turns by a few degrees around the point where it begins, so its tip moves the most, as in reality.
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
          "Name": { "Value": "Ducklings" },
@@ -451,7 +451,7 @@ Only the twigs have a `Sway`, seven in total. The leaves are children, and go al
  }
 ```
 
-**Update `../MyGame/assets/scenes/level2.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level2.scene`:**
 
 ```diff
          "Name": { "Value": "Ducklings" },
@@ -483,7 +483,7 @@ It is also the best place for something like this. If a leaf were in the picture
 
 A toy car on a wooden floor is not quiet. Its body shakes a little. We have a behaviour for that:
 
-**Update `../MyGame/assets/prefabs/car.prefab`:**
+**Update `../DuckDuckRun/assets/prefabs/car.prefab`:**
 
 ```diff
        "Components": {
@@ -503,13 +503,13 @@ At night, a car needs lights:
 
 ```bash
 # Windows
-copy ..\MyGame\assets\prefabs\car.prefab ..\MyGame\assets\prefabs\night_car.prefab
+copy ..\DuckDuckRun\assets\prefabs\car.prefab ..\DuckDuckRun\assets\prefabs\night_car.prefab
 
 # Linux
-cp ../MyGame/assets/prefabs/car.prefab ../MyGame/assets/prefabs/night_car.prefab
+cp ../DuckDuckRun/assets/prefabs/car.prefab ../DuckDuckRun/assets/prefabs/night_car.prefab
 ```
 
-**Update `../MyGame/assets/prefabs/night_car.prefab`:**
+**Update `../DuckDuckRun/assets/prefabs/night_car.prefab`:**
 
 ```diff
          "MeshRenderer": { "Mesh": "assets/ToyCar.glb#mesh/0", "Material": "assets/ToyCar.glb#material/0" },
@@ -535,10 +535,10 @@ In `level2.scene`, all 15 cars use the new prefab. Replace `car.prefab` with `ni
 
 ```bash
 # Windows (PowerShell)
-(Get-Content ..\MyGame\assets\scenes\level2.scene) -replace 'prefabs/car.prefab', 'prefabs/night_car.prefab' | Set-Content ..\MyGame\assets\scenes\level2.scene
+(Get-Content ..\DuckDuckRun\assets\scenes\level2.scene) -replace 'prefabs/car.prefab', 'prefabs/night_car.prefab' | Set-Content ..\DuckDuckRun\assets\scenes\level2.scene
 
 # Linux
-sed -i 's|prefabs/car.prefab|prefabs/night_car.prefab|' ../MyGame/assets/scenes/level2.scene
+sed -i 's|prefabs/car.prefab|prefabs/night_car.prefab|' ../DuckDuckRun/assets/scenes/level2.scene
 ```
 
 ![The street at night. In front of each car, there is a small pool of warm light on the parquet](../images/66g-night.png)
@@ -549,7 +549,7 @@ Now the lights also help the player: at night, you see a car coming before you s
 
 ## Step 5: A Flame
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  	glm::vec3 m_Rotation = glm::vec3(0.0f);
@@ -588,7 +588,7 @@ Now the lights also help the player: at night, you see a car coming before you s
  }
 ```
 
-**Update `../MyGame/assets/prefabs/oil_lamp.prefab`:**
+**Update `../DuckDuckRun/assets/prefabs/oil_lamp.prefab`:**
 
 ```diff
        "Components": {
@@ -608,7 +608,7 @@ These are three waves. Two are multiplied, so the flame is quiet for a moment an
 
 ## Step 6: The Camera
 
-**Update `../MyGame/src/MyGame.cpp`:**
+**Update `../DuckDuckRun/src/DuckDuckRun.cpp`:**
 
 ```diff
  #include <VizEngine.h>
@@ -669,7 +669,7 @@ These are three waves. Two are multiplied, so the flame is quiet for a moment an
  }
 ```
 
-**Update `../MyGame/assets/scenes/level1.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level1.scene`:**
 
 ```diff
        "Components": {
@@ -683,7 +683,7 @@ These are three waves. Two are multiplied, so the flame is quiet for a moment an
      {
 ```
 
-**Update `../MyGame/assets/scenes/level2.scene`:**
+**Update `../DuckDuckRun/assets/scenes/level2.scene`:**
 
 ```diff
        "Components": {
@@ -717,14 +717,14 @@ After half a second, it is 22%, and after one second 5%. Two short frames leave 
 
 ```bash
 # Windows
-cd ..\MyGame
+cd ..\DuckDuckRun
 cmake --build build --config Debug
-build\bin\Debug\Player.exe build\bin\Debug\MyGame.paths.json
+build\bin\Debug\Player.exe build\bin\Debug\DuckDuckRun.paths.json
 
 # Linux
-cd ../MyGame
+cd ../DuckDuckRun
 cmake --build build
-./build/bin/Player build/bin/MyGame.paths.json
+./build/bin/Player build/bin/DuckDuckRun.paths.json
 ```
 
 ### Check it
