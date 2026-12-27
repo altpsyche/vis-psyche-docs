@@ -217,6 +217,12 @@ def set_column_widths(table: dict):
     """In LaTeX, a table without widths has one line per row, also if that is wider than the page."""
     _, _, columns, head, bodies, _ = table["c"]
     rows = head[1] + [row for body in bodies for row in body[3]]
+    has_picture = [any('"t": "Image"' in json.dumps(row[1][i][4]) for row in rows) for i in range(len(columns))]
+    if any(has_picture):  # To compare pictures, they need the same size
+        shares = [1.0 if picture else 0.4 for picture in has_picture]
+        for column, share in zip(columns, shares):
+            column[1] = {"t": "ColWidth", "c": share / sum(shares)}
+        return
     cells = [[words_of(row[1][i][4]) for row in rows] for i in range(len(columns))]
     longest = [max(len(" ".join(words)) for words in column) for column in cells]
     line = 85  # Characters that fit into the width of a page
@@ -231,12 +237,23 @@ def set_column_widths(table: dict):
         column[1] = {"t": "ColWidth", "c": width / max(line, sum(widths))}
 
 
+def code_with_long_words(code: str) -> dict:
+    """In colored code, LaTeX breaks lines only at spaces, and a long address would leave the page. So: no colors."""
+    escaped = re.sub(r"[\\{}]", lambda m: {"\\": r"\textbackslash{}"}.get(m[0], "\\" + m[0]), code)
+    return {"t": "RawBlock", "c": ["latex", "\\begin{Shaded}\n\\begin{Highlighting}"
+                                   "[breakafter=/,formatcom={\\color[HTML]{CCCCCC}}]\n"
+                                   f"{escaped}\n\\end{{Highlighting}}\n\\end{{Shaded}}"]}
+
+
 def prepare_for_pdf(book: dict) -> dict:
     def change(element):
         if element["t"] == "Table":
             set_column_widths(element)
-        if element["t"] == "CodeBlock" and not element["c"][0][1]:
-            element["c"][0][1] = ["default"]  # Only code with a language gets line breaks
+        if element["t"] == "CodeBlock":
+            if any(len(word) > 95 for word in element["c"][1].split()):
+                return code_with_long_words(element["c"][1])
+            if not element["c"][0][1]:
+                element["c"][0][1] = ["default"]  # Only code with a language gets line breaks
         # LaTeX does not know the boxes of the notes, but the template has a style for quotes
         if element["t"] == "Div" and {"note", "tip", "important", "warning", "caution"} & set(element["c"][0][1]):
             title, *rest = element["c"][1]
