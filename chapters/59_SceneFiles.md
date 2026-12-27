@@ -1983,7 +1983,7 @@ In the Sandbox, add a section with a button. And at the end of `OnCreate()`, one
  	{
 ```
 
-**Try it.** Build and start the program once, then open `VizEngine/assets/scenes/sandbox.scene` in an editor. Find the lamp. Its `Parent` is the ID of **Lamp Pivot**.
+**Try it.** Build and start the program once, then open `Sandbox/assets/scenes/sandbox.scene` in an editor. Find the lamp. Its `Parent` is the ID of **Lamp Pivot**.
 
 ---
 
@@ -2540,10 +2540,10 @@ Your file is as good as ours. The IDs are different, and we have rounded a few n
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
 
 # Linux
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
+curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---

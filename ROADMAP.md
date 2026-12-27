@@ -269,7 +269,7 @@ At the end of Chapter 66e, the engine contains:
 | 71b | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
 | 73 | Undo System | Command pattern, history, macros | Planned
-| 73b | Export | A folder or zip with player, game library and the assets that the game uses, files of the Sandbox move to its own folder, release 0.1 | Planned
+| 73b | Export | A folder or zip with player, game library and the assets that the game uses, the Sandbox and its assets get a repository of their own, release 0.1 | Planned
 | 73c | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
 
 **What the planned chapters still need**
@@ -291,11 +291,11 @@ At the end of Chapter 66e, the engine contains:
 - **Ch 68b**: `replay.py` never runs `cmake --install`.
 - **Ch 73b**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. A game cannot choose the size or the icon of its window yet, and an exported game should start without an argument, from a paths file with the name of the player.
 - **Ch 73b**: with `HotReload`, a game without its stamp file `<library>.stamp` does not start, and the library is copied to the folder of the user (Ch 66e). An exported game needs neither, so its player sets `HotReload` to `false`. Then shaders and textures are not watched either.
-- **Ch 73b**: the export follows scenes, prefabs, materials and textures, because `gltf-samples` alone has 1.4 GB. Assets that only C++ code names need a list in the project file.
+- **Ch 73b**: the export follows scenes, prefabs, materials and textures, because a folder of downloaded assets can be much larger than what a game uses. Assets that only C++ code names need a list in the project file.
 - **Ch 73b**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
 - **Ch 73b**: the Duck has a license of its own (SCEA) and should be replaced. The gold leaf comes from a Khronos sample and needs a credit (CC BY 4.0). The stones, bricks and houses are from Poly Haven (CC0) and need none, but the repository does not contain them, so the export has to run on a computer that has them. A file lists the licenses of all assets and libraries.
 - **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
-- **Ch 73b**: moving the files of the Sandbox changes `Sandbox.vizproject`, `.gitmodules`, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The files in `VizEngine/src/resources` do not move, because Ch 30 downloads one from there. The replay tool ignores `git mv`, so the chapter uses `mv`.
+- **Ch 73b**: the assets of the Sandbox are in `Sandbox/assets` since Ch 55. A repository of their own changes the links to new versions of scenes and prefabs, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The sky image in `VizEngine/src/resources` is used only by the Sandbox too. Moving it changes its ID, and Ch 30 downloads it from `main`, so that link needs a fixed commit first.
 - **Ch 73b**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
 - **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.

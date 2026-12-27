@@ -1189,12 +1189,12 @@ Start the Sandbox once and leave it running for all of these.
 
 2. **An include.** Make a mistake in `pbr_lighting.glsl`. The error has the number of that file, and the red line names the shader that includes it. In the path "Deferred" there are two red lines: `deferred_lighting.shader` includes the file too. Correct it.
 
-3. **A material.** Change `"roughness": 0.5` in `VizEngine/assets/materials/stone_floor.material` to `0.1`. The stone shines now, as after rain: the reflections of the lights are small and sharp. Change it back.
+3. **A material.** Change `"roughness": 0.5` in `Sandbox/assets/materials/stone_floor.material` to `0.1`. The stone shines now, as after rain: the reflections of the lights are small and sharp. Change it back.
 
 4. **An image.** In `brick.material`, change the entry `baseColorTexture` to `"assets/materials/mine.png"`. There is no such file, so the cube turns pink, and the panel names the missing file. Now copy any image to this place, for example the gold leaf of the sphere:
 
    ```bash
-   cp VizEngine/assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png VizEngine/assets/materials/mine.png
+   cp Sandbox/assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png Sandbox/assets/materials/mine.png
    ```
 
    | No file | After copying it |

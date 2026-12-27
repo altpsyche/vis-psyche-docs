@@ -30,6 +30,7 @@ The engine has avoided the problem so far, at a price:
 | Class / File | Description |
 |---|---|
 | **Paths** | Finds the three folders and turns `assets/Duck.glb` into the real place of the file. |
+| **Sandbox/assets** | The models move here, out of the folder of the engine. |
 | **Sandbox.vizproject** | The project file: name of the project, and where its assets are. |
 | **Sandbox.paths.json** | Written by CMake next to the program. It says where the engine and the project are. |
 | **Shader**, **Texture**, **Model** update | They ask `Paths` before they open a file. |
@@ -64,7 +65,7 @@ flowchart LR
     A[Sandbox] -->|next to it| B[Sandbox.paths.json]
     B -->|engine| C[VizEngine/src/resources]
     B -->|project| D[Sandbox.vizproject]
-    D -->|assets| E[VizEngine/assets]
+    D -->|assets| E[Sandbox/assets]
     D -->|name| F[Folder of the user]
 ```
 
@@ -506,16 +507,29 @@ The tests pass. The Sandbox does not use the class yet.
 
 ## Step 2: A Project File
 
+The models belong to the project, but they are still in `VizEngine/assets`, a folder of the engine. A game that uses the engine would get the duck of the Sandbox with it. So they move to their owner. Run this in the folder of the repository:
+
+```bash
+# Windows
+move VizEngine\assets Sandbox\assets
+
+# Linux
+mv VizEngine/assets Sandbox/assets
+```
+
+> [!NOTE]
+> If you added the samples as a submodule in **Chapter 11**, Git has to know the new place. Write `git mv` instead of `move` or `mv`.
+
 **Create `Sandbox/Sandbox.vizproject`:**
 
 ```json
 {
   "name": "Sandbox",
-  "assets": "../VizEngine/assets"
+  "assets": "assets"
 }
 ```
 
-The ending is our own invention, the content is JSON. The samples from Khronos stay where they are. Later projects will have their assets next to the project file.
+The ending is our own invention, the content is JSON. The path of the assets starts at the project file, so this is `Sandbox/assets`. In the code, nothing changes: `assets/` is only the name for this folder, wherever it is.
 
 ### CMake writes the paths file
 
@@ -987,11 +1001,11 @@ You need four files. Run this in the folder of the repository:
 ```bash
 # Windows
 mkdir ..\MyGame\src ..\MyGame\assets
-copy VizEngine\assets\gltf-samples\Models\Duck\glTF-Binary\Duck.glb ..\MyGame\assets\
+copy Sandbox\assets\gltf-samples\Models\Duck\glTF-Binary\Duck.glb ..\MyGame\assets\
 
 # Linux
 mkdir -p ../MyGame/src ../MyGame/assets
-cp VizEngine/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb ../MyGame/assets/
+cp Sandbox/assets/gltf-samples/Models/Duck/glTF-Binary/Duck.glb ../MyGame/assets/
 ```
 
 **Create `../MyGame/MyGame.vizproject`:**

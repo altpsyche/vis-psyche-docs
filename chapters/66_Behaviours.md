@@ -1272,7 +1272,7 @@ This works at the *root* of a copy only. The parts always follow the file, also 
 
 First the action. **F** is free, and on a gamepad it is **X**:
 
-**Update `VizEngine/assets/input.json`:**
+**Update `Sandbox/assets/input.json`:**
 
 ```diff
    "Zoom": { "type": "motion", "bindings": [ "MouseWheel" ] },
@@ -1414,12 +1414,12 @@ The barrier itself is a prefab with 15 entities. The most important ones are a g
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
-curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
+curl.exe -L -o Sandbox\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
+curl.exe -L -o Sandbox\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
-curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
+curl -L -o Sandbox/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
+curl -L -o Sandbox/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 ```
 
 If you have changed the street yourself, leave your file as it is, and add the barrier in the section **Scene Objects**: write `assets/prefabs/barrier.prefab` next to **Prefab**, press **Add Prefab**, and set `Position` to (2.95, 0.15, 4) and the second value of `Rotation` to 180.

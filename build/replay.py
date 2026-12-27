@@ -27,9 +27,10 @@ Every instruction gets one of these results:
   left out       A decoration that is not on this computer. Always reported, no failure.
 
 Nothing is downloaded, and nothing is written outside --out. Libraries and
-binary files come from the working tree of the engine repository. The folders of
-VizEngine/assets/polyhaven are not in it: Chapters 56b, 60 and 65 say how to get them.
-Without them everything is built, but pictures and programs show pink instead.
+binary files come from the working tree of the engine repository. Two folders are not
+in Git. Sandbox/assets/gltf-samples needs the files that the chapters download from the
+Khronos Group. Sandbox/assets/polyhaven has the sets of Chapters 56b, 60 and 65: without
+them everything is built, but pictures and programs show pink instead.
 """
 import argparse
 import concurrent.futures
@@ -62,7 +63,7 @@ DOWNLOADS = {
     ],
     # Whole folders, as links. They are not in the engine repository either: everybody downloads them once.
     # They are only decoration, see DECORATION
-    **{chapter: [(f"VizEngine/assets/polyhaven/{name}", f"VizEngine/assets/polyhaven/{name}") for name in names]
+    **{chapter: [(f"Sandbox/assets/polyhaven/{name}", f"Sandbox/assets/polyhaven/{name}") for name in names]
        for chapter, names in {
            "56b": ("large_grey_tiles", "medieval_red_brick", "white_sandstone_bricks_03"),
            "60": ("modular_factory_facade", "modular_urban_apartments_facade"),
@@ -71,7 +72,7 @@ DOWNLOADS = {
 }
 
 # Without these files the program still works, so a computer that does not have them can check the book
-DECORATION = "VizEngine/assets/polyhaven/"
+DECORATION = "Sandbox/assets/polyhaven/"
 
 # Boundaries where the book itself says that the project does not build.
 NOT_BUILDABLE = {
@@ -81,7 +82,7 @@ NOT_BUILDABLE = {
 # Where the files of a GitHub repository are in the engine's working tree.
 OFFLINE_REPOS = {
     "vis-psyche": "",
-    "glTF-Sample-Assets": "VizEngine/assets/gltf-samples",
+    "glTF-Sample-Assets": "Sandbox/assets/gltf-samples",
 }
 
 # =============================================================================
@@ -264,6 +265,7 @@ class Replay:
         self.tree = {}
         self.results = []
         self.skipped = []  # blocks that are not instructions
+        self.versions = {}  # repository: commit that the first link to it uses
         self.chapter = ""
 
     def report(self, line, target, status, text="", missing=()):
@@ -582,9 +584,12 @@ class Replay:
             github = re.match(r"https://github\.com/[^/]+/([^/]+)/raw/([^/]+)/(.+)", url)
             path = words[words.index("-o") + 1]
             if github and github[1] in OFFLINE_REPOS:
-                # The engine and the book must use the same version of the files
+                # The copy on this computer is one version of the files, so all links must name the same one
                 if OFFLINE_REPOS[github[1]]:
-                    self.checkout(at, OFFLINE_REPOS[github[1]], github[2])
+                    first = self.versions.setdefault(github[1], github[2])
+                    if first != github[2]:
+                        self.report(at, path, "worked around", f"{github[1]}: this link uses "
+                                                               f"{github[2][:9]}, the first one {first[:9]}")
                 # {a,b} in the URL means one download each, and #1 in the path is that part
                 braces = re.search(r"\{(.*)\}", github[3])
                 for part in braces[1].split(",") if braces else [""]:

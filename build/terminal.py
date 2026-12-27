@@ -546,7 +546,7 @@ def write_project(project, tree, engine):
 def open_desktop(names, home, out, project, engine, script="terminal.py", binds=()):
     """Run a script of this folder again on a private desktop, for one session."""
     runtime = f"/run/user/{os.getuid()}"
-    duck = engine / "VizEngine/assets/gltf-samples/Models/Duck/glTF"
+    duck = engine / "Sandbox/assets/gltf-samples/Models/Duck/glTF"
     kwin = home / ".config/kwinrc"
     kwin.parent.mkdir(parents=True, exist_ok=True)
     kwin.write_text("[Xwayland]\nXwaylandEisNoPrompt=true\n", encoding="utf-8")  # allow the key presses

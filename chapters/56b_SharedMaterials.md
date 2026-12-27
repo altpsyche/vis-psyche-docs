@@ -1331,7 +1331,7 @@ Do this for each of them:
 
 1. Open the page. Next to the download button, choose **1K** and **glTF**.
 2. Download the set. You get a file such as `large_grey_tiles_1k.gltf.zip`.
-3. Make a folder with the name of the set in `VizEngine/assets/polyhaven/`, and unpack the file into it. The images are then in `VizEngine/assets/polyhaven/large_grey_tiles/textures/`.
+3. Make a folder with the name of the set in `Sandbox/assets/polyhaven/`, and unpack the file into it. The images are then in `Sandbox/assets/polyhaven/large_grey_tiles/textures/`.
 
 **These files are only decoration.** Without them, everything in this book works, and what is missing is pink. You can also take textures of your own: put their paths into the material files below.
 
@@ -1344,14 +1344,14 @@ They do not belong into your repository, because everybody can download them aga
  imgui.ini
 +
 +# Assets from polyhaven.com
-+VizEngine/assets/polyhaven/
++Sandbox/assets/polyhaven/
 ```
 
 ### The Files
 
 Each material gets a file:
 
-**Create `VizEngine/assets/materials/stone_floor.material`:**
+**Create `Sandbox/assets/materials/stone_floor.material`:**
 
 ```json
 {
@@ -1364,7 +1364,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/sandstone.material`:**
+**Create `Sandbox/assets/materials/sandstone.material`:**
 
 ```json
 {
@@ -1376,7 +1376,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/brick.material`:**
+**Create `Sandbox/assets/materials/brick.material`:**
 
 ```json
 {
@@ -1390,7 +1390,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/sea.material`:**
+**Create `Sandbox/assets/materials/sea.material`:**
 
 ```json
 {
@@ -1400,7 +1400,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/gold.material`:**
+**Create `Sandbox/assets/materials/gold.material`:**
 
 ```json
 {
@@ -1412,7 +1412,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/glass.material`:**
+**Create `Sandbox/assets/materials/glass.material`:**
 
 ```json
 {
@@ -1421,7 +1421,7 @@ Each material gets a file:
 }
 ```
 
-**Create `VizEngine/assets/materials/lamp.material`:**
+**Create `Sandbox/assets/materials/lamp.material`:**
 
 ```json
 {

@@ -1235,7 +1235,7 @@ At a `co_await`, the whole game goes on. Somebody can delete the arm, or remove 
 
 `Range` is back, but it means something else than in **Chapter 66**. There, it was for the key. Now it is for safety. The prefab gets it too:
 
-**Update `VizEngine/assets/prefabs/barrier.prefab`:**
+**Update `Sandbox/assets/prefabs/barrier.prefab`:**
 
 ```diff
            "Enabled": true,

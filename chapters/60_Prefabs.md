@@ -1750,7 +1750,7 @@ Open `sandbox.scene`. The entry of the lamp is as short as in the introduction. 
 
 The parts are from two models on Poly Haven, and all of this is only decoration again. Without the models, the houses are pink. If you do not want them, skip this section, or build a house of your own from cubes and save it as a prefab.
 
-Download these two as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `VizEngine/assets/polyhaven/`:
+Download these two as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `Sandbox/assets/polyhaven/`:
 
 - [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade)
 - [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade)
@@ -1759,12 +1759,12 @@ The materials and the prefabs are ours. `curl` downloads each file in the braces
 
 ```bash
 # Windows
-curl.exe -L --create-dirs -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
-curl.exe -L --create-dirs -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
+curl.exe -L --create-dirs -o "Sandbox/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
+curl.exe -L --create-dirs -o "Sandbox/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
 
 # Linux
-curl -L --create-dirs -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
-curl -L --create-dirs -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
+curl -L --create-dirs -o "Sandbox/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
+curl -L --create-dirs -o "Sandbox/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
 ```
 
 Start the program, and press **Load Scene** with an **Animation Speed** of 0. Write the path of the first house into the field **Prefab**, press **Add Prefab**, and set **Position** and the second number of **Rotation**. Then do the same with the others:
@@ -1786,12 +1786,12 @@ If you want exactly our scene, download it with its lamp. They belong together, 
 
 ```bash
 # Windows
-curl.exe -L --create-dirs -o VizEngine\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L --create-dirs -o Sandbox\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
+curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
+curl -L --create-dirs -o Sandbox/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
+curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---

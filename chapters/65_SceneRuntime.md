@@ -1144,8 +1144,8 @@ Which scene comes first? This is not a question for the C++ code. It is a proper
 ```diff
  {
    "name": "Sandbox",
--  "assets": "../VizEngine/assets"
-+  "assets": "../VizEngine/assets",
+-  "assets": "assets"
++  "assets": "assets",
 +  "startScene": "assets/scenes/sandbox.scene"
  }
 ```
@@ -1590,17 +1590,17 @@ A list with one entry is not much of a list. The second scene is a street with t
 
 ```bash
 # Windows
-curl.exe -L -o "VizEngine/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
-curl.exe -L -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
-curl.exe -L -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
+curl.exe -L -o "Sandbox/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
+curl.exe -L -o "Sandbox/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
+curl.exe -L -o "Sandbox/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
 
 # Linux
-curl -L -o "VizEngine/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
-curl -L -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
-curl -L -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
+curl -L -o "Sandbox/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
+curl -L -o "Sandbox/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
+curl -L -o "Sandbox/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
 ```
 
-The surfaces, the lamps and the gray boxes at the walls are from Poly Haven again. Download these four as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `VizEngine/assets/polyhaven/`. Without them, the street works too, with pink in their place.
+The surfaces, the lamps and the gray boxes at the walls are from Poly Haven again. Download these four as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `Sandbox/assets/polyhaven/`. Without them, the street works too, with pink in their place.
 
 - [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04)
 - [concrete_pavement](https://polyhaven.com/a/concrete_pavement)

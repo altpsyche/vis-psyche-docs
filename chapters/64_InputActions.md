@@ -240,7 +240,7 @@ When we free the cursor, it returns to the place where it was captured. If you h
 
 This file belongs to the project, like a scene. For now, it has only the keyboard and the mouse.
 
-**Create `VizEngine/assets/input.json`:**
+**Create `Sandbox/assets/input.json`:**
 
 ```json
 {
@@ -1610,7 +1610,7 @@ The panels do not use the gamepad, so nothing blocks it. The new warnings in `Re
 
 ```
 
-**Update `VizEngine/assets/input.json`:**
+**Update `Sandbox/assets/input.json`:**
 
 ```diff
  {

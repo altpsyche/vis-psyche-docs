@@ -1042,14 +1042,14 @@ Then the files. `barrier.prefab` has no `Range` any more. If you have a copy of 
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
-curl.exe -L -o VizEngine\assets\prefabs\switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
-curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
+curl.exe -L -o Sandbox\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
+curl.exe -L -o Sandbox\assets\prefabs\switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
+curl.exe -L -o Sandbox\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
-curl -L -o VizEngine/assets/prefabs/switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
-curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
+curl -L -o Sandbox/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
+curl -L -o Sandbox/assets/prefabs/switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
+curl -L -o Sandbox/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 ```
 
 If you have changed the street yourself, keep your file, and add the switches in the section **Scene Objects**: write `assets/prefabs/switch.prefab` next to **Prefab**, and press **Add Prefab**. One goes to (2.95, 0.15, 2.2), and its **Target** is **Barrier**. The other one goes to (-2.95, 0.15, 8.9), and its **Target** is **Left Lamp 3**.
@@ -1120,10 +1120,10 @@ The lamp needs a new prefab:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
+curl.exe -L -o Sandbox\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
+curl -L -o Sandbox/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
 ```
 
 The post and its dark lantern are always there. **Glow** is a child with everything that shines: the light, a bulb, and a second, bright copy of the glass that hides the dark one. If we switch this one entity off, all of that is gone.

@@ -149,7 +149,7 @@ if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
     if(GIT_SUBMODULE)
         message(STATUS "Updating git submodules...")
         execute_process(
-            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive
+            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive VizEngine/vendor
             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             RESULT_VARIABLE GIT_SUBMOD_RESULT
         )
