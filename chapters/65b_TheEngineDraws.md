@@ -765,11 +765,11 @@ At this point, your engine has:
 
 ## What's Next
 
-MyGame has one system, for all ducks that turn. That is the right tool for a thousand objects that do the same. But a door, a switch or an enemy has a story of its own: when it starts, what it waits for, and what happens at the end. And our game code is still a part of the program, so a future editor could not load it.
+MyGame has one system, for all ducks that turn. That is the right tool for a thousand objects that do the same. But a door, a switch or an enemy has a story of its own: when it starts, what it waits for, and what happens at the end.
 
-**Chapter 66: Behaviours** attaches game logic to a single entity, and moves the code of the game into a library.
+**Chapter 66: Behaviours** attaches game logic to a single entity.
 
-> **Next:** Chapter 66: Behaviours *(planned)*
+> **Next:** [Chapter 66: Behaviours](66_Behaviours.md)
 
 > **Previous:** [Chapter 65: Scene Runtime](65_SceneRuntime.md)
 

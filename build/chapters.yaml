@@ -79,6 +79,7 @@ chapters:
   - chapters/64_InputActions.md
   - chapters/65_SceneRuntime.md
   - chapters/65b_TheEngineDraws.md
+  - chapters/66_Behaviours.md
 
 appendices:
   - chapters/A_Reference.md

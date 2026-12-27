@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 65b, VizPsyche has:
+As of Chapter 66, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** opens the barrier when the camera is near (Ch66).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -30,11 +30,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnSceneLoaded (Ch65), OnFixedUpdate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Scene runtime — owns the active scene, runs named systems in three phases, stops the game, switches scenes between two frames; the project file names the first scene (Ch65)
+- Behaviours — game logic for a single entity: a component with functions for the start, each frame, each fixed step, on and off, and the end; can remove itself safely (Ch66)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), and the scene runtime (Ch65)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), and behaviours (Ch66)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -154,7 +155,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63), and in how many fixed steps (Ch63b) |
 | `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b) |
-| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60); BeginStep(), EndStep(), SkipSmoothing(), ComputeWorldMatrix() (Ch63b) |
+| `Core/Scene.h` | Entities and components of the scene, `entt::registry` (Ch51); SetParent(), UpdateWorldTransforms() (Ch53); Duplicate() (Ch58); GetID(), Find(), GetRoots(), active camera (Ch59); GetPrefabRoot() (Ch60); BeginStep(), EndStep(), SkipSmoothing(), ComputeWorldMatrix() (Ch63b); IsActive(), RemoveBehaviour(), and Remove() that waits while a behaviour runs (Ch66) |
 | `Core/Components.h` | Name, MeshRenderer, Instances, CameraLens, Disabled (Ch52); Hierarchy, WorldTransform, Inactive (Ch53); Identity, Transient, UnknownComponents (Ch59); PrefabCopy, PrefabPart (Ch60), which knows its copy (Ch60b); SmoothMotion (Ch63b) |
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
@@ -166,11 +167,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
-| `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b) |
+| `Core/Behaviour.h` | Base class for game logic at one entity: OnStart() to OnDestroy(), Enabled, Get(), Find(); BehaviourState (Ch66) |
+| `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b); FindBehaviour and the functions that a behaviour has (Ch66) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
-| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65) |
+| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
@@ -331,7 +333,16 @@ VizEngine (namespace)
 │   ├── AddSystem(name, Phase::FixedStep/Update/LateUpdate, function, RunWhenStopped), GetSystems()
 │   ├── SetRunning(running), IsRunning()
 │   ├── SetSmoothMotion(smooth), GetSmoothMotion()
-│   └── LoadWantedScene(), RunSystems(), Update(), Clear() — by the Engine
+│   └── LoadWantedScene(), SwitchBehaviours() [Ch66], RunSystems(), Update(), Clear() — by the Engine
+│
+├── Behaviour (base class, component) [Ch66]
+│   ├── OnStart(), OnEnable() → before the first update
+│   ├── OnFixedUpdate(step), OnUpdate(deltaTime), OnLateUpdate(deltaTime) → before the systems of the phase
+│   ├── OnDisable(), OnDestroy()
+│   ├── Enabled — the first field in the inspector and in files
+│   ├── GetScene(), GetEntity() — from OnStart() on
+│   ├── Get<T>() → component of this entity, Find<T>(entity) → component or behaviour, nullptr without one
+│   └── GetState(), SwitchOn(), SwitchOff(), End() — by the Engine
 │
 ├── Paths (static) [Ch55]
 │   ├── Init(file) → error text, empty if all is well
@@ -395,7 +406,8 @@ VizEngine (namespace)
 ├── Scene
 │   ├── Add() → entt::entity, Remove(entity), Clear() [Ch51]
 │   ├── Create(name) → entt::entity [Ch52] — an entity with only a Name
-│   ├── SetEnabled(entity, enabled), IsEnabled(entity) [Ch52]
+│   ├── SetEnabled(entity, enabled), IsEnabled(entity) [Ch52], IsActive(entity) → also asks the parents [Ch66]
+│   ├── RemoveBehaviour<T>(entity) [Ch66] — as Remove(), it waits while a behaviour runs
 │   ├── GetCamera(entity, aspectRatio) → Camera [Ch52]
 │   ├── Add(model, name) → entt::entity [Ch53] — all nodes below one new entity
 │   ├── SetParent(child, parent, keepWorld), GetParent(), GetChildren(), IsBelow() [Ch53]
@@ -847,7 +859,9 @@ VERTEX Shader Error:
 | Everything is drawn twice | The application calls `Render()`, and the engine does it too (Ch65b) |
 | Entities from `OnCreate()` are gone | The engine loads the first scene after it. Use `OnSceneLoaded()` (Ch65) |
 | A system does nothing | The game is stopped, the system is switched off, or its name exists twice, see the log (Ch65) |
-| An object is one frame behind | A system in `LateUpdate` moves it (Ch65) |
+| An object is one frame behind | A system in `LateUpdate` moves it (Ch65), or `OnLateUpdate()` (Ch66) |
+| A function of a behaviour is never called | The class is not registered, the behaviour or its entity is off, the game is stopped, or a private function has the wrong parameters. Write `override` (Ch66) |
+| Values of a behaviour are lost after a change of the prefab file | They are not registered fields at the root. `OnStart()` makes the rest from them (Ch66) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53). Since Ch65, the engine does it, but only for its own scene |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
@@ -973,6 +987,7 @@ ctest --test-dir build --output-on-failure
 | Input actions, captured cursor, input and UI, presses in fixed steps, gamepad, dead zone, distance and speed | [64 Input Actions](64_InputActions.md) |
 | Systems and phases, stop and pause, switching scenes, start scene, functions for removed components | [65 Scene Runtime](65_SceneRuntime.md) |
 | Who calls the renderer, a program without drawing code, window without a camera | [65b The Engine Draws](65b_TheEngineDraws.md) |
+| Behaviours or systems, order of calls, safe removal, functions that a class overrides, state that survives | [66 Behaviours](66_Behaviours.md) |
 
 ---
 

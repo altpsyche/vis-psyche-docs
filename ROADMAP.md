@@ -32,7 +32,7 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 Each release is for Windows and Linux. Before it goes out:
 
-- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is Ch 66, where a library is loaded and unloaded.
+- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is Ch 66d, where a library is loaded and unloaded.
 - A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
 
 Between releases, a build with `clang-cl` that runs in Wine can find many Windows errors on Linux. It does not replace MSVC or real Windows drivers. This way is not tried yet.
@@ -41,18 +41,18 @@ Between releases, a build with `clang-cl` that runs in Wine can find many Window
 
 ## Current State
 
-At the end of Chapter 65b, the engine contains:
+At the end of Chapter 66, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, TimeAverages, Transform, UUID |
+| **Core** | Assets, Behaviour, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, TimeAverages, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, and the scene runtime (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, and behaviours (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
 ---
 
@@ -118,7 +118,7 @@ At the end of Chapter 65b, the engine contains:
 |-------|-------|-------|----------|--------|
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
-| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66 | (In Progress)
+| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66e | (In Progress)
 | 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (Not Started)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
@@ -237,7 +237,11 @@ At the end of Chapter 65b, the engine contains:
 | 64 | Input Actions | Named actions with types and their keys in a project file, one place that blocks them while the UI uses the input, one press for one fixed step, captured cursor, Escape belongs to the application, gamepad | Complete
 | 65 | Scene Runtime | The engine owns the active scene and runs named systems in three phases, stop, switching scenes between two frames, first scene in the project file | Complete
 | 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Complete
-| 66 | Behaviours | Game logic in C++ attached to entities, game code as a library, one player program that starts any game | Planned
+| 66 | Behaviours | Game logic for a single entity: a component with seven functions, a state for each one, two points of a frame for start, on and off, removing that waits, a barrier in the street | Complete
+| 66b | Messages | One behaviour says what has happened, another one decides what it means, names for messages in the inspector, a switch for the barrier and for a lamp | Planned
+| 66c | Timers and Coroutines | A story over time inside a behaviour: wait for seconds, for a step or for a condition, stop, stand still while it is off | Planned
+| 66d | The Game as a Library | A game without `main()`, one player program that starts any game, safe unloading, MyGame as the example | Planned
+| 66e | Reloading the Game | The player loads a new library while it runs, and starts the scene again. A check that game and engine still fit | Planned
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
@@ -247,12 +251,17 @@ At the end of Chapter 65b, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 66**: a behaviour needs a function for fixed steps next to the one for each frame (Ch 63b).
-- **Ch 66**: behaviours find actions by name (Ch 64), so the game library needs no part of them. In a fixed step, the same functions give the answer for that step.
-- **Ch 66**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), and for its storages in the scene, which `registry.reset(id)` removes. The `Scene` object stays the same all the time, so nothing of this goes by itself. `SceneRuntime` has no function to remove a system yet.
-- **Ch 66**: `VizEngine.h` includes `EntryPoint.h`, which defines `main()`. A game library would contain one. Only programs may include it.
-- **Ch 66**: EnTT makes the storage of a component in the library that touches it first. If that is the game library, even an engine component such as `PointLight` keeps code in it, and the program crashes after unloading. The engine has to make all its storages in the constructor of `Scene`. Objects such as `shared_ptr` and `std::function` that the game made must be gone too.
-- **Ch 66**: with GCC, a library may stay loaded after `dlclose()`, which hides such errors. Game libraries need `-fno-gnu-unique`. Windows locks a loaded library, so the engine loads a copy with a name of its own. A test loads, unloads and uses the scene afterwards.
+- **Ch 66b**: a message to a behaviour that is still New or Off, but should be On, has to start it first (Ch 66). Not while behaviours end, or one that has just ended would start again.
+- **Ch 66b**: while a behaviour receives a message, removing has to wait, as in every function of a behaviour (`Scene::HoldRemovals`, Ch 66).
+- **Ch 66c**: the runtime visits only classes that have an update function (Ch 66). `Barrier` has no `OnUpdate()`, but it can wait in a coroutine.
+- **Ch 66c**: a copy of a behaviour starts for itself (Ch 66), so it gets no timers and no coroutines.
+- **Ch 66d**: behaviours find actions by name (Ch 64), so the game library needs no part of them.
+- **Ch 66d**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, all behaviours have to end, and its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), for the names of its messages (Ch 66b), and for waiting timers and coroutines (Ch 66c). `SceneRuntime` has no function to remove a system yet.
+- **Ch 66d**: EnTT makes the storage of a component in the library that touches it first, also for a component of the engine. Groups and connected functions keep code of the library too. To remove single storages is not enough, so the scene gets a new registry and keeps only its storage of entities, which knows the old handles. `Scene::GetRegistry()` still returns the same object. Afterwards, `ComponentRegistry::ConnectHooks()` has to run again. Objects such as `shared_ptr` and `std::function` that the game made must be gone too.
+- **Ch 66d**: `VizEngine.h` includes `EntryPoint.h`, which defines `main()`. A game library would contain one. Only programs may include it.
+- **Ch 66d**: with GCC, a library may stay loaded after `dlclose()`, which hides such errors. Game libraries need `-fno-gnu-unique`. A test loads, unloads and uses the scene afterwards, and checks that the library is really gone.
+- **Ch 66e**: Windows locks a loaded library, so the engine loads a copy with a name of its own.
+- **Ch 66e**: a library that is only half written can end the program while it is loaded, and its size and time do not tell when it is complete. The build writes a small file after it, and `FileWatch` (Ch 57) looks at that one.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -281,7 +290,7 @@ At the end of Chapter 65b, the engine contains:
 - **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
 - **Ch 67**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Either the engine exports ImGui, or the UI of the editor belongs to the engine library. ImGuizmo goes to the same side.
 - **Ch 67**: `capture.py` starts only the Sandbox or a project outside the repository. It needs a way to take pictures of the editor and the player.
-- **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66).
+- **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66d). It uses the same way to load it, and it can keep the state when a new one is loaded (Ch 66e).
 - **Ch 67**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 67**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
 - **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one, such as a `--project` argument.
@@ -290,7 +299,7 @@ At the end of Chapter 65b, the engine contains:
 - **Ch 68b**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
 - **Ch 68b**: `replay.py` never runs `cmake --install`.
 - **Ch 73b**: the export follows scenes, prefabs, materials and textures, because `gltf-samples` alone has 1.4 GB. Assets that only C++ code names need a list in the project file.
-- **Ch 73b**: the street scene uses `Spin`, a component of the Sandbox, so the example project needs a game library.
+- **Ch 73b**: the street scene uses `Spin` and `Barrier`, components of the Sandbox, so the example project needs a game library (Ch 66d).
 - **Ch 73b**: the Duck has a license of its own (SCEA) and should be replaced. Damask and marble need credits (CC BY 4.0). A file lists the licenses of all assets and libraries.
 - **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
 - **Ch 73b**: moving the files of the Sandbox changes `Sandbox.vizproject`, `.gitmodules`, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The files in `VizEngine/src/resources` do not move, because Ch 30 downloads one from there. The replay tool ignores `git mv`, so the chapter uses `mv`.
@@ -301,6 +310,7 @@ At the end of Chapter 65b, the engine contains:
 - **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60). `PrefabPart::Copy` is a handle, so it must point to the root in the new scene (Ch 60b).
 - **Ch 67**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Play mode has to fill this object, or give everybody a new reference. A copy in another registry needs `ComponentRegistry::ConnectHooks()` too.
 - **Ch 67**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
+- **Ch 67**: a `Scene` that is destroyed without `Clear()` calls no `OnDestroy()` (Ch 66). The copy for play mode needs that call. A copied behaviour is New and starts for itself, so play mode begins with `OnStart()`.
 - **Ch 67**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
@@ -351,10 +361,11 @@ At the end of Chapter 65b, the engine contains:
 **What the planned chapters still need**
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
-- **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65), and its place among the others must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
+- **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65). It comes after the behaviours (Ch 66), so a force from `OnFixedUpdate()` acts in the same step. Its place among the other systems must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
 - **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). ImGui does not know that, so the invisible cursor would point at panels. While `Input::IsCursorCaptured()` is true, `UIManager` has to set `ImGuiConfigFlags_NoMouse`.
 - **Ch 78**: ends with release 0.5.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
+- **Ch 75**: a trigger sends a message (Ch 66b) with the entity that has entered. Jolt reports contacts from its own threads, so they wait in a list until the step is over. A message goes to one entity only, so a trigger at a child does not reach the behaviour at the root by itself.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
@@ -392,6 +403,10 @@ At the end of Chapter 65b, the engine contains:
 | 92c | Volumetric Clouds | Low, thick clouds with ray marching, reuse of earlier frames | Planned
 | 93 | Performance | Profiling, draw sorting, uniform buffer for the camera, optimization | Planned
 | 94 | Distribution | Release 1.0 on the base of the export (Ch 73b): optimized builds, credits, icon, version, test on clean computers | Planned
+
+**What the planned chapters still need**
+
+- **Ch 91**: waiting timers and coroutines are not saved (Ch 66c). A saved game contains the registered fields of a behaviour, and `OnStart()` makes the rest from them (Ch 66).
 
 **Deliverable**: Release 1.0, the complete game on OpenGL.
 
@@ -485,7 +500,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
-| XIV | Engine Infrastructure | 54–66 | In Progress |
+| XIV | Engine Infrastructure | 54–66e | In Progress |
 | XV | Editor | 67–73c | Planned |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
@@ -495,7 +510,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 

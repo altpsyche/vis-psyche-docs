@@ -109,6 +109,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 64: Input Actions](64_InputActions.md)
 - [Chapter 65: Scene Runtime](65_SceneRuntime.md)
 - [Chapter 65b: The Engine Draws](65b_TheEngineDraws.md)
+- [Chapter 66: Behaviours](66_Behaviours.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
