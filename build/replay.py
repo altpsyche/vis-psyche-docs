@@ -26,6 +26,9 @@ Every instruction gets one of these results:
   failed         The change is not in the tree. Always reported, exit code 1.
   left out       A decoration that is not on this computer. Always reported, no failure.
 
+After the last chapter, the tree must be the engine. --compare lists every file that is not
+the same. Only the comment at the top of a source file may differ.
+
 Nothing is downloaded, and nothing is written outside --out. Libraries and
 binary files come from the working tree of the engine repository. Two folders are not
 in Git. Sandbox/assets/gltf-samples needs the files that the chapters download from the
@@ -683,6 +686,40 @@ class Replay:
 
 
 # =============================================================================
+# Comparison with the engine
+# =============================================================================
+
+COMPARED = ("CMakeLists.txt", "VizEngine", "Sandbox", "Player", "Tests")
+NOT_COMPARED = ("VizEngine/vendor/", "VizEngine/docs/")
+
+
+def without_head(data):
+    """A source file without the comment at its top. There, the engine lists the chapters of a file."""
+    lines = data.split(b"\n")
+    start = next((i for i, l in enumerate(lines) if l.strip() and not l.startswith(b"//")), len(lines))
+    return b"\n".join(lines[start:]).rstrip()
+
+
+def compare(replay):
+    """Files that are not the same in the reader's tree and in the engine repository."""
+    tracked = {p for p in replay.git("ls-files", "--", *COMPARED).split("\n")
+               if p and not p.startswith(NOT_COMPARED)}
+    ours = {p: v for p, v in replay.tree.items()
+            if p.split("/")[0] in COMPARED and not p.startswith(NOT_COMPARED)}
+    different = [f"{p}  is only in the engine" for p in tracked - set(ours)]
+    for path, value in ours.items():
+        if isinstance(value, Path):
+            continue  # taken from the engine, or a download that is not in Git
+        if path not in tracked:
+            different.append(f"{path}  is only in the book")
+            continue
+        clean = without_head if path.endswith((".h", ".cpp", ".shader", ".glsl")) else bytes.rstrip
+        if clean(value.encode()) != clean((replay.engine / path).read_bytes()):
+            different.append(f"{path}  is different")
+    return sorted(different)
+
+
+# =============================================================================
 # Build
 # =============================================================================
 
@@ -812,6 +849,8 @@ def main():
     parser.add_argument("--discard-builds", action="store_true",
                         help="delete each build folder after a successful build")
     parser.add_argument("--strict", action="store_true", help="exit with 1 for workarounds too")
+    parser.add_argument("--compare", action="store_true",
+                        help="after the last chapter: exit with 1 if the engine has other source files")
     parser.add_argument("--verbose", action="store_true", help="list the blocks that were not applied")
     parser.add_argument("--engine", type=Path, default=BOOK.parents[2],
                         help="engine repository (default: the one that contains this book)")
@@ -850,6 +889,12 @@ def main():
     print(f"Applied chapters {order[0]} to {order[-1]}")
     print_results(replay.results, replay.skipped, args.verbose)
 
+    different = compare(replay) if args.compare else []
+    if args.compare:
+        print(f"\nCompared with the engine: {len(different) or 'no'} differences")
+        for line in different:
+            print(f"  {line}")
+
     built = {}
     if args.build:
         workers = min(args.parallel, len(boundaries), args.jobs)
@@ -872,7 +917,7 @@ def main():
 
     bad = any(r.status == "failed" or (args.strict and r.status == "worked around")
               for r in replay.results)
-    return 1 if bad or any(result == "FAILED" for result, _ in built.values()) else 0
+    return 1 if bad or different or any(result == "FAILED" for result, _ in built.values()) else 0
 
 
 if __name__ == "__main__":

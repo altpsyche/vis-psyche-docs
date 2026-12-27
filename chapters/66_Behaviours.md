@@ -956,8 +956,8 @@ Now the list for what has to wait. First the public part:
  #include <utility>
 
 ...
- 		return copies[entity];
- 	}
+         return copies[entity];
+     }
 
 -    void Scene::Remove(entt::entity entity)
 +    // =========================================================================

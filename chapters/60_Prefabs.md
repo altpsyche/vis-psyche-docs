@@ -1497,9 +1497,9 @@ If you duplicate a copy, you expect another copy. It needs the link, and its par
 **Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
 
 ```diff
- 		for (entt::entity original : GetBranch(entity))
- 		{
- 			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
+         for (entt::entity original : GetBranch(entity))
+         {
+             ComponentRegistry::WarnAboutUnknown(m_Registry, original);
 +            // A part of a copied prefab has the ID that fits the new root (Chapter 60).
 +            // Parents come first, so the root is ready
 +            UUID id = UUID::Create();
@@ -1509,24 +1509,24 @@ If you duplicate a copy, you expect another copy. It needs the link, and its par
 +            if (isPart)
 +                id = UUID::Combine(GetID(prefabRoot->second), part->InFile);
 
--			const entt::entity copy = CreateWithID(UUID::Create());
+-            const entt::entity copy = CreateWithID(UUID::Create());
 +            const entt::entity copy = CreateWithID(id);
- 			for (const ComponentType& type : ComponentRegistry::GetAll())
- 			{
- 				if (type.Has(m_Registry, original))
+             for (const ComponentType& type : ComponentRegistry::GetAll())
+             {
+                 if (type.Has(m_Registry, original))
 ...
- 			if (parent != entt::null)
- 				SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
- 			copies[original] = copy;
+             if (parent != entt::null)
+                 SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
+             copies[original] = copy;
 +
 +            // After SetParent(), which does not let a part go to another copy
 +            if (isPart)
 +                m_Registry.emplace<PrefabPart>(copy, PrefabPart(m_Registry.get<PrefabPart>(original)));
 +            if (m_Registry.all_of<PrefabCopy>(original))
 +                m_Registry.emplace<PrefabCopy>(copy, PrefabCopy(m_Registry.get<PrefabCopy>(original)));
- 		}
+         }
 
- 		// Now every copy exists, so references inside the branch can move to them (Chapter 59)
+         // Now every copy exists, so references inside the branch can move to them (Chapter 59)
 ```
 
 If you duplicate only the bulb, the new one cannot be a part, because the prefab has only one bulb. It becomes an entity of the scene, below the same pivot.

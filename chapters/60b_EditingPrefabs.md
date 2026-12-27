@@ -283,7 +283,7 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
  #include <cmath>
  #include <map>
 ...
- 			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
+             ComponentRegistry::WarnAboutUnknown(m_Registry, original);
              // A part of a copied prefab has the ID that fits the new root (Chapter 60).
              // Parents come first, so the root is ready
 -            UUID id = UUID::Create();
@@ -302,9 +302,9 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
 
 -            const entt::entity copy = CreateWithID(id);
 +            const entt::entity copy = CreateWithID(isPart ? GetPartID(m_Registry, part) : UUID::Create());
- 			for (const ComponentType& type : ComponentRegistry::GetAll())
- 			{
- 				if (type.Has(m_Registry, original))
+             for (const ComponentType& type : ComponentRegistry::GetAll())
+             {
+                 if (type.Has(m_Registry, original))
 ...
 
              // After SetParent(), which does not let a part go to another copy
@@ -313,7 +313,7 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
 +                m_Registry.emplace<PrefabPart>(copy, part);
              if (m_Registry.all_of<PrefabCopy>(original))
                  m_Registry.emplace<PrefabCopy>(copy, PrefabCopy(m_Registry.get<PrefabCopy>(original)));
- 		}
+         }
 ...
          }
          if (parent == GetParent(child)) return true;

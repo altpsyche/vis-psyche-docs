@@ -360,14 +360,14 @@ The entity carries its ID in a component:
      {
          const entt::entity entity = Create(name);
 ...
- 		{
- 			ComponentRegistry::WarnAboutUnknown(m_Registry, original);
+         {
+             ComponentRegistry::WarnAboutUnknown(m_Registry, original);
 
--			const entt::entity copy = m_Registry.create();
-+			const entt::entity copy = CreateWithID(UUID::Create());
- 			for (const ComponentType& type : ComponentRegistry::GetAll())
- 			{
- 				if (type.Has(m_Registry, original))
+-            const entt::entity copy = m_Registry.create();
++            const entt::entity copy = CreateWithID(UUID::Create());
+             for (const ComponentType& type : ComponentRegistry::GetAll())
+             {
+                 if (type.Has(m_Registry, original))
 ...
          return true;
      }
@@ -785,30 +785,30 @@ The third place gives no compiler error, so it is easy to forget. Imagine a tank
 **Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
 
 ```diff
- 				SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
- 			copies[original] = copy;
- 		}
+                 SetParent(copy, parentCopy != copies.end() ? parentCopy->second : parent, false);
+             copies[original] = copy;
+         }
 +
-+		// Now every copy exists, so references inside the branch can move to them (Chapter 59)
-+		for (const auto& [original, copy] : copies)
-+		{
-+			for (const ComponentType& type : ComponentRegistry::GetAll())
-+			{
-+				void* component = type.Find(m_Registry, copy);
-+				if (!component) continue;
-+				for (const ComponentField& field : type.Fields)
-+				{
-+					const FieldValue value = field.Get(component);
-+					auto* const* reference = std::get_if<entt::entity*>(&value);
-+					if (!reference) continue;
++        // Now every copy exists, so references inside the branch can move to them (Chapter 59)
++        for (const auto& [original, copy] : copies)
++        {
++            for (const ComponentType& type : ComponentRegistry::GetAll())
++            {
++                void* component = type.Find(m_Registry, copy);
++                if (!component) continue;
++                for (const ComponentField& field : type.Fields)
++                {
++                    const FieldValue value = field.Get(component);
++                    auto* const* reference = std::get_if<entt::entity*>(&value);
++                    if (!reference) continue;
 +
-+					const auto target = copies.find(**reference);
-+					if (target != copies.end()) **reference = target->second;
-+				}
-+			}
-+		}
- 		return copies[entity];
- 	}
++                    const auto target = copies.find(**reference);
++                    if (target != copies.end()) **reference = target->second;
++                }
++            }
++        }
+         return copies[entity];
+     }
 
 ```
 
