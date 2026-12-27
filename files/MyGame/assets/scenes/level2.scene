@@ -1,0 +1,214 @@
+{
+  "Version": 2,
+  "Camera": "66f00000-0000-4000-8000-000000000001",
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "66f00000-0000-4000-8000-000000000001",
+      "Components": {
+        "Name": { "Value": "Camera" },
+        "Transform": { "Position": [ 0.0, 13.2, -17.0 ], "Rotation": [ 41.0, 0.0, 0.0 ] },
+        "CameraLens": { "FOV": 34.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000002",
+      "Components": {
+        "Name": { "Value": "Look" },
+        "Environment": { "Sky": "assets/polyhaven/lythwood_room_1k.hdr", "IBLIntensity": 0.12 },
+        "PostProcessing": { "Exposure": 1.15, "BloomThreshold": 1.0, "BloomIntensity": 0.08 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000003",
+      "Components": {
+        "Name": { "Value": "Moon" },
+        "DirectionalLight": { "Direction": [ -0.72, -0.62, 0.2 ], "Diffuse": [ 1.3, 2.3, 4.8 ] }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000004",
+      "Prefab": "assets/prefabs/room.prefab",
+      "Components": {
+        "Name": { "Value": "Room" }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000005",
+      "Prefab": "assets/prefabs/chess_pieces.prefab",
+      "Components": {
+        "Name": { "Value": "Chess Pieces" },
+        "Transform": { "Position": [ 0.0, 0.0, -8.3 ] }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000006",
+      "Components": {
+        "Name": { "Value": "Duck" },
+        "Transform": { "Position": [ 0.0, 0.0, -7.0 ], "Rotation": [ 0.0, -90.0, 0.0 ], "Scale": [ 0.0054, 0.0054, 0.0054 ] },
+        "MeshRenderer": { "Mesh": "assets/Duck.glb#mesh/0", "Material": "assets/Duck.glb#material/0" },
+        "SmoothMotion": {},
+        "Duck": {}
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000007",
+      "Components": {
+        "Name": { "Value": "Level" },
+        "Level": {}
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000008",
+      "Prefab": "assets/prefabs/oil_lamp.prefab",
+      "Components": {
+        "Name": { "Value": "Oil Lamp" },
+        "Transform": { "Position": [ -7.6, 0.0, 2.6 ] }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000021",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 1" },
+        "Transform": { "Position": [ -9.0, 0.0, -6.0 ] },
+        "Car": { "Speed": 3.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000022",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 2" },
+        "Transform": { "Position": [ -3.0, 0.0, -6.0 ] },
+        "Car": { "Speed": 3.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000023",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 3" },
+        "Transform": { "Position": [ 4.0, 0.0, -6.0 ] },
+        "Car": { "Speed": 3.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000024",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 4" },
+        "Transform": { "Position": [ -6.0, 0.0, -5.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -3.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000025",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 5" },
+        "Transform": { "Position": [ 1.0, 0.0, -5.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -3.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000026",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 6" },
+        "Transform": { "Position": [ 8.0, 0.0, -5.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -3.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000027",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 7" },
+        "Transform": { "Position": [ -8.0, 0.0, -4.0 ] },
+        "Car": { "Speed": 4.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000028",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 8" },
+        "Transform": { "Position": [ 3.0, 0.0, -4.0 ] },
+        "Car": { "Speed": 4.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000029",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 9" },
+        "Transform": { "Position": [ -7.0, 0.0, -3.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -2.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000030",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 10" },
+        "Transform": { "Position": [ -1.0, 0.0, -3.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -2.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000031",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 11" },
+        "Transform": { "Position": [ 6.0, 0.0, -3.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -2.5 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000032",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 12" },
+        "Transform": { "Position": [ -5.0, 0.0, -2.0 ] },
+        "Car": { "Speed": 5.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000033",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 13" },
+        "Transform": { "Position": [ 5.0, 0.0, -2.0 ] },
+        "Car": { "Speed": 5.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000034",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 14" },
+        "Transform": { "Position": [ -9.0, 0.0, -1.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -4.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000035",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 15" },
+        "Transform": { "Position": [ 0.0, 0.0, -1.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -4.0 }
+      }
+    },
+    {
+      "ID": "66f00000-0000-4000-8000-000000000036",
+      "Prefab": "assets/prefabs/car.prefab",
+      "Components": {
+        "Name": { "Value": "Car 16" },
+        "Transform": { "Position": [ 7.0, 0.0, -1.0 ], "Rotation": [ 0.0, 180.0, 0.0 ] },
+        "Car": { "Speed": -4.0 }
+      }
+    }
+  ]
+}

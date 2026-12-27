@@ -1,0 +1,49 @@
+{
+  "Version": 2,
+  "Materials": [],
+  "Entities": [
+    {
+      "ID": "3d88f361-06ef-4ee6-9d1f-2b96a274f31b",
+      "Components": {
+        "Name": { "Value": "Chess Pieces" },
+        "Transform": {}
+      }
+    },
+    {
+      "ID": "47cf42ed-c79a-46a8-811d-61ae4b986f01",
+      "Parent": "3d88f361-06ef-4ee6-9d1f-2b96a274f31b",
+      "Components": {
+        "Name": { "Value": "White Pawn" },
+        "Transform": { "Position": [5, 0, 0.3], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/1", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "8205ea0a-a45c-4f36-b65e-18e2d0be4a0c",
+      "Parent": "3d88f361-06ef-4ee6-9d1f-2b96a274f31b",
+      "Components": {
+        "Name": { "Value": "White Knight" },
+        "Transform": { "Position": [3.9, 0, 0], "Rotation": [0, 140, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/5", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "ea080b3f-a86b-4426-ba38-2bd1d603a034",
+      "Parent": "3d88f361-06ef-4ee6-9d1f-2b96a274f31b",
+      "Components": {
+        "Name": { "Value": "Black Rook" },
+        "Transform": { "Position": [-4.6, 0, 0.1], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/17", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/2" }
+      }
+    },
+    {
+      "ID": "d05956fc-99c0-40a4-b84e-2e750f4b5e0f",
+      "Parent": "3d88f361-06ef-4ee6-9d1f-2b96a274f31b",
+      "Components": {
+        "Name": { "Value": "Black Pawn" },
+        "Transform": { "Position": [-3.6, 0.15, -0.2], "Rotation": [90, 35, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/18", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/2" }
+      }
+    }
+  ]
+}

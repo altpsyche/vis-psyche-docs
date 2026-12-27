@@ -1,0 +1,1208 @@
+{
+  "Version": 2,
+  "Materials": [
+    {
+      "name": "Leaf",
+      "baseColor": [0.2, 0.35, 0.15, 1.0],
+      "roughness": 0.8,
+      "metallic": 0.0
+    }
+  ],
+  "Entities": [
+    {
+      "ID": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Garden" },
+        "Transform": {}
+      }
+    },
+    {
+      "ID": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 1" },
+        "Transform": { "Position": [20.5, 21, -13.5], "Rotation": [50.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "192f5c6d-53fd-4f8f-88c4-b2fd85fb05f9",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.89], "Scale": [0.04, 0.05, 3.78] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "fc6e4c91-81cd-44e2-a7a6-ad0ebcaae858",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.3, 0.516], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3995] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "b22e5678-6e72-4ae8-9801-e56d6c1f2b4f",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.274, 0.493], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3651] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "4e8522ef-7585-4386-a6e9-8cc533c2ff3f",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.244, 0.887], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3253] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e8462d38-bda8-4f3b-999e-7314b711ef04",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.292, 0.928], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3884] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "2a13ddf7-2eed-4e7f-905f-880f5d6eefa6",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.255, 1.316], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3392] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "1d41defb-ba3f-45c5-86cc-bc4b0f7aabd4",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.278, 1.336], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3701] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "17827fe0-961f-41f3-ad9b-35574766185d",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.264, 1.744], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3512] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "cee53a82-afae-4eac-a4ea-fd5c780b16e5",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.24, 1.722], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3188] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "187f5f83-2969-49ca-9197-890571347798",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.222, 2.127], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2962] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "7c98fb14-51a3-451e-997c-ed8b2c60a2a2",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.235, 2.139], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.313] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "87d54e8c-8574-49c1-b42d-f5a91eddcf89",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.213, 2.539], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.284] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "a32cbaf9-acb8-4fd4-bb1f-a24d8e906f2b",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.196, 2.524], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2605] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e3ca3474-e352-40fa-8d27-bb6f998f7292",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.195, 2.944], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2599] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ffe91af6-975a-4801-8155-ab4a3a49079c",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.227, 2.971], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3019] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "f429a901-1f7d-4507-9ec3-0e81eb780eab",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.17, 3.341], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2261] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "91c20231-0cb1-4ae0-bd6a-4f4a2dc99e8e",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.17, 3.341], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2263] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e58ce715-de52-4a6b-a71a-ca9a92bb1c08",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.193, 3.782], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2574] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e322404f-d36b-4509-8058-bc40485c5a5d",
+      "Parent": "a77cb72c-c5d2-43d5-99f4-52c67119c9b4",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.174, 3.765], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2317] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 2" },
+        "Transform": { "Position": [20.5, 22, -9.5], "Rotation": [75.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "adea1245-12dd-4aae-96e9-1617ebac3cb4",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.89], "Scale": [0.04, 0.05, 3.78] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "0f24717e-9f9f-4a2f-bee7-555c014643bd",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.273, 0.492], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3637] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "916aecaf-7fdc-4468-b4c0-95107bd01d84",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.268, 0.488], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3569] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "633c637c-233d-4e2c-8f8a-2f5f68c95da5",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.248, 0.89], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3297] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "a4016ffb-ab8b-4e98-8cbb-c8078815e6c2",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.299, 0.934], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3976] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "45cc2288-be59-413d-8905-ba9536eed8ed",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.227, 1.291], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3017] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "40b8a0b5-bb68-4136-bbbc-4872f8a93e94",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.243, 1.305], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3233] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "eeb24460-742d-41c2-8765-29205ad7798a",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.218, 1.703], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2896] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "75d18681-6932-4893-992b-e536c326b1d9",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.248, 1.73], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3307] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "2fa74244-274d-47d4-8961-16e3a6b4eb69",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.213, 2.119], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2836] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "071b8825-116f-4725-99d9-16e1cbb9d3e3",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.219, 2.124], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2909] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "91f902e7-ed60-4bc0-8ca1-48b7b14a1863",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.234, 2.558], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3115] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "6d41d7ef-abfa-4668-85c3-0dacd8ba02f5",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.206, 2.533], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2744] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "b83af310-24d4-465c-9907-d2f469146a45",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.211, 2.957], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2808] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "53b3fe0b-d7fd-4e31-ab27-caede88cd6d6",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.233, 2.976], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3095] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e1372437-2662-47fc-ba54-0dcd2044d753",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.173, 3.344], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2306] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "7d20d80a-1dca-4b6f-8b19-209efd1af96b",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.171, 3.342], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2275] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "77a9152e-6fe5-4086-9ae9-1fcf170a00d1",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.171, 3.762], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2278] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "fbd4be74-62be-4560-bcd2-78dde492f58a",
+      "Parent": "b4412b43-dd2e-407b-9c83-16aaae01955f",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.201, 3.789], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2677] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 3" },
+        "Transform": { "Position": [20.5, 17.5, -13.8], "Rotation": [20.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "22a1f6bb-e6fe-44c9-a3cf-dd47257daf3a",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.68], "Scale": [0.04, 0.05, 3.36] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "815d5f50-e8d4-4a21-b024-6ced89b0f0a0",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.28, 0.498], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3725] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "31c836db-7c18-409d-a160-7fdd8d2543f4",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.249, 0.471], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3316] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "be38c055-2e3a-41e2-b4f1-4894ca191876",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.246, 0.888], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3268] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "db715444-fd87-42e0-b693-9404194002b0",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.234, 0.877], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3109] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "43db7263-e0cc-475c-a4d7-7ea271fe6760",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.244, 1.306], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3245] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "5996b502-843d-4a0c-8aa6-eed778f264f1",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.213, 1.279], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2834] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "3d57fe9f-b3d0-4e3e-9eb3-93545946933e",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.249, 1.731], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3313] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d022ea38-f786-4f17-8159-0511d941e8b5",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.263, 1.743], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3499] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "60e55b3d-52b7-414f-870f-9769faf301e5",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.254, 2.155], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3375] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "0ff08714-f2ee-4f73-bd1a-f82312064b31",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.239, 2.142], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3179] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e1abac0d-f4c8-4172-9a81-b22b4181b950",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.24, 2.563], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3201] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "29c99084-1eac-45d8-8223-14c610805a1a",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.181, 2.511], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2406] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "5c6690be-c0df-4900-85de-584e5c25693f",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.187, 2.936], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2487] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ddd7c6c4-5365-4e2a-a11e-6012b135336b",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.227, 2.972], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3026] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "6b54849c-2f6a-4039-95bb-0ac60c3d9009",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.203, 3.37], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2704] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "0eec3877-6f65-46d0-8188-a8fa4cd17f65",
+      "Parent": "83fe8a4e-69d2-4ef7-8c8c-ac8102368205",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.183, 3.352], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.243] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 4" },
+        "Transform": { "Position": [20.5, 21.5, -1.5], "Rotation": [120.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "896f5192-ec0f-4506-a84d-0d8e44ded07e",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.89], "Scale": [0.04, 0.05, 3.78] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "afc8356a-4a1d-45a7-b453-643cc17a8f64",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.306, 0.521], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.4079] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "8d998298-db46-45a3-b4ba-161b99019279",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.28, 0.498], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.373] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "1434f403-856f-475a-8413-da2b2e28a7c9",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.285, 0.922], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.379] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "71c71ee9-db2c-4359-a9c7-60cb74356a7b",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.244, 0.886], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3246] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "8518adab-543c-4cee-8239-b945e7046c35",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.226, 1.291], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3013] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "df2ecd80-84c5-4a2b-81bd-981ae821a254",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.245, 1.307], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3264] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "b891ee4d-69af-41b6-945a-9d7220f4efb4",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.213, 1.699], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2833] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "37c7ba9c-3696-4716-8046-6f1241dd0364",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.23, 1.714], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3067] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "1cccf5c7-d001-4fca-ad8a-f7d034ff3885",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.26, 2.16], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3461] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "a32d6fe2-e3a0-4ed4-a514-e6e4faa81806",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.217, 2.122], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2886] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "80b395b7-595e-4495-8feb-f9be14fdc126",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.186, 2.515], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2473] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "890fe13b-586c-47d7-bf7a-9ac4318f156e",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.188, 2.517], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2504] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "97fff128-acf5-408d-b23a-8f6e7e3168eb",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.187, 2.936], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2486] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "be830b59-5cee-47f2-9665-e90882b05278",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.225, 2.97], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2995] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "45a0e678-83c4-42da-b36f-9c0792128747",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.189, 3.358], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2512] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "012e78a8-7ceb-4f2d-914e-1cec375d109d",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.184, 3.354], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2455] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d866413f-ca27-4abe-a1b1-f45e171c4642",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.164, 3.756], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.218] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "df70bddf-c609-452e-8a8f-369e30ef029f",
+      "Parent": "621f5b15-a015-4c97-a33b-ef0f7134c9ad",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.213, 3.799], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2838] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 5" },
+        "Transform": { "Position": [20.5, 22, 3.2], "Rotation": [140.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "c3dc5c48-17f5-463c-891c-31751b50cd19",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 2.1], "Scale": [0.04, 0.05, 4.2] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "978e8f51-1797-48d3-ad8c-8e1bd792711d",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.264, 0.484], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3518] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "20b928e0-633c-404a-a24c-112747d70940",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.247, 0.469], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3285] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "2f4ad85c-e4b8-4446-a7c7-cc37a5090813",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.226, 0.871], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3015] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "77efd8c7-9310-40c6-8208-d65a32ed17f6",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.226, 0.871], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3011] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "164a0921-acd9-4c22-9775-6766ea7b04e7",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.227, 1.291], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3015] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "0a55240e-ba41-4a61-9a2e-802b941fbcdd",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.265, 1.325], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3526] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "0a421c95-0b1a-46c5-8049-39027ffeddbf",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.217, 1.702], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2883] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "4811aff7-7264-4299-b427-8a095f0ab5e7",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.209, 1.695], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2778] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "a46640ac-dc9a-44f3-bb32-db8e6b8f7687",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.232, 2.136], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3087] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e1f798f1-052d-48e7-9c8c-3917fd518458",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.215, 2.121], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2863] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d8ed2fa6-097d-435e-bfcd-99395758c14e",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.256, 2.577], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3413] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "638a5b17-108e-46e6-aff5-5e4ced2cf32d",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.198, 2.526], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2633] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "792b5639-e140-4cde-a500-8cca3124fa36",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.216, 2.961], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2869] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "04e23a07-0208-4afc-ba27-61507170021b",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.231, 2.975], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3078] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "bc98a3ea-4383-4f2b-8af1-e04a801330dc",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.199, 3.367], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2644] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "b42af599-2550-4e01-9a6d-886191cfb0a5",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.234, 3.398], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3116] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "e23aba0f-5c50-4b88-bf0a-db1b731d4775",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.193, 3.782], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2575] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d7cff9f7-3cde-4a71-9657-c4e94283d727",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.18, 3.77], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2391] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "df21c079-f4c4-45f2-b03d-f2ace5b505b7",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.18, 4.19], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.24] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "92f05dba-c353-400f-9655-d09d59ff0926",
+      "Parent": "485a99a2-6e4c-4e49-a964-27ded47e544b",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.16, 4.172], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2123] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 6" },
+        "Transform": { "Position": [20.5, 14.5, 3.6], "Rotation": [-165.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "b21ecb07-af46-4a0d-aee4-5ec9ad5cd24d",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.47], "Scale": [0.04, 0.05, 2.94] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d981b48f-9417-4c59-942b-b730553f7b59",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.264, 0.484], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3515] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "41c77280-c8c3-457d-900e-69d7fae16134",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.25, 0.472], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3328] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ea7e591b-4da2-4118-b46c-57f039ab3b79",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.287, 0.924], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3819] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ea31dad1-4c45-466e-bfc6-62936f5b94a9",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.282, 0.92], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.376] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "5640f8f5-8319-4d0c-884b-de4c515bd123",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.243, 1.306], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3239] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "2f4337a7-122c-405e-9860-3aa7077ecaa0",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.209, 1.276], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2785] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "41707c66-adb7-4129-aa33-9e1192d1e124",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.213, 1.699], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2835] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "6b28dfeb-aca9-47f2-a595-1062dd8ef1b1",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.212, 1.698], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2824] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "9eaebe3c-35fc-49ca-8d94-55c840564ebd",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.197, 2.105], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2628] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "637c5fc6-5a60-4e0c-9664-d1c13175ae7b",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.199, 2.107], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2648] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "35d28884-8e7e-4632-bede-2b73fadb9f2a",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.225, 2.55], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2999] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d1513770-6091-44de-a3a2-1b437694f8f5",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.181, 2.511], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.241] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ddc32239-f56a-4d83-8c34-67b530021065",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.164, 2.916], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2181] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "19cf85d0-fb77-4c72-a51e-76cbcaa146a0",
+      "Parent": "f92e6e8e-aedb-4f33-9c35-4e4ed0c90c46",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.214, 2.96], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2844] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Parent": "1f994992-9d51-4fed-b039-a447e37ad149",
+      "Components": {
+        "Name": { "Value": "Twig 7" },
+        "Transform": { "Position": [20.5, 12.5, -13.6], "Rotation": [-10.0, 0, 0] },
+        "Sway": { "Turn": [4.0, 0, 0], "Speed": 1.2 }
+      }
+    },
+    {
+      "ID": "cee59016-28a7-4967-bb7d-474b9dc7b785",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Stem" },
+        "Transform": { "Position": [0, 0, 1.47], "Scale": [0.04, 0.05, 2.94] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 0 }
+      }
+    },
+    {
+      "ID": "03d5a46f-8738-410d-8706-c6725a32c19e",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.276, 0.494], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3671] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "efa9e49f-740d-47fd-a3a7-a33ca330ce56",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.31, 0.525], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.413] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "08be1624-3716-457f-8f5b-edad2e28cc9d",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.249, 0.891], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.332] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "633c9803-e63b-49b1-acfb-e323bd779de4",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.288, 0.925], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3831] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "7043a7c0-43da-4727-98c9-c48ca4fc16c1",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.255, 1.316], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.339] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "37ccb444-d979-47a1-bc2a-28f98274c1ad",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.265, 1.324], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3523] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "03dcd35f-7db2-4175-8a56-7fca1d12a8d7",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.247, 1.729], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3285] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "40eeabb9-d7fa-4089-abef-fa3f26176e21",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.229, 1.714], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3055] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "d47d1778-020c-46cf-bf48-473da071d7f7",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.19, 2.099], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2528] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "7f0cf5a1-f01b-44ef-90c7-5fbfb59bb4b6",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.198, 2.106], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.263] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "3e002601-cab8-43d8-902b-25f747422918",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.226, 2.55], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.3003] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "eed98883-82a4-4988-8df5-4aecfdcf6f86",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.227, 2.552], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.3024] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "ddc95431-b59e-4317-b1d0-63969ef83ef7",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, -0.213, 2.959], "Rotation": [48.7, 0, 0], "Scale": [0.03, 0.12, 0.2841] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    },
+    {
+      "ID": "9441590c-0a23-43c5-a626-8cc4d7780801",
+      "Parent": "f8a4b083-2814-4759-bc33-a6e74f8a06e2",
+      "Components": {
+        "Name": { "Value": "Leaf" },
+        "Transform": { "Position": [0, 0.18, 2.93], "Rotation": [-48.7, 0, 0], "Scale": [0.03, 0.12, 0.2396] },
+        "MeshRenderer": { "Mesh": "builtin/sphere/1/12", "Material": 0 }
+      }
+    }
+  ]
+}

@@ -1,0 +1,803 @@
+{
+  "Version": 2,
+  "Materials": [
+    {
+      "name": "herringbone_parquet",
+      "roughness": 0.75,
+      "metallic": 0.0,
+      "baseColorTexture": "assets/polyhaven/herringbone_parquet/textures/herringbone_parquet_diff_1k.jpg",
+      "normalTexture": "assets/polyhaven/herringbone_parquet/textures/herringbone_parquet_nor_gl_1k.jpg",
+      "metallicRoughnessTexture": "assets/polyhaven/herringbone_parquet/textures/herringbone_parquet_arm_1k.jpg",
+      "occlusionTexture": "assets/polyhaven/herringbone_parquet/textures/herringbone_parquet_arm_1k.jpg"
+    },
+    {
+      "name": "quatrefoil_jacquard_fabric",
+      "baseColor": [0.42, 0.36, 0.36, 1.0],
+      "metallic": 0.0,
+      "baseColorTexture": "assets/polyhaven/quatrefoil_jacquard_fabric/textures/quatrefoil_jacquard_fabric_diff_1k.jpg",
+      "normalTexture": "assets/polyhaven/quatrefoil_jacquard_fabric/textures/quatrefoil_jacquard_fabric_nor_gl_1k.jpg",
+      "metallicRoughnessTexture": "assets/polyhaven/quatrefoil_jacquard_fabric/textures/quatrefoil_jacquard_fabric_arm_1k.jpg",
+      "occlusionTexture": "assets/polyhaven/quatrefoil_jacquard_fabric/textures/quatrefoil_jacquard_fabric_arm_1k.jpg"
+    },
+    {
+      "name": "Wall",
+      "baseColor": [0.8, 0.75, 0.68, 1.0],
+      "roughness": 0.9,
+      "metallic": 0.0
+    }
+  ],
+  "Entities": [
+    {
+      "ID": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Room" },
+        "Transform": {}
+      }
+    },
+    {
+      "ID": "cc4c2a2f-15fb-46f7-9576-9b964f6b0068",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Floor" },
+        "Transform": { "Position": [0, 0, 5] },
+        "MeshRenderer": { "Mesh": "builtin/plane/80/8", "Material": 0 }
+      }
+    },
+    {
+      "ID": "521315bf-2e47-4034-be7a-30348ac76889",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Rug" },
+        "Transform": { "Position": [0, 0.03, 6] },
+        "MeshRenderer": { "Mesh": "builtin/plane/13/3", "Material": 1 }
+      }
+    },
+    {
+      "ID": "c5298513-fda8-454c-b1c6-0ab139ea0b8b",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 1" },
+        "Transform": { "Position": [0.6, 0.04, 4.158], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/0", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "30cb9cb8-d0ae-4298-8999-45a49b9d1100",
+      "Parent": "c5298513-fda8-454c-b1c6-0ab139ea0b8b",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/0/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "fbaea1e4-6719-43d2-ae7d-07869fab20f2",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 2" },
+        "Transform": { "Position": [0.985, 0.04, 4.137], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "ee62dd24-5bb9-4e6a-8516-ce18961601b3",
+      "Parent": "fbaea1e4-6719-43d2-ae7d-07869fab20f2",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/1/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "0ff35a9e-b3ab-4961-8b4c-ea17987b46d2",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 3" },
+        "Transform": { "Position": [1.282, 0.04, 4.183], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/2", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "7f58dbb7-84ec-4fc9-ac7d-91575f9b03e6",
+      "Parent": "0ff35a9e-b3ab-4961-8b4c-ea17987b46d2",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/2/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "fe37f982-fbf7-4b32-99c7-74a0a1e484f9",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 4" },
+        "Transform": { "Position": [1.568, 0.04, 4.145], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/3", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "fc16dd9a-a780-4f15-96d5-396cec2438b7",
+      "Parent": "fe37f982-fbf7-4b32-99c7-74a0a1e484f9",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/3/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "63dddf74-854b-47d8-9264-ff62a83843fd",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 5" },
+        "Transform": { "Position": [1.81, 0.04, 4.131], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/4", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "6f3fa9b4-4321-42c0-aa92-3989e8009466",
+      "Parent": "63dddf74-854b-47d8-9264-ff62a83843fd",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/4/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "659897ee-b593-491a-8e4e-e31042db0fc2",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 6" },
+        "Transform": { "Position": [2.041, 0.04, 4.184], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/5", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "1ec39b9a-9708-4f6c-bd3a-f6ccf4ec3b21",
+      "Parent": "659897ee-b593-491a-8e4e-e31042db0fc2",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/5/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "2bda28df-bba3-4383-8618-96c81efc9a84",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 7" },
+        "Transform": { "Position": [2.294, 0.04, 4.267], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/6", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "fd10fedf-08cc-4af1-a418-ebd216477e6f",
+      "Parent": "2bda28df-bba3-4383-8618-96c81efc9a84",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/6/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "f9151a8e-bd11-48af-8124-98df0a24e38a",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 8" },
+        "Transform": { "Position": [2.558, 0.04, 4.248], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/7", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "64d9d142-6a7b-41d4-b296-54e474826190",
+      "Parent": "f9151a8e-bd11-48af-8124-98df0a24e38a",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/7/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "4115c22c-9ac8-4c88-8dd9-64971d30f546",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 9" },
+        "Transform": { "Position": [2.811, 0.04, 4.242], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/8", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "ca4e1157-1e6f-4db0-9600-6551439b41af",
+      "Parent": "4115c22c-9ac8-4c88-8dd9-64971d30f546",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/8/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "b004fc2b-abae-4420-84c4-5f6139ee6acc",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 10" },
+        "Transform": { "Position": [3.064, 0.04, 4.156], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/9", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "ee5a9c16-837b-4316-86dd-610be65ba662",
+      "Parent": "b004fc2b-abae-4420-84c4-5f6139ee6acc",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/9/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "32cab904-340c-4129-8a76-2a387833e938",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 11" },
+        "Transform": { "Position": [3.295, 0.04, 4.206], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/10", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "95662444-784a-4b38-a565-b89f0a8dd551",
+      "Parent": "32cab904-340c-4129-8a76-2a387833e938",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/10/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "4dd8b7f0-59da-4238-9c2f-45fbf6bc2a71",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 12" },
+        "Transform": { "Position": [3.548, 0.04, 4.164], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/11", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "79d2e7dd-3f76-41a6-8a51-e339c65e962a",
+      "Parent": "4dd8b7f0-59da-4238-9c2f-45fbf6bc2a71",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/11/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "0b347282-6b24-4155-b318-c98bb99692f4",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 13" },
+        "Transform": { "Position": [3.9, 0.04, 4.148], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "5884de43-7690-4481-98c8-abaccf762752",
+      "Parent": "0b347282-6b24-4155-b318-c98bb99692f4",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "0eeab4b1-1dc0-42a7-8b81-b2ec904a7518",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 14" },
+        "Transform": { "Position": [4.329, 0.04, 4.137], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/13", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "81176f28-47f3-4800-a264-e6e64d4c0929",
+      "Parent": "0eeab4b1-1dc0-42a7-8b81-b2ec904a7518",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/13/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "15b4528e-a2bc-41e1-8c2a-0ebca7ab7649",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 15" },
+        "Transform": { "Position": [4.736, 0.04, 4.154], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/14", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "524cf3a7-7c5b-4ed7-985c-eee9109faeba",
+      "Parent": "15b4528e-a2bc-41e1-8c2a-0ebca7ab7649",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/14/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "b261f275-dd10-40c3-b932-3251d6575ca9",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 16" },
+        "Transform": { "Position": [5.088, 0.04, 4.268], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/15", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "a1abf7d8-e538-481c-9cb1-8610a4888d09",
+      "Parent": "b261f275-dd10-40c3-b932-3251d6575ca9",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/15/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "9ebf7ecd-699a-46ba-a234-642944d508b0",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 17" },
+        "Transform": { "Position": [5.451, 0.04, 4.253], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/16", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "8ee5c832-311a-4ea6-982a-407593fa7820",
+      "Parent": "9ebf7ecd-699a-46ba-a234-642944d508b0",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/16/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "3a933e1f-aca1-48f1-a4ff-85cfc2f9c9e2",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 18" },
+        "Transform": { "Position": [5.814, 0.04, 4.249], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/17", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "eb3c5845-32c0-42c6-99c8-dfc6defebda6",
+      "Parent": "3a933e1f-aca1-48f1-a4ff-85cfc2f9c9e2",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/17/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "2bfd8cac-4188-4e61-ade5-75993b6201a9",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 19" },
+        "Transform": { "Position": [6.056, 0.04, 4.248], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/18", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "101f4e47-e11f-4b51-8eeb-1b5376ed188b",
+      "Parent": "2bfd8cac-4188-4e61-ade5-75993b6201a9",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/18/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "5d182c23-8b8e-4b65-a5ef-a550bacf5dee",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 20" },
+        "Transform": { "Position": [6.32, 0.04, 4.151], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/19", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "1bcca72b-55f7-457d-a46e-0c97c3712cb4",
+      "Parent": "5d182c23-8b8e-4b65-a5ef-a550bacf5dee",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/19/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "9726d271-93d7-4c00-a0e1-c9a7b3cd5b87",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 1" },
+        "Transform": { "Position": [-6.6, 0.04, 4.37], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/0", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "a105df4f-192e-4642-88c3-ca864986bf60",
+      "Parent": "9726d271-93d7-4c00-a0e1-c9a7b3cd5b87",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/0/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "c3fd8349-1f2b-4e51-bb79-4e892d5f3c32",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 2" },
+        "Transform": { "Position": [-6.215, 0.04, 4.42], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "a2c4447c-58ba-4853-9470-78d1ed8410a6",
+      "Parent": "c3fd8349-1f2b-4e51-bb79-4e892d5f3c32",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/1/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "ba8dc641-b9c1-4f0b-886c-b2aea6ade4c2",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 3" },
+        "Transform": { "Position": [-5.918, 0.04, 4.437], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/2", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "815ff364-146a-4c46-9cd8-70ee067a7486",
+      "Parent": "ba8dc641-b9c1-4f0b-886c-b2aea6ade4c2",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/2/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "5d5da88c-a484-41c2-a9f6-8a12bc6d459d",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 4" },
+        "Transform": { "Position": [-5.632, 0.04, 4.457], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/3", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "6a3d6df1-2b14-4d27-a6f0-a56017faa7b8",
+      "Parent": "5d5da88c-a484-41c2-a9f6-8a12bc6d459d",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/3/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "80d24e42-d239-4a31-a956-4f81cdf1c9b5",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 5" },
+        "Transform": { "Position": [-5.39, 0.04, 4.461], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/4", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "bb6338bb-de3d-4080-96cb-44a806969cfa",
+      "Parent": "80d24e42-d239-4a31-a956-4f81cdf1c9b5",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/4/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "c9bbe8e6-5dc9-4632-90ed-81658952a730",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 6" },
+        "Transform": { "Position": [-5.159, 0.04, 4.334], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/5", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "e5db2bc8-deed-4bed-807a-214e316729f2",
+      "Parent": "c9bbe8e6-5dc9-4632-90ed-81658952a730",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/5/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "3602d849-e7ec-4621-a54b-c63d54a3fb6e",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 7" },
+        "Transform": { "Position": [-4.906, 0.04, 4.417], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/6", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "5ec3f152-09bb-4bcc-8c53-47ad7e6fedfb",
+      "Parent": "3602d849-e7ec-4621-a54b-c63d54a3fb6e",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/6/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "1847b292-c48e-47a3-9eff-67817b338043",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 8" },
+        "Transform": { "Position": [-4.642, 0.04, 4.427], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/7", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "ec587684-42c5-456b-abc7-8f1fc14dbc54",
+      "Parent": "1847b292-c48e-47a3-9eff-67817b338043",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/7/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "5bd36f25-df4d-44be-8255-03e947a81472",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 9" },
+        "Transform": { "Position": [-4.389, 0.04, 4.401], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/8", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "c719031a-7b68-41b3-a7e3-f8cbdbb41841",
+      "Parent": "5bd36f25-df4d-44be-8255-03e947a81472",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/8/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "7a1f6b42-8acb-489b-83ce-fb37f2d5445f",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 10" },
+        "Transform": { "Position": [-4.136, 0.04, 4.348], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/9", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "875d26ef-ac5e-4a9b-8861-6af6170921a6",
+      "Parent": "7a1f6b42-8acb-489b-83ce-fb37f2d5445f",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/9/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "7cd617fa-8589-4bd9-a0a2-c27b80586ca1",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 11" },
+        "Transform": { "Position": [-3.905, 0.04, 4.396], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/10", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "a658eae3-a2ed-47b4-8f06-67a8771c9e82",
+      "Parent": "7cd617fa-8589-4bd9-a0a2-c27b80586ca1",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/10/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "838ad275-6a33-4082-bc54-296662c7fd00",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 12" },
+        "Transform": { "Position": [-3.652, 0.04, 4.334], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/11", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "9164e54e-c02a-4154-940e-cae6d3268f17",
+      "Parent": "838ad275-6a33-4082-bc54-296662c7fd00",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/11/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "e1067a78-69e5-4978-9346-f09e59d16fcf",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 13" },
+        "Transform": { "Position": [-3.3, 0.04, 4.47], "Rotation": [0, 180, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "f1c973d9-5321-4f9f-b7ef-264fc2abb30f",
+      "Parent": "e1067a78-69e5-4978-9346-f09e59d16fcf",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "19003d68-046d-4086-a1c5-e477bcc69a0b",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 17" },
+        "Transform": { "Position": [-2.35, 0.04, 4.4], "Rotation": [0, 180, 14], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/16", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "c2fee300-f2cd-4b39-bd19-bf0423892538",
+      "Parent": "19003d68-046d-4086-a1c5-e477bcc69a0b",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/16/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "f1129f65-4d4d-452f-ae7a-e8d1b459a8ac",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Book 13" },
+        "Transform": { "Position": [-1.7, 0.04, 4.4], "Rotation": [0, 180, 14], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "b3028aea-36d2-4845-ad76-d0f7d76bd242",
+      "Parent": "f1129f65-4d4d-452f-ae7a-e8d1b459a8ac",
+      "Components": {
+        "Name": { "Value": "Pages" },
+        "Transform": { "Position": [0, 0, 0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#mesh/12/1", "Material": "assets/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf#material/1" }
+      }
+    },
+    {
+      "ID": "6a8d525c-efd7-4801-9c3b-a2a336e848f8",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Baseball" },
+        "Transform": { "Position": [-7.4, 0.41, 0.9], "Rotation": [20, 40, 10], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/baseball_01/baseball_01_1k.gltf#mesh/0", "Material": "assets/polyhaven/baseball_01/baseball_01_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "8e8782d5-2791-4e8a-aa1b-aeea66c5b79a",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "White King" },
+        "Transform": { "Position": [7, 0, 1], "Rotation": [0, 30, 0], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/4", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/0" }
+      }
+    },
+    {
+      "ID": "18d241e4-7579-485e-a114-02b397067041",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Black Queen" },
+        "Transform": { "Position": [8, 0, 0.4], "Scale": [11.0, 11.0, 11.0] },
+        "MeshRenderer": { "Mesh": "assets/polyhaven/chess_set/chess_set_1k.gltf#mesh/20", "Material": "assets/polyhaven/chess_set/chess_set_1k.gltf#material/2" }
+      }
+    },
+    {
+      "ID": "871fb9b3-e45a-4e53-bce4-af123f5b8dbb",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Wall Below" },
+        "Transform": { "Position": [17, 1.6, 0], "Scale": [0.5, 3.2, 70] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "8e6188f1-475e-4696-8d4e-0a0cb1336199",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Wall Above" },
+        "Transform": { "Position": [17, 30, 0], "Scale": [0.5, 18, 70] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "c537dee8-671f-4fc6-ac58-3881d858f0c7",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Wall Left" },
+        "Transform": { "Position": [17, 12, -29.5], "Scale": [0.5, 24, 30] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "5686e969-7986-43aa-925c-7346262e06db",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Wall Right" },
+        "Transform": { "Position": [17, 12, 20], "Scale": [0.5, 24, 30] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "bbf1f73c-ce78-4f04-91e7-26ec3a25f3a5",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 1" },
+        "Transform": { "Position": [17, 12, -10.4], "Scale": [0.5, 20, 0.35] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "63f5ac3d-8973-4af8-b505-996cf3390a2c",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 2" },
+        "Transform": { "Position": [17, 12, -6.2], "Scale": [0.5, 20, 0.35] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "d6f2e920-4bd3-4565-aae9-a36ea05db3dc",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 3" },
+        "Transform": { "Position": [17, 12, -2], "Scale": [0.5, 20, 0.35] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "1a279f5a-294f-49a0-af06-fc6bc882881c",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 4" },
+        "Transform": { "Position": [17, 12, 2], "Scale": [0.5, 20, 0.35] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "e5501f01-2f6a-4d6b-b42e-4f3128e90893",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 5" },
+        "Transform": { "Position": [17, 8.8, 0], "Scale": [0.5, 0.35, 30] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    },
+    {
+      "ID": "dde6e003-54a7-46ba-b318-e1316934ee5c",
+      "Parent": "6a75f46c-de97-4946-acbc-a99ced271206",
+      "Components": {
+        "Name": { "Value": "Window Bar 6" },
+        "Transform": { "Position": [17, 14.6, 0], "Scale": [0.5, 0.35, 30] },
+        "MeshRenderer": { "Mesh": "builtin/cube", "Material": 2 }
+      }
+    }
+  ]
+}
