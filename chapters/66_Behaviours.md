@@ -1616,7 +1616,7 @@ The barrier looks at the key itself. But in a real game, there is a switch on th
 
 **Chapter 66b: Messages** lets one behaviour say what has happened, without knowing who listens.
 
-> **Next:** Chapter 66b: Messages *(planned)*
+> **Next:** [Chapter 66b: Messages](66b_Messages.md)
 
 > **Previous:** [Chapter 65b: The Engine Draws](65b_TheEngineDraws.md)
 

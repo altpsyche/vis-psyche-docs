@@ -80,6 +80,7 @@ chapters:
   - chapters/65_SceneRuntime.md
   - chapters/65b_TheEngineDraws.md
   - chapters/66_Behaviours.md
+  - chapters/66b_Messages.md
 
 appendices:
   - chapters/A_Reference.md
