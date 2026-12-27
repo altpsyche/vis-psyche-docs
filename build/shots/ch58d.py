@@ -3,10 +3,10 @@ from .common import NO_OUTLINE, Shot, State, View
 
 CH58D = State("58d", setup=POSE + NO_OUTLINE)
 
-START = View((0.0, 4.0, -15.0), (0.0, 2.8, 0.0), 45.0)   # where the program starts
-SKY = View((0.0, 4.0, -15.0), (0.0, 12.0, 0.0), 60.0)
-MOON = View((0.0, 4.0, -15.0), (-5.0, 5.8, 0.0), 45.0)   # towards the moon at 5:00
-SHADOWS = View((-9.0, 6.0, -10.0), (0.0, 0.0, 1.0), 45.0)
+START = View((0.0, 3.4, -14.5), (0.0, 1.36, 0.0), 45.0)   # where the program starts
+SKY = View((0.0, 3.4, -14.5), (0.0, 12.0, 0.0), 60.0)
+MOON = View((0.0, 3.4, -14.5), (-5.0, 5.8, 0.0), 45.0)   # towards the moon at 5:00
+SHADOWS = View((-8.0, 4.2, -11.0), (-1.6, -0.5, -2.6), 45.0)
 
 
 def at(hour, code=""):

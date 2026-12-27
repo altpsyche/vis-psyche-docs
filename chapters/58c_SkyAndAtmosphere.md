@@ -24,9 +24,9 @@ The idea to keep from this chapter: **the sky is blue and the sunset is red for 
 
 | Sun at 40 degrees | Sun at 12 degrees |
 |---|---|
-| ![A clear blue sky that gets paler towards the horizon, over the objects of the Sandbox](../images/58c-day.png) | ![The low sun as a small white disk, with a bright, warm horizon and long shadows](../images/58c-evening.png) |
+| ![A clear blue sky that gets paler towards the horizon, over the sea and the objects on the terrace](../images/58c-day.png) | ![The sun as a small white disk, with a bright, warm horizon, a glitter on the sea and long shadows](../images/58c-evening.png) |
 | **Sun at 1 degree** | **Sun below the horizon** |
-| ![An orange horizon under a dark sky, and the ground is almost black](../images/58c-sunset.png) | ![A dark blue sky, and only the lamp lights the objects](../images/58c-night.png) |
+| ![The sun touches the sea. An orange horizon under a dark sky, and the terrace is almost black](../images/58c-sunset.png) | ![A dark blue sky, and only the lamp lights the objects](../images/58c-night.png) |
 
 ---
 
@@ -1411,12 +1411,12 @@ This is the finished table for a sun at 12 degrees, four times as bright as it r
  		const glm::vec3 lightPositions[] = {
 ...
  		m_CameraEntity = m_Scene.Create("Camera");
- 		registry.emplace<VizEngine::CameraLens>(m_CameraEntity);
+ 		registry.emplace<VizEngine::CameraLens>(m_CameraEntity).FarPlane = 500.0f;  // The sea is wide
  		auto& cameraTransform = registry.emplace<VizEngine::Transform>(m_CameraEntity);
 -		cameraTransform.Position = glm::vec3(0.0f, 6.0f, -15.0f);
 -		cameraTransform.Rotation.x = 0.3f;  // Look slightly down, in radians
-+		cameraTransform.Position = glm::vec3(0.0f, 4.0f, -15.0f);
-+		cameraTransform.Rotation.x = 0.08f;  // Look slightly down, in radians
++		cameraTransform.Position = glm::vec3(0.0f, 3.4f, -14.5f);
++		cameraTransform.Rotation.x = 0.14f;  // Look slightly down, in radians
 
  		// =========================================================================
  		// Load Assets
@@ -1694,7 +1694,7 @@ void main()
 
 | Scattered once | Scattered many times |
 |---|---|
-| ![After sunset, the sky is dark and brown](../images/58c-once.png) | ![The same view, with a brighter and more blue sky](../images/58c-many.png) |
+| ![The sun touches the sea, and the sky above it is dark and gray](../images/58c-once.png) | ![The same view, with a brighter and bluer sky](../images/58c-many.png) |
 
 The sun is at 1 degree in both pictures. Look at the sky far from the sun.
 
@@ -2346,7 +2346,7 @@ We also measured a test program on a very small GPU, the one inside an AMD Ryzen
 - **No fog over distance.** Mountains far away should get blue. Our objects are too near for that.
 - **We always look from 200 m**, wherever the camera is. You cannot fly out of the atmosphere.
 - **Shadows at a low sun** get longer than the area of the shadow map, and end there.
-- **The ground is an even sphere.** Between the Sandbox floor and the horizon is nothing.
+- **The ground is an even sphere.** The sky knows nothing about our sea. It has its own ground, with one color.
 - **The night has no stars and no moon.**
 - **The instanced cubes** have a fixed weak light of their own. At this exposure, they glow in the night.
 - **One sun.** With two directional lights, only the first one counts.

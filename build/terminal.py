@@ -482,8 +482,8 @@ SESSIONS = [
          'WaterBottle/glTF-Binary/WaterBottle.glb");\n\t\tauto bottleModel = '),), ch56_twice),
     (["57-log"], "57", (), ch57_log),
     (["58-json"], "58", (
-        (SANDBOX, """(pyramidEntity).Surface = GetMaterial("damask");
-""", """(pyramidEntity).Surface = GetMaterial("damask");
+        (SANDBOX, """(pyramidEntity).Surface = GetMaterial("sandstone");
+""", """(pyramidEntity).Surface = GetMaterial("sandstone");
 		VP_INFO("\\n{}", VizEngine::ToJson(registry, pyramidEntity));
 """),), ch58_json),
     (["66d-crash"], State("66d", "## Step 6"), (), ch66d_crash),

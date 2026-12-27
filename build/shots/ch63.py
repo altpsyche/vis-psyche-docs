@@ -14,11 +14,13 @@ WITHOUT = State("63", until="## Step 2", setup=SETUP, changes=LONG)   # measured
 WITH = State("63", setup=SETUP, changes=LONG)
 PANEL = State("63", setup=SETUP, changes=LONG + OPEN)
 
-CUBE = View((1.0, 3.6, -11.5), (1.4, 0.4, 0.0), 45.0)
+CUBE = View((7.2, 3.0, -6.2), (2.6, 0.0, 0.0), 45.0)
+
+NEAR = (80, 60, 800, 600)  # less of the walls, so that the file is not too large
 
 SHOTS = [
-    Shot("63-jump-start", START, CUBE),
-    Shot("63-jump-before", WITHOUT, CUBE),
-    Shot("63-jump-after", WITH, CUBE),
+    Shot("63-jump-start", START, CUBE, crop=NEAR),
+    Shot("63-jump-before", WITHOUT, CUBE, crop=NEAR),
+    Shot("63-jump-after", WITH, CUBE, crop=NEAR),
     Shot("63-time-panel", PANEL, CUBE, panels=SETTINGS, crop=(8, 8, 380, 300)),
 ]

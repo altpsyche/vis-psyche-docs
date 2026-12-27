@@ -21,13 +21,15 @@ def use(name):
 SELECT = by_name("Barrier Switch", "m_SelectedObject = entity;")
 UNKNOWN = by_name("Barrier Switch", 'm_Scene.GetRegistry().get<Switch>(entity).Message.Value = "Kick";')
 
-GATE = View((1.3, 1.7, -0.7), (0.75, 1.2, 4.0), 60.0)   # in the range of its switch
-LAMP = View((-0.6, 1.7, 8.3), (-2.7, 1.7, 12.0), 60.0)  # in the range of the other one
+GATE = View((1.3, 1.7, -0.7), (0.9, 2.2, 4.0), 60.0)   # in the range of its switch
+LAMP = View((-0.9, 1.7, 6.7), (-2.6, 2.1, 10.5), 60.0)  # in the range of the other one
 BESIDE = View((2.1, 1.7, -0.6), (3.0, 1.2, 4.0), 55.0)  # with room for the panel
 
+GATE_CROP = (0, 0, 960, 680)  # less of the cobblestones
+
 SHOTS = [
-    Shot("66b-closed", CHAPTER, GATE, frame=150),
-    Shot("66b-open", CHAPTER, GATE, setup=use("Barrier Switch"), frame=150),
+    Shot("66b-closed", CHAPTER, GATE, frame=150, crop=GATE_CROP),
+    Shot("66b-open", CHAPTER, GATE, setup=use("Barrier Switch"), frame=150, crop=GATE_CROP),
     Shot("66b-lamp-on", CHAPTER, LAMP, frame=150),
     Shot("66b-lamp-off", CHAPTER, LAMP, setup=use("Lamp Switch"), frame=150),
     Shot("66b-switch", INSPECTOR, BESIDE, setup=SELECT, frame=30, panels=SETTINGS),

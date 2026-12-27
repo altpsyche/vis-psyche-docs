@@ -27,7 +27,7 @@ The idea to keep from this chapter: **a day is one number. The direction of the 
 |---|---|
 | ![Morning: long shadows under a pale blue sky, the sun is behind the camera](../images/58d-morning.png) | ![Noon: a bright blue sky and short shadows](../images/58d-noon.png) |
 | **17:30** | **5:00** |
-| ![Evening: a warm yellow horizon with the low sun above it](../images/58d-sunset.png) | ![Night: a dark blue sky with stars, a full moon, and its reflection on the floor](../images/58d-night.png) |
+| ![Evening: a warm yellow horizon with the low sun above the sea](../images/58d-sunset.png) | ![Night: a dark blue sky with stars, a full moon, and its reflection on the sea](../images/58d-night.png) |
 
 ---
 
@@ -1113,7 +1113,7 @@ A shader cannot go through a list of 5000 stars for each pixel. So it turns the 
 
 **`mix()` instead of `+`.** The dark part of a crescent still hides the stars behind it.
 
-![A large crescent moon in a sky with stars, and its reflection on the floor](../images/58d-moon.png)
+![A large crescent moon in a sky with stars, and its reflection on the sea](../images/58d-moon.png)
 
 For this picture we set `MoonSize` to 6 and `MoonPhase` to 0.3.
 
@@ -1247,7 +1247,7 @@ The test goes through the whole day in steps of 0.1 degrees, with a small and wi
 
 | Without moonlight | With moonlight |
 |---|---|
-| ![At midnight, only the lamp lights the objects, and the rest of the floor is dark](../images/58d-moonlight-off.png) | ![The moon lights the floor, and the duck, the pyramid and the other objects throw shadows](../images/58d-moonlight-on.png) |
+| ![At midnight, only the lamp lights the objects, and the rest of the terrace is dark](../images/58d-moonlight-off.png) | ![The moon lights the terrace, and the duck, the sphere and the other objects throw shadows](../images/58d-moonlight-on.png) |
 
 Both pictures show midnight. On the left, `MoonBrightness` is 0. On the right, it is 3, so that the shadows are easy to see.
 

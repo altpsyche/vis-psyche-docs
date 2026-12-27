@@ -1410,19 +1410,19 @@ The section **Systems** gets a line for each class of behaviours, and the table 
  	// The clock of the game (Chapter 63)
 ```
 
-The barrier itself is a prefab with nine entities: a post, an arm with a bar and three stripes, a dark lamp, and a glowing signal around it. The new `street.scene` contains one copy of it. Download both:
+The barrier itself is a prefab with 15 entities. The most important ones are a gray box, an arm with a beam and five stripes, a dark lamp, and a glowing signal around it. The new `street.scene` contains one copy of it. Download both:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/16dcede6679200625aa00e0e8b5bf78903350ba9/VizEngine/assets/prefabs/barrier.prefab
-curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/16dcede6679200625aa00e0e8b5bf78903350ba9/VizEngine/assets/scenes/street.scene
+curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
+curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/16dcede6679200625aa00e0e8b5bf78903350ba9/VizEngine/assets/prefabs/barrier.prefab
-curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/16dcede6679200625aa00e0e8b5bf78903350ba9/VizEngine/assets/scenes/street.scene
+curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
+curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 ```
 
-If you have changed the street yourself, leave your file as it is, and add the barrier in the section **Scene Objects**: write `assets/prefabs/barrier.prefab` next to **Prefab**, press **Add Prefab**, and set `Position` to (2.5, 0, 4) and the second value of `Rotation` to 180.
+If you have changed the street yourself, leave your file as it is, and add the barrier in the section **Scene Objects**: write `assets/prefabs/barrier.prefab` next to **Prefab**, press **Add Prefab**, and set `Position` to (2.95, 0.15, 4) and the second value of `Rotation` to 180.
 
 Look into the prefab. This is what a behaviour looks like in a file:
 
@@ -1519,14 +1519,14 @@ ctest --test-dir build --output-on-failure
 
 ### Check it
 
-1. **The barrier.** Open **Scene**, and click on `street.scene`. Behind the duck, there is a barrier across the road, with a red light. Press **F**: nothing happens, you are about 11 meters away, and `Range` is 8.
+1. **The barrier.** Open **Scene**, and click on `street.scene`. A little behind the duck, there is a barrier across the road, with a red light. Press **F**: nothing happens, you are about 11 meters away, and `Range` is 8.
 2. **Open it.** Fly closer, and press **F** again. The arm goes up. Press it while the arm moves, and it turns around.
 
    | Closed | Open |
    |---|---|
-   | ![The street at night. A red and white arm lies across the road, on a post with a red light](../images/66-closed.png) | ![The same view. The arm points up, and the road is free](../images/66-open.png) |
+   | ![The street at night. A red and white arm lies across the road, on a gray box with a red light](../images/66-closed.png) | ![The same view. The arm points up, and the road is free](../images/66-open.png) |
 
-   For these pictures, the camera is at (0, 3, -0.9), above the duck, and the `FOV` of its `CameraLens` is 62.
+   For these pictures, the camera is at (0, 1.7, -1.7), looks up a little, and the `FOV` of its `CameraLens` is 60.
 3. **The inspector.** Open **Scene Objects**, and select **Barrier**. All its fields are there, and **Enabled** is the first one:
 
    ![The inspector with the section Barrier: Enabled, IsOpen, Range, Speed, and Arm and Signal as lists of entities](../images/66-inspector.png)
@@ -1536,7 +1536,7 @@ ctest --test-dir build --output-on-failure
 
    | On | Off |
    |---|---|
-   | ![The post of the barrier with a glowing red light on top](../images/66-enabled.png) | ![The same post with a dark lamp](../images/66-disabled.png) |
+   | ![The gray box of the barrier with a glowing red light on top](../images/66-enabled.png) | ![The same box with a dark lamp](../images/66-disabled.png) |
 
    Set it again: the light is on, and the arm goes on from there.
 5. **A copy.** Open the barrier, and press **Duplicate**. Move the copy to the side. It is open too, and from now on each one goes its own way.

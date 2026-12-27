@@ -33,7 +33,7 @@ The idea to keep from this chapter: **a pointer or a handle is only true while t
 
 | The lamp is in front of the duck | A few seconds later |
 |---|---|
-| ![The duck looks towards the camera, and the lamp floats in front of it, next to the golden sphere](../images/59-lookat-1.png) | ![The lamp is now behind the sphere, and the duck has turned to the side to look at it](../images/59-lookat-2.png) |
+| ![The duck looks towards the camera, and the lamp floats in front of the golden sphere](../images/59-lookat-1.png) | ![The lamp is on the other side of the sphere now, and the duck has turned its head to look at it](../images/59-lookat-2.png) |
 
 At the end, the duck watches the lamp. No line of C++ connects these two objects. The connection is in the scene file.
 
@@ -79,7 +79,7 @@ In words: the number of pairs, divided by the number of possible IDs. For a bill
 
 | In memory | In the file | Example |
 |---|---|---|
-| A value | The value | `"Range": 8.0` |
+| A value | The value | `"Range": 7.0` |
 | A pointer to an asset | Its ID from **Chapter 56** | `"Mesh": "builtin/cube"` |
 | A handle of an entity | Its UUID | `"Target": "0a81099b-..."` |
 
@@ -974,14 +974,14 @@ The rule is that every value exists once. The panel now reads the light, takes i
  		// Camera
  		// =========================================================================
 -		m_CameraEntity = m_Scene.Create("Camera");
--		registry.emplace<VizEngine::CameraLens>(m_CameraEntity);
+-		registry.emplace<VizEngine::CameraLens>(m_CameraEntity).FarPlane = 500.0f;  // The sea is wide
 -		auto& cameraTransform = registry.emplace<VizEngine::Transform>(m_CameraEntity);
 +		const entt::entity camera = m_Scene.Create("Camera");
 +		m_Scene.SetActiveCamera(camera);
-+		registry.emplace<VizEngine::CameraLens>(camera);
++		registry.emplace<VizEngine::CameraLens>(camera).FarPlane = 500.0f;  // The sea is wide
 +		auto& cameraTransform = registry.emplace<VizEngine::Transform>(camera);
- 		cameraTransform.Position = glm::vec3(0.0f, 4.0f, -15.0f);
- 		cameraTransform.Rotation.x = 0.08f;  // Look slightly down, in radians
+ 		cameraTransform.Position = glm::vec3(0.0f, 3.4f, -14.5f);
+ 		cameraTransform.Rotation.x = 0.14f;  // Look slightly down, in radians
 
 ...
  		// =========================================================================
@@ -1420,9 +1420,9 @@ In the inspector, a typing error should not replace a good mesh by a cube:
 
 ```
 
-![The cube and the glass pane are pink boxes, and the settings window lists the two missing meshes in red](../images/59-missing.png)
+![The cube and the glass pane are pink, and the settings window lists the two missing meshes in red](../images/59-missing.png)
 
-In this picture, the IDs of two meshes point to files that do not exist. The cube has the size of its object. A duck with a scale of 0.02 would become a cube of 2 cm, which nobody sees. That is why the IDs are also in the **Settings** window.
+In this picture, the IDs of two meshes point to files that do not exist. The cube has the size of its object. A duck with a scale of 0.0165 would become a cube of less than 2 cm, which nobody sees. That is why the IDs are also in the **Settings** window.
 
 ---
 
@@ -2530,21 +2530,20 @@ From now on, you change the scene in the program. Let us do that with the duck. 
 
 1. Press **Remove** in **Spin**.
 2. Add **LookAt**, with **Lamp** as the **Target** and a **Front** of 90.
-3. Set **Position** to -4.6, -1.2, -2.8. There it is close to the lamp, so it has to turn much more.
-4. Open **Scene** and press **Save Scene**.
+3. Open **Scene** and press **Save Scene**.
 
 ![The inspector shows the component LookAt of the duck, with Lamp as the Target and a Front of 90](../images/59-inspector.png)
 
 Close the program and start it again. The duck watches the lamp.
 
-Your file is as good as ours. The only difference is in the IDs. If you want to have exactly the scene from this book, download it:
+Your file is as good as ours. The IDs are different, and we have rounded a few numbers. If you want to have exactly the scene from this book, download it:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/a9e30f94d24efe88b8b4a92b1841d0869253230d/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
 
 # Linux
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/a9e30f94d24efe88b8b4a92b1841d0869253230d/VizEngine/assets/scenes/sandbox.scene
+curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---
@@ -2585,11 +2584,11 @@ Measured with 10000 more cubes in the scene, each with a mesh, a material and a 
 | Save | 37 ms | 438 ms |
 | Load | 48 ms | 664 ms |
 
-The file has 6.7 MB. Most of it is spaces and line breaks. The Sandbox scene has 21 entities and 15 KB.
+The file has 6.7 MB. Most of it is spaces and line breaks. The Sandbox scene has 22 entities and 16 KB.
 
 We also loaded the scene 351 times in one run. The program needed as much memory as at the beginning, and the picture was the same as after a single load.
 
-**Is the loaded scene exactly the same?** Almost. A few values in the picture differ by up to 7 of 255, which you cannot see. The reason is that the file has degrees and the memory has radians. The camera has an angle of 0.08, and it comes back as 0.07999999. This happens only once. After that, saving and loading does not change the text any more.
+**Is the loaded scene exactly the same?** Almost. Ten pixels of the picture differ by up to 2 of 255, which you cannot see. The reason is that the file has degrees and the memory has radians, so the last digit of a number can change on the way. An angle of 0.08, for example, comes back as 0.080000006. This happens only once. After that, saving and loading does not change the text any more.
 
 ---
 

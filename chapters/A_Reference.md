@@ -6,7 +6,7 @@
 
 As of Chapter 66e, VizPsyche has:
 
-![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
+![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
 This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
 

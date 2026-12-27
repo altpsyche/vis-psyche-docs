@@ -38,7 +38,7 @@ There are more reasons why a material is not a good asset yet:
 | **Model** update | Its materials are shared, and it keeps color and data textures apart. |
 | **MaterialFile** | Reads and writes a `.material` file. |
 | **Assets** update | `GetMaterial()` and `SaveMaterial()`. |
-| **assets/materials/** | Six files that replace code in the Sandbox. |
+| **assets/materials/** | Seven files that replace code in the Sandbox, and give the scene a new look. |
 | **SandboxApp** update | Shows who shares a material. "Make Unique" and "Save". |
 | **MaterialFileTests.cpp** | Four tests for the files. |
 
@@ -50,14 +50,14 @@ There are more reasons why a material is not a good asset yet:
 
 ```mermaid
 flowchart LR
-    A["wicker.material"] --> M[Material]
+    A["brick.material"] --> M[Material]
     M --> C1[Cube]
     M --> C2[Cube 2]
     M -. "Make Unique" .-> U[Copy]
     U --> C3[Cube 3]
 ```
 
-A pointer changes what an edit means. Before, you changed an object. Now you change a material, and every object that uses it changes too. Usually that is what you want: one place for the wicker, and a hundred baskets follow.
+A pointer changes what an edit means. Before, you changed an object. Now you change a material, and every object that uses it changes too. Usually that is what you want: one place for the bricks, and a hundred walls follow.
 
 Sometimes it is not what you want. Then the object needs a material of its own first. That is a copy, made on purpose, and it has no ID until you save it. Other engines have the same two steps.
 
@@ -90,7 +90,8 @@ This is the whole glass pane:
 
 ```json
 {
-  "baseColor": [0.3, 0.6, 0.9, 0.4]
+  "baseColor": [0.35, 0.75, 0.8, 0.17],
+  "roughness": 0.06
 }
 ```
 
@@ -1312,43 +1313,90 @@ TEST_CASE("A broken material file is refused")
 
 ## Step 7: The Sandbox
 
-First the files. The values are those that the code had, and the IDs of the textures are the paths that `LoadTextureSet()` put together.
+A material is now a small text file, and a new one takes a minute. We use that for something that has waited for a long time. Our ground is a marble table top, 20 meters wide. The pyramid wears the cloth of a chair, and the cube is a basket. They were good examples for textures, but together they do not look like a place. From this chapter on, the scene is a stone terrace by the sea.
 
-**Create `VizEngine/assets/materials/marble.material`:**
+This does not change what the chapter is about. The code would be the same for the old materials.
+
+### Three Sets of Textures
+
+The stone and the bricks come from [Poly Haven](https://polyhaven.com), a collection of textures and models. All of it is CC0: you can use it for anything, and you do not have to name anybody. We need three sets:
+
+| Set | For |
+|---|---|
+| [large_grey_tiles](https://polyhaven.com/a/large_grey_tiles) | The ground |
+| [medieval_red_brick](https://polyhaven.com/a/medieval_red_brick) | The cube |
+| [white_sandstone_bricks_03](https://polyhaven.com/a/white_sandstone_bricks_03) | The pyramid |
+
+Do this for each of them:
+
+1. Open the page. Next to the download button, choose **1K** and **glTF**.
+2. Download the set. You get a file such as `large_grey_tiles_1k.gltf.zip`.
+3. Make a folder with the name of the set in `VizEngine/assets/polyhaven/`, and unpack the file into it. The images are then in `VizEngine/assets/polyhaven/large_grey_tiles/textures/`.
+
+**These files are only decoration.** Without them, everything in this book works, and what is missing is pink. You can also take textures of your own: put their paths into the material files below.
+
+They do not belong into your repository, because everybody can download them again:
+
+**Update `.gitignore`:**
+
+```diff
+ # ImGui settings (regenerated)
+ imgui.ini
++
++# Assets from polyhaven.com
++VizEngine/assets/polyhaven/
+```
+
+### The Files
+
+Each material gets a file:
+
+**Create `VizEngine/assets/materials/stone_floor.material`:**
 
 ```json
 {
-  "metallic": 1.0,
-  "roughness": 0.3,
-  "baseColorTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_baseColor.jpg",
-  "metallicRoughnessTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg",
-  "normalTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_normal.jpg",
-  "occlusionTexture": "assets/gltf-samples/Models/AlphaBlendModeTest/glTF/MatBed_occlusionRoughnessMetallic.jpg"
+  "metallic": 0.0,
+  "roughness": 0.5,
+  "baseColorTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_rough_1k.jpg",
+  "normalTexture": "assets/polyhaven/large_grey_tiles/textures/large_grey_tiles_nor_gl_1k.jpg",
+  "baseColor": [0.95, 0.95, 0.95, 1.0]
 }
 ```
 
-**Create `VizEngine/assets/materials/damask.material`:**
+**Create `VizEngine/assets/materials/sandstone.material`:**
 
 ```json
 {
-  "metallic": 1.0,
+  "metallic": 0.0,
   "roughness": 1.0,
-  "baseColorTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_basecolor.jpg",
-  "metallicRoughnessTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_roughmetal.jpg",
-  "normalTexture": "assets/gltf-samples/Models/ChairDamaskPurplegold/glTF/chair_damask_normal.jpg"
+  "baseColorTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_rough_1k.jpg",
+  "normalTexture": "assets/polyhaven/white_sandstone_bricks_03/textures/white_sandstone_bricks_03_nor_gl_1k.jpg"
 }
 ```
 
-**Create `VizEngine/assets/materials/wicker.material`:**
+**Create `VizEngine/assets/materials/brick.material`:**
 
 ```json
 {
-  "metallic": 1.0,
+  "metallic": 0.0,
   "roughness": 1.0,
-  "baseColorTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png",
-  "metallicRoughnessTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png",
-  "normalTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_normal.png",
-  "occlusionTexture": "assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_occlusion-rough-metal.png"
+  "baseColorTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_diff_1k.jpg",
+  "metallicRoughnessTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_arm_1k.jpg",
+  "occlusionTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_arm_1k.jpg",
+  "normalTexture": "assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_nor_gl_1k.jpg",
+  "baseColor": [1.0, 0.66, 0.55, 1.0]
+}
+```
+
+**Create `VizEngine/assets/materials/sea.material`:**
+
+```json
+{
+  "baseColor": [0.012, 0.035, 0.045, 1.0],
+  "metallic": 0.0,
+  "roughness": 0.24
 }
 ```
 
@@ -1368,7 +1416,8 @@ First the files. The values are those that the code had, and the IDs of the text
 
 ```json
 {
-  "baseColor": [0.3, 0.6, 0.9, 0.4]
+  "baseColor": [0.35, 0.75, 0.8, 0.17],
+  "roughness": 0.06
 }
 ```
 
@@ -1377,11 +1426,19 @@ First the files. The values are those that the code had, and the IDs of the text
 ```json
 {
   "baseColor": [0.0, 0.0, 0.0, 1.0],
-  "emissive": [2.0, 0.6, 0.1]
+  "emissive": [1.5, 0.8, 0.28]
 }
 ```
 
-The maps scale the values for metallic and roughness, so most of them are 1. The marble has a roughness of 0.3, which makes the ground smooth enough for reflections (**Chapter 49**). Damask and gold have no occlusion map. The red channel of the first is empty, and in the second it contains the shadows of the olives from the original model. JSON has no comments, so the files cannot say that. This is a disadvantage of the format.
+`metallic` and `roughness` are multiplied with the maps, so 1 means "take the map". Stone and brick are not metal, so there `metallic` is 0. The floor has a roughness of 0.5, which makes it smooth enough for weak reflections (**Chapter 49**).
+
+The names of the files say what is in them. `arm` stands for ambient occlusion, roughness and metalness, one in each color channel. That is the order that glTF uses, so the file fits into both slots. `nor_gl` is a normal map for OpenGL, whose green channel points up (**Chapter 34**). Poly Haven also has `nor_dx`, where it points down.
+
+Two sets have no map for the occlusion, and neither has gold: the red channel of its file contains the shadows of the olives from the original model. JSON has no comments, so the files cannot say that. This is a disadvantage of the format.
+
+The sea has no texture at all. It is a dark and smooth surface, and nearly everything that you will see on it is the sky.
+
+### The Code
 
 **Update `Sandbox/src/SandboxApp.cpp`:**
 
@@ -1419,7 +1476,7 @@ The maps scale the values for metallic and roughness, so most of them are 1. The
 -		auto& ground = registry.get<VizEngine::MeshRenderer>(groundEntity);
 -		ground.Surface = m_Marble;
 -		ground.Surface.Roughness = 0.3f;  // Polished, so that it reflects the objects (Chapter 49)
-+		registry.get<VizEngine::MeshRenderer>(groundEntity).Surface = GetMaterial("marble");
++		registry.get<VizEngine::MeshRenderer>(groundEntity).Surface = GetMaterial("stone_floor");
 
  		m_SelectedObject = groundEntity;
 
@@ -1428,7 +1485,7 @@ The maps scale the values for metallic and roughness, so most of them are 1. The
  		pyramid.Position = glm::vec3(-3.0f, -1.0f, 0.0f);
  		pyramid.Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 -		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = m_Damask;
-+		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = GetMaterial("damask");
++		registry.get<VizEngine::MeshRenderer>(pyramidEntity).Surface = GetMaterial("sandstone");
 
  		// Add a cube
  		const entt::entity cubeEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Cube");
@@ -1437,7 +1494,7 @@ The maps scale the values for metallic and roughness, so most of them are 1. The
  		cube.Position = glm::vec3(3.0f, 0.0f, 0.0f);
  		cube.Scale = glm::vec3(2.0f);
 -		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = m_Wicker;
-+		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = GetMaterial("wicker");
++		registry.get<VizEngine::MeshRenderer>(cubeEntity).Surface = GetMaterial("brick");
 
  		// =========================================================================
  		// Load glTF Model
@@ -1474,7 +1531,7 @@ The maps scale the values for metallic and roughness, so most of them are 1. The
  			registry.emplace<Spin>(newEntity);
  			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f, 4.0f, 2.0f);
 -			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Damask;
-+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("damask");
++			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("sandstone");
  		}
  		uiManager.SameLine();
  		if (uiManager.Button("Add Cube"))
@@ -1483,7 +1540,7 @@ The maps scale the values for metallic and roughness, so most of them are 1. The
  			registry.emplace<Spin>(newEntity);
  			registry.get<VizEngine::Transform>(newEntity).Scale = glm::vec3(2.0f);
 -			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = m_Wicker;
-+			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("wicker");
++			registry.get<VizEngine::MeshRenderer>(newEntity).Surface = GetMaterial("brick");
  		}
  		uiManager.SameLine();
  		if (uiManager.Button("Add Duck"))
@@ -1727,11 +1784,118 @@ Now the panel:
 
 **"Save" is not there for a material of a glTF file.** We do not write into such files. Make it unique first, and save the copy.
 
-**A preset is a new material now.** Before, it replaced the values in the copy of the object. If it did the same today, a gold preset on one cube would turn every wicker cube into gold.
+**A preset is a new material now.** Before, it replaced the values in the copy of the object. If it did the same today, a gold preset on one cube would turn every brick cube into gold.
 
 **"Enable Normal Maps" has to change the materials**, because objects have no values of their own any more. It takes the maps away and remembers them in `m_HiddenNormalMaps`. That is a list of materials, not of objects, so each shared material is in it once. While the maps are away, both buttons disappear. Otherwise "Save" would write a file without a normal map, and "Make Unique" a copy that never gets it back.
 
 The switch works for every material in the scene now. Before, it knew only the four sets of the Sandbox and left the bottle alone.
+
+### The Terrace
+
+The materials are in place, but the objects are not. The duck stands behind everything, and a large pane of glass hangs in front of it. So we move a few things.
+
+**Update `Sandbox/src/SandboxApp.cpp`:**
+
+```diff
+ 		// =========================================================================
+ 		auto& registry = m_Scene.GetRegistry();
+
+-		// Add a ground plane
+-		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
++		// Add a ground plane: a terrace of 48 m, and its texture covers 3 m
++		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/48/16"), "Ground");
+ 		registry.get<VizEngine::Transform>(groundEntity).Position = glm::vec3(0.0f, -1.0f, 0.0f);
+ 		registry.get<VizEngine::MeshRenderer>(groundEntity).Surface = GetMaterial("stone_floor");
+
+ 		m_SelectedObject = groundEntity;
+
++		// Around it, the sea: one smooth plane that reaches to the horizon
++		const entt::entity seaEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/900/1"), "Sea");
++		registry.get<VizEngine::Transform>(seaEntity).Position = glm::vec3(0.0f, -1.7f, 0.0f);
++		registry.get<VizEngine::MeshRenderer>(seaEntity).Surface = GetMaterial("sea");
++
+ 		// Add a pyramid
+ 		const entt::entity pyramidEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/pyramid"), "Pyramid");
+ 		auto& pyramid = registry.get<VizEngine::Transform>(pyramidEntity);
+...
+ 				const entt::entity duckEntity = m_Scene.Add(duckModel->GetMeshes()[i], "Duck");
+ 				auto& duckTransform = registry.get<VizEngine::Transform>(duckEntity);
+ 				registry.emplace<Spin>(duckEntity);
+-				duckTransform.Position = glm::vec3(0.0f, -1.2f, 3.0f);  // Its lowest point is 0.2 above its origin
+-				duckTransform.Scale = glm::vec3(0.02f);
++				duckTransform.Position = glm::vec3(-4.3f, -1.16f, -1.8f);  // Its lowest point is 0.16 above its origin
++				duckTransform.Scale = glm::vec3(0.0165f);
+
+ 				// The material of the file, for all ducks together (Chapter 56b)
+ 				registry.get<VizEngine::MeshRenderer>(duckEntity).Surface = duckModel->GetMaterialForMesh(i);
+...
+ 			const entt::entity bottleEntity = m_Scene.Add(bottleModel->GetMeshes()[0], "Water Bottle");
+ 			auto& bottle = registry.get<VizEngine::Transform>(bottleEntity);
+ 			registry.emplace<Spin>(bottleEntity);
+-			bottle.Position = glm::vec3(1.5f, 0.042f, -5.0f);
++			bottle.Position = glm::vec3(0.6f, 0.042f, -5.4f);
+ 			bottle.Scale = glm::vec3(8.0f);
+ 			bottle.Rotation.y = glm::radians(-80.0f);  // Logo and display towards the camera
+ 			registry.get<VizEngine::MeshRenderer>(bottleEntity).Surface = bottleModel->GetMaterialForMesh(0);
+...
+ 		// Add a transparent glass pane
+ 		const entt::entity glassEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/cube"), "Glass Pane");
+ 		auto& glassTransform = registry.get<VizEngine::Transform>(glassEntity);
+-		glassTransform.Position = glm::vec3(0.0f, 3.0f, -2.0f);
+-		glassTransform.Scale = glm::vec3(4.0f, 4.0f, 0.1f);
++		glassTransform.Position = glm::vec3(2.3f, 0.3f, -2.6f);  // In front of the cube
++		glassTransform.Rotation.y = glm::radians(-12.0f);
++		glassTransform.Scale = glm::vec3(2.6f, 2.6f, 0.06f);
+ 		registry.get<VizEngine::MeshRenderer>(glassEntity).Surface = GetMaterial("glass");
+
+ 		// =========================================================================
+...
+ 		// Camera
+ 		// =========================================================================
+ 		m_CameraEntity = m_Scene.Create("Camera");
+-		registry.emplace<VizEngine::CameraLens>(m_CameraEntity);
++		registry.emplace<VizEngine::CameraLens>(m_CameraEntity).FarPlane = 500.0f;  // The sea is wide
+ 		auto& cameraTransform = registry.emplace<VizEngine::Transform>(m_CameraEntity);
+ 		cameraTransform.Position = glm::vec3(0.0f, 6.0f, -15.0f);
+ 		cameraTransform.Rotation.x = 0.3f;  // Look slightly down, in radians
+...
+ 	void CreateLamp()
+ 	{
+ 		auto& registry = m_Scene.GetRegistry();
+-		const glm::vec3 color(1.0f, 0.3f, 0.05f);
++		const glm::vec3 color(1.0f, 0.65f, 0.34f);
+
+ 		const entt::entity lamp = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/sphere"), "Lamp");
+ 		auto& transform = registry.get<VizEngine::Transform>(lamp);
+ 		transform.Position = glm::vec3(0.0f, 0.0f, -1.7f);  // Relative to the pivot
+-		transform.Scale = glm::vec3(0.2f);
++		transform.Scale = glm::vec3(0.15f);
+
+ 		// The light sits inside the sphere, where it cannot light the surface. Emission does that,
+ 		// but weaker than the light, or the sphere would look white
+ 		registry.get<VizEngine::MeshRenderer>(lamp).Surface = GetMaterial("lamp");
+
+ 		auto& light = registry.emplace<VizEngine::PointLight>(lamp);
+-		light.Diffuse = color * 20.0f;
+-		light.Range = 8.0f;
++		light.Diffuse = color * 8.0f;
++		light.Linear = 0.0f;
++		light.Quadratic = 0.5f;  // Bright near the lamp, and dark soon after
++		light.Range = 7.0f;
+
+ 		registry.emplace<Hover>(lamp).Height = 1.5f;
+
+```
+
+**The numbers of the planes** are the size in meters, and how often the texture repeats. The stones cover 48 meters and repeat 16 times, so one copy of the image is 3 meters wide, as on Poly Haven. The sea has no texture, so its second number does not matter. It is 900 meters wide, and lies 70 centimeters below the terrace.
+
+**The far plane** has to reach the sea. With the 100 meters from before, it would end in the middle of the picture.
+
+**The lamp** is weaker and less orange. It has `Linear` 0 and a large `Quadratic`, so it is bright from close by, and its light ends soon. That is how a small lamp looks at dusk. The old values lit half of the scene.
+
+Build it, and look around. From now on, all pictures in this book show this place:
+
+![The scene at dusk: a duck, a gold sphere, a water bottle, flowers in a vase and a brick cube behind a small pane of glass stand on a stone terrace. Behind it is the sea](../images/56b-terrace.png)
 
 ---
 
@@ -1753,7 +1917,7 @@ ctest --test-dir build --output-on-failure
 
 ### Check it
 
-1. **The scene** looks almost the same as before. The difference is on the pyramid, seen from the place where the program starts:
+1. **Exact colors.** This is easier to see on cloth with thin threads than on stone. So here is the old scene once more, with the old textures in both pictures. Look at the pyramid, seen from the place where the program starts:
 
    | Chapter 56 | Chapter 56b |
    |---|---|
@@ -1767,11 +1931,11 @@ ctest --test-dir build --output-on-failure
 
    Remove it when you have seen it.
 
-3. **Two ducks, one material.** Click "Add Duck" and set the position of the new duck to 3, -1.2 and 3. Select one of the ducks and change its color to green. Then start again, and click "Make Unique" before you change the color. The pictures show them from behind the scene:
+3. **Two ducks, one material.** Click "Add Duck" and set the position of the new duck to -6.6, -1.2 and -1.6. It is a little bigger than the old one. Select the old duck and change its color to green. Then start again, and click "Make Unique" before you change the color:
 
    | Shared | After "Make Unique" |
    |---|---|
-   | ![Two ducks, both green](../images/56b-shared.png) | ![Two ducks, the first one green and the second one yellow](../images/56b-unique.png) |
+   | ![A small and a big duck on the terrace, both green](../images/56b-shared.png) | ![The small duck is green, and the big one is yellow](../images/56b-unique.png) |
 
 4. **The panel** tells you in advance how many objects a change will reach. Click "Add Cube" and select the old cube:
 
@@ -1779,17 +1943,17 @@ ctest --test-dir build --output-on-failure
 
 5. **Save.** Click "Make Unique" for the cube. The line now says "(no ID)". Then click "Save". The material is now in `assets/materials/Cube.material` and has this path as its ID. Open the file and look at it. Then delete it, if you do not need it.
 
-6. **A typing mistake.** Change `"metallic": 1.0` in `wicker.material` to `"metallic": "yes"` and start the Sandbox. The log says:
+6. **A typing mistake.** Change `"metallic": 0.0` in `brick.material` to `"metallic": "yes"` and start the Sandbox. The log says:
 
    ```
-   wicker.material: "metallic" must be a number, not "yes"
+   brick.material: "metallic" must be a number, not "yes"
    ```
 
    Remove a comma, and the file is not JSON any more. The cube is pink. Undo both.
 
 7. **The list.** In the section "Assets", each material file has one line and each texture belongs to the materials that use it:
 
-   ![The section Assets: three models, four shapes, six material files and twelve textures with the number of their users](../images/56b-list.png)
+   ![The section Assets: three models, five shapes, seven material files and twelve textures with the number of their users](../images/56b-list.png)
 
 ---
 

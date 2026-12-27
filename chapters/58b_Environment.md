@@ -568,7 +568,7 @@ Only the reader needs a new function. The writer already has a template for all 
  		ComponentRegistry::Register<Instances>("Instances").NotInInspector().NotSaved();
 ```
 
-**The lights keep their number fields.** `Diffuse` of a light is a color too, so why not `Color()`? Because it can be brighter than 1. Our sun has 4, and the lamp has 20. The color picker of ImGui has a square for the brightness, and its upper edge is 1. One click into it, and the lamp would be dark.
+**The lights keep their number fields.** `Diffuse` of a light is a color too, so why not `Color()`? Because it can be brighter than 1. Our sun has 4, and the lamp has 8. The color picker of ImGui has a square for the brightness, and its upper edge is 1. One click into it, and the lamp would be dark.
 
 You can now add an `Environment` to any entity. It has no effect yet, because the renderer does not look at it. That is the next step.
 
@@ -1977,7 +1977,7 @@ One environment shows that nothing is broken. Two show what it is good for.
 
 | Environment | Overcast Environment |
 |---|---|
-| ![The scene at dusk with warm, strong colors](../images/58b-dusk.png) | ![The same scene with weak colors and a gray sky, as on a cloudy day](../images/58b-overcast.png) |
+| ![The terrace at dusk, with a pale pink sky and strong colors](../images/58b-dusk.png) | ![The same terrace with weak colors and a gray sky, as on a cloudy day](../images/58b-overcast.png) |
 
 ---
 

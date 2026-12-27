@@ -1,4 +1,6 @@
-from .ch50 import FREE, START
+from .ch50 import FREE
+from .ch52 import on_entity
+from .ch58c import START
 from .ch60 import SETUP
 from .common import SANDBOX, Shot, State, View
 
@@ -10,14 +12,19 @@ NEAR_PLANE = State("62", setup=SETUP, changes=(
     (RENDERER, "GetDirectionalLight()), false)", "GetDirectionalLight()), true)"),))
 
 STATS = {"Stats": None}
-OUTSIDE = View((-46.0, 42.0, 56.0), (4.0, 0.0, 6.0), 45.0)   # the frozen view from the side, with the sun behind us
-SUN_VIEW = View((0.0, 14.0, -16.0), (0.0, 0.0, 3.0), 45.0)
-SHADOWS = View((-9.0, 9.0, -12.0), (1.0, 0.0, 0.0), 45.0)
+OUTSIDE = View((-58.0, 46.0, -44.0), (0.0, 0.0, 12.0), 45.0)   # the frozen view from the side, with the sun behind us
+FIELD = View((-16.0, 13.0, -40.0), (0.0, 0.0, 6.0), 45.0)      # over the terrace and the cubes around it
+SUN_VIEW = View((0.0, 13.0, -19.0), (0.0, 1.5, 3.0), 45.0)
+SHADOWS = View((-10.0, 8.0, -14.0), (0.5, 1.2, 0.0), 45.0)
+
+
+# The cubes are below the sea, so the reader switches it off
+NO_SEA = "{" + on_entity("Sea", "m_Scene.SetEnabled(entity, false);") + "}\n"
 
 
 def grid(count):
     """What the slider does."""
-    return f"if (m_GridCubeCount != {count}) {{ m_GridCubeCount = {count}; UpdateGrid(); }}\n"
+    return NO_SEA + f"if (m_GridCubeCount != {count}) {{ m_GridCubeCount = {count}; UpdateGrid(); }}\n"
 
 
 def freeze(position, target):
@@ -50,8 +57,8 @@ if (!captureHigh)
 LATER = "static int captureWait = 0;\nif (captureWait++ > 0)\n{\n" + HIGH + "}\n"  # the first frame finds the light
 
 SHOTS = [
-    Shot("62-grid-off", RELEASE, START, grid(10000) + "m_SceneRenderer->SetEnableCulling(false);", panels=STATS, seconds=3.0),
-    Shot("62-grid-on", RELEASE, START, grid(10000), panels=STATS, seconds=3.0),
+    Shot("62-grid-off", RELEASE, FIELD, grid(10000) + "m_SceneRenderer->SetEnableCulling(false);", panels=STATS, seconds=3.0),
+    Shot("62-grid-on", RELEASE, FIELD, grid(10000), panels=STATS, seconds=3.0),
     Shot("62-frozen", CH62, OUTSIDE, grid(900) + freeze(START.position, START.target)),
     Shot("62-boxes", CH62, OUTSIDE, grid(900) + freeze(START.position, START.target) + "m_SceneRenderer->SetShowObjectBoxes(true);"),
     Shot("62-shadows", CH62, SHADOWS, freeze((0.0, 3.0, -9.0), (-9.0, 0.0, 0.0))),

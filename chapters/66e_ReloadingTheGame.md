@@ -1124,7 +1124,7 @@ Measured with MyGame in a debug build, on an RTX 5080:
 | From the end of the build to the new picture | 380 ms |
 | In it: the picture stands still | 20 ms |
 | The same if the driver has no shader cache | 350 ms |
-| The picture stands still with the street scene | 506 ms |
+| The picture stands still with the street scene | 1.8 s |
 
 380 ms is the middle of 12 reloads, between 289 and 478 ms. **Almost all of it is waiting.** The engine looks four times per second, and `FileWatch` wants to see the same time twice. We could look more often, but nobody notices the difference after a build of five seconds.
 

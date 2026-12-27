@@ -572,7 +572,7 @@ Leave the Sandbox running. Open `VizEngine/src/resources/shaders/ssao.shader`, c
 
 | Before | After saving `ssao.shader` |
 |---|---|
-| ![The gold sphere on the marble ground, with soft shadows](../images/57-ssao-kept.png) | ![The same picture, but the shadows are darker, and the upper half of the sphere is black](../images/57-ssao-lost.png) |
+| ![The gold sphere on the stone floor, next to the bottle and the duck](../images/57-ssao-kept.png) | ![The same picture, but the shadows are much darker, and the upper half of the sphere is black](../images/57-ssao-lost.png) |
 
 The shader is the same, and the picture is not. In **Chapter 48**, `SSAOEffect` calculates its sample points once and sends them once. They only change when you move the slider "Samples". The new program has never seen them. It has 0 samples, and it divides by that number.
 
@@ -1189,9 +1189,9 @@ Start the Sandbox once and leave it running for all of these.
 
 2. **An include.** Make a mistake in `pbr_lighting.glsl`. The error has the number of that file, and the red line names the shader that includes it. In the path "Deferred" there are two red lines: `deferred_lighting.shader` includes the file too. Correct it.
 
-3. **A material.** Change `"roughness": 0.3` in `VizEngine/assets/materials/marble.material` to `1.0`. The reflection of the lamp on the ground grows wide and bright, and the fine reflections disappear. Change it back.
+3. **A material.** Change `"roughness": 0.5` in `VizEngine/assets/materials/stone_floor.material` to `0.1`. The stone shines now, as after rain: the reflections of the lights are small and sharp. Change it back.
 
-4. **An image.** In `wicker.material`, change the entry `baseColorTexture` to `"assets/materials/mine.png"`. There is no such file, so the cube turns pink, and the panel names the missing file. Now copy any image to this place, for example the gold leaf of the sphere:
+4. **An image.** In `brick.material`, change the entry `baseColorTexture` to `"assets/materials/mine.png"`. There is no such file, so the cube turns pink, and the panel names the missing file. Now copy any image to this place, for example the gold leaf of the sphere:
 
    ```bash
    cp VizEngine/assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png VizEngine/assets/materials/mine.png
@@ -1199,9 +1199,9 @@ Start the Sandbox once and leave it running for all of these.
 
    | No file | After copying it |
    |---|---|
-   | ![The cube is pink. The structure of the wicker is still there](../images/57-pink.png) | ![The same wicker, but golden](../images/57-appeared.png) |
+   | ![The cube is pink. The structure of the bricks is still there](../images/57-pink.png) | ![The same bricks, but golden](../images/57-appeared.png) |
 
-   Paint something into `mine.png` and save it. When you are done, undo the change in `wicker.material` and delete the image.
+   Paint something into `mine.png` and save it. When you are done, undo the change in `brick.material` and delete the image.
 
 ---
 

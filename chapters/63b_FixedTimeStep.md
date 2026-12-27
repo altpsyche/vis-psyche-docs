@@ -8,7 +8,7 @@ In this chapter, a ball falls to the ground and bounces. That sounds easy, but o
 
 ## Introduction
 
-In **Chapter 63**, we made sure that no frame is too long. But frames still have *different* lengths. For the wicker cube, this makes no difference: 12 long frames turn it as far as 60 short ones.
+In **Chapter 63**, we made sure that no frame is too long. But frames still have *different* lengths. For the brick cube, this makes no difference: 12 long frames turn it as far as 60 short ones.
 
 A falling ball is another matter. In each frame, gravity makes it a little faster, and then it moves as far as its new speed says. Let us take two balls. The red one does this once per frame, the green one always 60 times per second. Both fall from the same height at the same moment, and we look at them 1.5 seconds later:
 

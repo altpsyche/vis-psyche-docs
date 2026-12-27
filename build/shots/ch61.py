@@ -1,4 +1,4 @@
-from .ch50 import START
+from .ch58c import START
 from .ch52 import on_entity
 from .ch56b import SETTINGS
 from .ch58 import SELECT
@@ -17,8 +17,9 @@ PANEL = State("61", setup=SETUP, changes=(
     (SANDBOX, 'section("Debug Drawing", &Sandbox::DrawDebugDrawing);', 'section("Debug Drawing", &Sandbox::DrawDebugDrawing, true);')))
 
 FAR = View((-32.0, 24.0, -34.0), (0.0, 1.0, 0.0), 50.0)      # the whole box of the shadow map
+WIDE = View((3.0, 8.0, -25.0), (-0.6, 0.6, -4.0), 45.0)      # far enough for the whole range of the lamp
 SIDE = View((-20.0, 12.0, -27.0), (1.5, 2.0, -5.0), 52.0)    # the second camera from the side
-CUBE = View((7.0, 3.6, -5.5), (3.0, 0.0, 0.0), 40.0)
+CUBE = View((7.6, 3.0, -2.6), (3.0, 0.0, 0.0), 40.0)
 INSIDE = View((1.0, 4.2, -14.0), (2.0, 2.8, 20.0), 45.0)     # just in front of the second camera
 
 BOX = on_entity("Cube", "captureCube = entity;").replace("static bool", "static entt::entity captureCube = entt::null;\nstatic bool", 1) + """
@@ -41,16 +42,16 @@ if (!captureCamera)
     captureCamera = true;
     m_SelectedObject = m_Scene.Create("Camera 1");
     auto& captureTransform = m_Scene.GetRegistry().emplace<VizEngine::Transform>(m_SelectedObject);
-    captureTransform.Position = glm::vec3(0.0f, 4.0f, -15.0f);
-    captureTransform.Rotation = glm::vec3(0.08f, 0.0f, 0.0f);
+    captureTransform.Position = glm::vec3(0.0f, 3.4f, -14.5f);
+    captureTransform.Rotation = glm::vec3(0.14f, 0.0f, 0.0f);
     m_Scene.GetRegistry().emplace<VizEngine::CameraLens>(m_SelectedObject).FarPlane = {far}f;
 }}
 """
 
 
 SHOTS = [
-    Shot("61-before", CH60B, START, on_entity("Lamp", SELECT)),
-    Shot("61-after", CH61, START, on_entity("Lamp", SELECT)),
+    Shot("61-before", CH60B, WIDE, on_entity("Lamp", SELECT), crop=(40, 0, 880, 700)),
+    Shot("61-after", CH61, WIDE, on_entity("Lamp", SELECT), crop=(40, 0, 880, 700)),
     Shot("61-hidden", CH61, CUBE, BOX, crop=(200, 120, 640, 480)),
     Shot("61-sun", CH61, FAR, HOUR + on_entity("Sun", SELECT)),
     Shot("61-camera", CH61, SIDE, camera("20.0")),

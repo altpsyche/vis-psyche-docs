@@ -30,7 +30,7 @@ The idea to keep from this chapter: **update what exists instead of replacing it
 
 | One lamp is changed | After **Apply to Prefab** |
 |---|---|
-| ![The scene at night with six lamps. One of them shines blue, the others orange](../images/60b-before.png) | ![The same scene. All six lamps shine blue](../images/60b-after.png) |
+| ![The scene at night with six lamps. The lamp in front of the vase shines blue, the others warm white](../images/60b-before.png) | ![The same scene. All six lamps shine blue, and the yellow duck looks green](../images/60b-after.png) |
 
 As in **Chapter 60**, these pictures have an **Hour** of 21, so that the lamps are easier to see. Only the light is blue. The bulb keeps its material.
 
@@ -2043,7 +2043,7 @@ Open the file. There is no light in it, and no mesh. This is one of the three la
 }
 ```
 
-![The scene at night with the three lamps above each other. The object list shows Lamps with three copies below it, each marked as a prefab](../images/60b-nested.png)
+![The scene at night. Three lamps float above each other between the bottle and the sphere. The object list shows Lamps with three copies below it, each marked as a prefab](../images/60b-nested.png)
 
 ### Check it
 

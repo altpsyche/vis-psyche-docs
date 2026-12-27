@@ -10,7 +10,7 @@ FORGETFUL = State("57", until="## Step 3", setup=SETUP)
 
 LIT = "resources/shaders/defaultlit.shader"
 SSAO = "resources/shaders/ssao.shader"
-WICKER = "assets/materials/wicker.material"
+BRICK = "assets/materials/brick.material"
 MINE = "assets/materials/mine.png"
 WAIT = 2.5  # the engine needs up to half a second to notice
 
@@ -48,7 +48,9 @@ if (++captureFrames == 60)
 """ if copy else "")
 
 
-OWN_IMAGE = ("assets/gltf-samples/Models/ClearcoatWicker/glTF/wicker_basecolor.png", MINE)
+OWN_IMAGE = ("assets/polyhaven/medieval_red_brick/textures/medieval_red_brick_diff_1k.jpg", MINE)
+
+CLOSE = (80, 40, 800, 600)  # only the cube: a wall of bricks makes a large file
 
 SHOTS = [
     Shot("57-before", CH57, START, seconds=WAIT),
@@ -57,7 +59,8 @@ SHOTS = [
     Shot("57-ssao-lost", FORGETFUL, SPHERE, edit(SSAO), seconds=WAIT),
     Shot("57-error", CH57, START, edit(LIT, "vec4(color, alpha)", "vec4(colour, alpha)"), seconds=WAIT,
          panels=SETTINGS, crop=(8, 8, 380, 110)),
-    Shot("57-pink", CH57, CUBE, edit(WICKER, *OWN_IMAGE), seconds=WAIT),
+    Shot("57-pink", CH57, CUBE, edit(BRICK, *OWN_IMAGE), seconds=WAIT, crop=CLOSE),
     Shot("57-appeared", CH57, CUBE,
-         edit(WICKER, *OWN_IMAGE, copy="assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png"), seconds=WAIT),
+         edit(BRICK, *OWN_IMAGE, copy="assets/gltf-samples/Models/IridescentDishWithOlives/glTF/goldleaf_col.png"), seconds=WAIT,
+         crop=CLOSE),
 ]

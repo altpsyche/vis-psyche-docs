@@ -34,9 +34,9 @@ The idea to keep from this chapter: **a scene should say what it uses, not repea
 
 | One lamp | The same file, used six times |
 |---|---|
-| ![The scene at night. A single small lamp lights the duck and one side of the golden sphere](../images/60-one-lamp.png) | ![The same scene with six lamps. The whole ground is lit, and the golden sphere reflects several of them](../images/60-many-lamps.png) |
+| ![The scene at night. A single small lamp lights the stones around the golden sphere](../images/60-one-lamp.png) | ![The same scene with six lamps. They light the duck, the pyramid and the cube, and the golden sphere reflects several of them](../images/60-many-lamps.png) |
 
-For these pictures, we set **UseTime** in **Atmosphere** and an **Hour** of 21, because the lamps are easier to see at night.
+For these pictures, we set an **Hour** of 21 in **Atmosphere**, because the lamps are easier to see at night.
 
 The name *prefab* comes from prefabricated houses, whose parts are made in a factory. Unity and many others use it.
 
@@ -1744,16 +1744,54 @@ Build and start the program. Then:
 
 Open `sandbox.scene`. The entry of the lamp is as short as in the introduction. Then look for `Target` in the entry of the duck. It has a new ID, which is nowhere else in the file.
 
-If you want exactly our files, download them. They belong together, because the IDs do:
+### Houses
+
+*Prefab* comes from houses, so let us put some behind the scene. Each house is one file: a cube for the body, and walls, doors and windows from a glTF model in front of it. `house_brick.prefab` has 33 entities. The scene file needs one entry with a position.
+
+The parts are from two models on Poly Haven, and all of this is only decoration again. Without the models, the houses are pink. If you do not want them, skip this section, or build a house of your own from cubes and save it as a prefab.
+
+Download these two as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `VizEngine/assets/polyhaven/`:
+
+- [modular_factory_facade](https://polyhaven.com/a/modular_factory_facade)
+- [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade)
+
+The materials and the prefabs are ours. `curl` downloads each file in the braces and puts its name in place of `#1`:
 
 ```bash
 # Windows
-curl.exe -L --create-dirs -o VizEngine\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/prefabs/lamp.prefab
-curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L --create-dirs -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
+curl.exe -L --create-dirs -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
 
 # Linux
-curl -L --create-dirs -o VizEngine/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/prefabs/lamp.prefab
-curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/2cf97fb12790adb103d33db6d145a273842e4093/VizEngine/assets/scenes/sandbox.scene
+curl -L --create-dirs -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/materials/{facade_brick,plaster_cream,plaster_green,plaster_ochre,roof,trim,window_dark,window_dim,window_warm,window_white}.material"
+curl -L --create-dirs -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/{house_brick,house_cream,house_green,house_ochre}.prefab"
+```
+
+Start the program, and press **Load Scene** with an **Animation Speed** of 0. Write the path of the first house into the field **Prefab**, press **Add Prefab**, and set **Position** and the second number of **Rotation**. Then do the same with the others:
+
+| Prefab | Position | Rotation |
+|---|---|---|
+| `assets/prefabs/house_brick.prefab` | 9, -1, 14 | 0, 180, 0 |
+| `assets/prefabs/house_green.prefab` | 19.5, -1, 14 | 0, 180, 0 |
+| `assets/prefabs/house_ochre.prefab` | -9, -1, 14 | 0, 180, 0 |
+| `assets/prefabs/house_cream.prefab` | -19.5, -1, 14 | 0, 180, 0 |
+
+The houses hide the low sun, and we would see only their dark side. So select **Environment**, and set **Hour** to 16.3 and **North** to -58. Now the sun shines from the side of the camera. Press **Save Scene**.
+
+![The objects on the terrace in warm sunlight. Behind them stand a brick house and an ochre house, with the sea between them](../images/60-houses.png)
+
+### Our files
+
+If you want exactly our scene, download it with its lamp. They belong together, because the IDs do:
+
+```bash
+# Windows
+curl.exe -L --create-dirs -o VizEngine\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
+curl.exe -L -o VizEngine\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
+
+# Linux
+curl -L --create-dirs -o VizEngine/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
+curl -L -o VizEngine/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
 ```
 
 ---
@@ -2188,14 +2226,14 @@ ctest --test-dir build --output-on-failure
 
 ### Check it
 
-1. **Start again.** The scene looks as before, and the duck watches the lamp.
+1. **Start again.** Everything is in its place, and the duck watches the lamp.
 2. **Add copies.** Press **Add Prefab**, and move the new lamp with **Position**. Give it another **Speed** in **Spin**. Do this a few times, and press **Save Scene**.
-3. **Change all of them.** Open `lamp.prefab` in an editor. Change `Diffuse` from `20.0, 6.0, 1.0` to `1.0, 6.0, 20.0`, and save. Press **Load Scene**. All lamps shine blue, and each one still has its own speed.
+3. **Change all of them.** Open `lamp.prefab` in an editor. Change `Diffuse` from `8.0, 5.2, 2.7` to `1.0, 4.0, 12.0`, and save. Press **Load Scene**. All lamps shine blue, and each one still has its own speed.
 4. **Lose a change.** Select a **Lamp** below a copy, and change its **Range**. Press **Save Scene** and **Load Scene**. The old value is back.
 5. **Take a part away.** Select a **Lamp**, and set its **Parent** to **None**. It stays where it is. Press **Unpack** at its **Lamp Pivot**, and try again.
 6. **Lose the file.** Close the program, rename `lamp.prefab`, and start again. There are pink cubes instead of lamps, and the path is in red at the top of **Settings**. **Save Scene** writes an error into the log. Give the file its name back, wait a second, and press **Load Scene**.
 
-![The scene in daylight without its lamp. A pink cube stands in front of the bottle, and the Settings window shows the path of the file in red](../images/60-missing.png)
+![The scene in daylight without its lamp. A pink cube stands next to the bottle, and the Settings window shows the path of the file in red](../images/60-missing.png)
 
 The pivot of our lamp is inside the golden sphere, and so is most of its pink cube. For the picture, we moved it to the front.
 

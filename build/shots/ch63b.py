@@ -8,7 +8,7 @@ PANEL = State("63b", setup=SETUP, changes=OPEN)
 
 # 1.5 seconds after the balls have been dropped: 90 frames at 60 per second, 18 at 12
 DROP = "static bool dropped = false; if (!dropped) { DropBalls(); dropped = true; }"
-BALLS = View((-0.9, 1.3, -8.6), (0.45, 0.45, -3.0), 45.0)
+BALLS = View((3.0, 1.2, -6.7), (0.5, 0.45, -3.0), 45.0)  # past the bottle
 
 # One mark per frame at the place where the picture shows the green ball, each a little to the right of the last one
 MARKS = DROP + """

@@ -1,4 +1,4 @@
-from .ch50 import START
+from .ch58c import START
 from .ch56b import SETTINGS
 from .ch58 import CLOSED
 from .common import NO_OUTLINE, SANDBOX, Shot, State, View
@@ -31,15 +31,17 @@ MISSING = once(1, FILE + """
     VizEngine::Assets::LoadPrefab("assets/prefabs/lamp.prefab");
     GetRuntime().SwitchScene(GetRuntime().GetScenePath());""") + once(2, FILE + """
     for (auto [copy, transform, prefab] : m_Scene.GetRegistry().view<VizEngine::Transform, VizEngine::PrefabCopy>().each())
-        transform.Position = glm::vec3(1.6f, 0.0f, -7.5f);
+        if (VizEngine::IsPrefabMissing(m_Scene, copy)) transform.Position = glm::vec3(1.6f, 0.0f, -7.5f);
     std::filesystem::rename(other, file);""")
-BESIDE = View((2.6, 4.0, -17.0), (2.6, 0.8, 0.0), 45.0)
+BESIDE = View((0.4, 3.4, -14.5), (0.2, 0.9, 0.0), 45.0)
+
+UPPER = (0, 0, 960, 640)  # less of the cobblestones, so that the file is not too large
 
 SHOTS = [
     Shot("65-systems", PANEL, START, setup=SWITCHED_OFF, panels=SETTINGS, crop=(8, 8, 380, 600), seconds=2.0),
     Shot("65-running", CHAPTER, START, frame=181),
     Shot("65-stopped", STOPPED, START, frame=181),
-    Shot("65-sandbox", CHAPTER, START),
-    Shot("65-street", CHAPTER, None, setup=STREET, frame=10),
+    Shot("65-sandbox", CHAPTER, START, crop=UPPER),
+    Shot("65-street", CHAPTER, None, setup=STREET, frame=10, crop=UPPER),
     Shot("65-missing-prefab", CHAPTER, BESIDE, setup=MISSING, frame=10),
 ]

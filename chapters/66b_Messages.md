@@ -89,7 +89,7 @@ flowchart LR
 
 ### Only this entity
 
-A message goes to all behaviours of *one* entity, and not to its children. A barrier has nine entities, and only the root has a behaviour that others should talk to. If one of your behaviours wants its children to know, it can send the message on. The other way round, nobody could take it back.
+A message goes to all behaviours of *one* entity, and not to its children. A barrier has 15 entities, and only the root has a behaviour that others should talk to. If one of your behaviours wants its children to know, it can send the message on. The other way round, nobody could take it back.
 
 ---
 
@@ -1005,7 +1005,7 @@ The engine is done. Now the game:
 
 **`IsCameraNear()` has moved to the switch**, without a change. The switch looks a bit like the old barrier, and that is right. It is the part that was never about barriers.
 
-**The light on the post** says "press now". It is green while the camera is near enough. Why not change the color of the lamp on the post? All copies of a prefab share its materials (**Chapter 60**), so both posts would shine. Instead, there is a small glowing sphere with a light around the dark one, and we switch this entity on and off. The signal of the barrier works the same way, so both use `ShowPart()`.
+**The light on the switch** says "press now". It is green while the camera is near enough. Why not change the color of the small lamp? All copies of a prefab share its materials (**Chapter 60**), so both switches would shine. Instead, there is a small glowing sphere with a light around the dark one, and we switch this entity on and off. The signal of the barrier works the same way, so both use `ShowPart()`.
 
 The light *cannot* say whether the barrier is open. The switch does not know that there is a barrier. That is the other side of our idea: who does not know its receiver cannot show anything about it. Whether it is open, you see at the arm.
 
@@ -1042,17 +1042,17 @@ Then the files. `barrier.prefab` has no `Range` any more. If you have a copy of 
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/barrier.prefab
-curl.exe -L -o VizEngine\assets\prefabs\switch.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/switch.prefab
-curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/scenes/street.scene
+curl.exe -L -o VizEngine\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
+curl.exe -L -o VizEngine\assets\prefabs\switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
+curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/barrier.prefab
-curl -L -o VizEngine/assets/prefabs/switch.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/switch.prefab
-curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/scenes/street.scene
+curl -L -o VizEngine/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
+curl -L -o VizEngine/assets/prefabs/switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
+curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 ```
 
-If you have changed the street yourself, keep your file, and add the switches in the section **Scene Objects**: write `assets/prefabs/switch.prefab` next to **Prefab**, and press **Add Prefab**. One goes to (2.7, 0, 2.4), and its **Target** is **Barrier**. The other one goes to (-2.9, 0, 10.4), and its **Target** is **Left Lamp 3**.
+If you have changed the street yourself, keep your file, and add the switches in the section **Scene Objects**: write `assets/prefabs/switch.prefab` next to **Prefab**, and press **Add Prefab**. One goes to (2.95, 0.15, 2.2), and its **Target** is **Barrier**. The other one goes to (-2.95, 0.15, 8.9), and its **Target** is **Left Lamp 3**.
 
 This is one of them in the scene file. The message is not there, because it is the one from the prefab:
 
@@ -1062,7 +1062,7 @@ This is one of them in the scene file. The message is not there, because it is t
   "Prefab": "assets/prefabs/switch.prefab",
   "Components": {
     "Name": { "Value": "Barrier Switch" },
-    "Transform": { "Position": [ 2.7, 0.0, 2.4 ] },
+    "Transform": { "Position": [ 2.95, 0.15, 2.2 ] },
     "Switch": { "Target": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea" }
   }
 }
@@ -1120,13 +1120,13 @@ The lamp needs a new prefab:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/street_lamp.prefab
+curl.exe -L -o VizEngine\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/f0011d2e997111363d76907681dff1162a0546c4/VizEngine/assets/prefabs/street_lamp.prefab
+curl -L -o VizEngine/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
 ```
 
-If we switched off the old head of the lamp, there would be a post without a head. So there are two spheres now. **Head** is dark and always there. **Glow** is a little larger, contains the light, and hides the dark one while it is on.
+The post and its dark lantern are always there. **Glow** is a child with everything that shines: the light, a bulb, and a second, bright copy of the glass that hides the dark one. If we switch this one entity off, all of that is gone.
 
 All ten lamps of the street are copies of this file, so all ten can receive `Activate` now. Only one has a switch.
 
@@ -1197,20 +1197,20 @@ ctest --test-dir build --output-on-failure
 ### Check it
 
 1. **The start.** Open **Scene**, and click on `street.scene`. Press **F**: nothing happens. The barrier has no key any more, and the switch beside it is almost 10 meters away.
-2. **The barrier.** Fly past the duck, to the post on the left side of the road. When you are nearer than 4 meters, a green light goes on at its top. Press **F**, and the arm goes up.
+2. **The barrier.** Fly to the switch on the left side of the road, a small gray box on a post. When you are nearer than 4 meters, a green light goes on above its button. Press **F**, and the arm goes up.
 
    | Closed | Open |
    |---|---|
-   | ![A post with a green light stands in front of the barrier, and the arm lies across the road](../images/66b-closed.png) | ![The same view after one message. The arm points up](../images/66b-open.png) |
+   | ![A switch with a green light stands in front of the barrier, and the arm lies across the road](../images/66b-closed.png) | ![The same view after one message. The arm points up](../images/66b-open.png) |
 
    For these pictures, the camera is at (1.3, 1.7, -0.7), and the `FOV` of its `CameraLens` is 60.
-3. **The lamp.** Fly under the arm, to the post on the right side of the road. **F** turns the lamp behind it off, and on again:
+3. **The lamp.** Fly under the arm, to the switch on the right side of the road. **F** turns the lamp behind it off, and on again:
 
    | On | Off |
    |---|---|
-   | ![A street lamp shines. In front of it stands a post with a green light](../images/66b-lamp-on.png) | ![The same lamp is dark. The green light on the post is still on](../images/66b-lamp-off.png) |
+   | ![A street lamp shines. In front of it stands a switch with a green light](../images/66b-lamp-on.png) | ![The same lamp is dark. The green light of the switch is still on](../images/66b-lamp-off.png) |
 
-   Here, the camera is at (-0.6, 1.7, 8.3), also with 60.
+   Here, the camera is at (-0.9, 1.7, 6.7), also with 60.
 4. **The inspector.** Open **Scene Objects**, and select **Barrier Switch**:
 
    ![The inspector with the section Switch: Enabled, Range, Target with the value Barrier, Message with the value Activate, and Light](../images/66b-switch.png)

@@ -15,8 +15,8 @@ TABLES = State("58c", setup=SETUP, changes=(
     (RENDERER, "\t\tstd::unique_ptr<SkyAtmosphere> m_SkyAtmosphere;", "\tpublic:\n\t\tstd::unique_ptr<SkyAtmosphere> m_SkyAtmosphere;"),
     (ATMOSPHERE, "\tprivate:\n", "\tpublic:\n")))
 
-START = View((0.0, 4.0, -15.0), (0.0, 2.8, 0.0), 45.0)  # where the program starts
-SKY = View((0.0, 4.0, -15.0), (0.0, 7.5, 0.0), 60.0)
+START = View((0.0, 3.4, -14.5), (0.0, 1.36, 0.0), 45.0)  # where the program starts
+SKY = View((0.0, 3.4, -14.5), (0.0, 7.5, 0.0), 60.0)
 
 
 def sun(x, y, z):

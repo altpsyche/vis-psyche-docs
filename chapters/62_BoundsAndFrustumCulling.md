@@ -10,13 +10,13 @@ In this chapter, the engine stops drawing what nobody can see. Each mesh gets a 
 
 Turn the camera until the whole scene is behind you. The picture is empty, but the engine has the same work as before. For each object it sets the material, uploads the matrices, and asks the GPU to draw. The GPU moves all the vertices, and only then finds out that every triangle is outside of the screen.
 
-With the ten objects of our scene, you do not notice. With 10,000 objects, one frame takes 43 ms, and it makes no difference where you look.
+With the 145 objects of our scene, you do not notice. With 10,000 more, one frame takes 46 ms, and it makes no difference where you look.
 
 **This chapter's solution**: before we draw, we ask for each object whether the camera can see it. The question must be much cheaper than drawing. So we do not ask about the triangles, but about a box around them.
 
 | All objects are drawn | Only what the camera can see |
 |---|---|
-| ![A field of cubes around the scene. The table shows 22 frames per second](../images/62-grid-off.png) | ![Exactly the same picture. The table shows 293 frames per second](../images/62-grid-on.png) |
+| ![A wide field of brick cubes behind the terrace and the houses. The table shows 21 frames per second](../images/62-grid-off.png) | ![Exactly the same picture. The table shows 95 frames per second](../images/62-grid-on.png) |
 
 The two pictures are the same. That is the goal, and also the problem: if we make a mistake, how do we notice? So this chapter also builds a way to look at the result from outside.
 
@@ -1374,7 +1374,7 @@ The renderer gets the timer from outside, and works without one.
 +			registry.emplace<GridCube>(entity);
 +			registry.emplace<VizEngine::Transient>(entity);
 +			registry.emplace<VizEngine::Transform>(entity);
-+			registry.emplace<VizEngine::MeshRenderer>(entity, VizEngine::Assets::GetMesh("builtin/cube")).Surface = GetMaterial("wicker");
++			registry.emplace<VizEngine::MeshRenderer>(entity, VizEngine::Assets::GetMesh("builtin/cube")).Surface = GetMaterial("brick");
 +		}
 +
 +		const int side = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(m_GridCubeCount))));
@@ -1549,20 +1549,20 @@ ctest --test-dir build-release --output-on-failure
 
 1. **Switch VSync off** in **Quality**, and press **F1**. The table has a new part: **CPU ms**, and the number of objects.
 2. **Look away.** Turn the camera until the scene is behind you. "Camera draws" goes down to 0. "Sun draws" does not change.
-3. **Many cubes.** Open **Culling**, and set **Grid of Cubes** to 10,000. Switch **Enable Culling** off and on. The picture stays the same, the frame rate does not.
+3. **Many cubes.** Open **Culling**, and set **Grid of Cubes** to 10,000. The cubes are below the sea, so select **Sea** in **Scene Objects** and clear **Active**. Fly up, and you see them around the terrace. Switch **Enable Culling** off and on. The picture stays the same, the frame rate does not.
 4. **Look from outside.** Set the grid to 900. Press **F7**, and fly up and back. The yellow lines are the view that you had. Around it, everything is missing.
 5. **Boxes.** Switch **Object Boxes** on. Green objects are in the list of the camera, red ones are not.
-6. **Save the scene**, and open **Scene Objects**. The cubes are not in the list.
+6. **Look at the list.** Open **Scene Objects**. The cubes are not in it, and **Save Scene** does not write them. Switch **Sea** on again before you save.
 
 | The frozen view, from the side | With boxes |
 |---|---|
-| ![Yellow lines start at one point and open to one side. Only between them there are cubes](../images/62-frozen.png) | ![The same view with a green box around each cube between the lines, and red boxes without cubes everywhere else](../images/62-boxes.png) |
+| ![Yellow lines start at one point and open to one side. Only between them there are cubes, behind the houses](../images/62-frozen.png) | ![The same view with green boxes around the objects and cubes between the lines, and red boxes without cubes everywhere else](../images/62-boxes.png) |
 
 Fly along the border of the view and look closely. No red box reaches into it. That is the proof we wanted.
 
 Now delete the grid, and freeze the view while you look at one corner of the scene. The objects outside vanish, but their shadows stay:
 
-![Shadows lie on the ground, but the objects that throw them are missing](../images/62-shadows.png)
+![The shadows of the bottle, the cube and the flowers lie on the terrace, but the objects that throw them are missing](../images/62-shadows.png)
 
 The shadow map has its own list, and it still contains them.
 
@@ -1570,25 +1570,26 @@ The shadow map has its own list, and it still contains them.
 
 ## What does it save?
 
-Measured in a release build with an RTX 5080 at 1920 x 1080, without VSync. The grid has 10,000 cubes, and the camera stands low in the middle of it. It sees 876 of 10,010 objects, the sun 286.
+Measured in a release build with an RTX 5080 at 1920 x 1080, without VSync. The grid has 10,000 cubes, and the camera stands low in the middle of it. The sea is off. The camera sees 1807 of 10,144 objects, the sun 248.
 
 | CPU ms | Forward, all | Forward, culled | Deferred, all | Deferred, culled |
 |---|---|---|---|---|
-| Update | 0.20 | 0.18 | 0.19 | 0.18 |
-| Object culling | 0.09 | 0.29 | 0.09 | 0.28 |
-| Drawing | 42.5 | 3.3 | 22.8 | 2.7 |
-| Waiting for screen | 0.05 | 0.05 | 0.04 | 0.05 |
-| **Whole frame** | **42.9** | **3.9** | **23.1** | **3.3** |
+| Update | 0.23 | 0.21 | 0.22 | 0.20 |
+| Object culling | 0.09 | 0.30 | 0.09 | 0.30 |
+| Drawing | 45.8 | 7.2 | 23.5 | 3.1 |
+| Interface | 0.05 | 0.04 | 0.04 | 0.04 |
+| Waiting for screen | 0.00 | 0.00 | 0.00 | 0.00 |
+| **Whole frame** | **46.1** | **7.7** | **23.9** | **3.6** |
 
-The test costs 0.2 ms, and saves 39 ms. Forward is slower than Deferred here, because it draws each object twice: first in the prepass, then with light.
+The test costs 0.2 ms, and saves 38 ms. Forward is slower than Deferred here, because it draws each object twice: first in the prepass, then with light.
 
-With the ten objects of our normal scene, you cannot measure a difference.
+In our normal scene, the camera sees 134 of 145 objects from the place where the program starts. There, culling makes no difference that you would notice: 1.36 instead of 1.38 ms.
 
 ### Who is the slow one?
 
-Look at the GPU times of the same frame. In Forward they are 41.7 ms without culling, and 2.7 ms with it. Did we save so much work on the GPU?
+Look at the GPU times of the same frame. In Forward they are 45.3 ms without culling, and 7.0 ms with it. Did we save so much work on the GPU?
 
-No. The cubes outside of the picture cost the GPU nearly nothing. But a timestamp is only a clock. If the CPU needs 43 ms to send all the commands, the GPU spends most of this time *waiting* for the next one, and the wait is between our timestamps. **When the CPU is slow, the GPU times grow with it.**
+No. The cubes outside of the picture cost the GPU nearly nothing. But a timestamp is only a clock. If the CPU needs 46 ms to send all the commands, the GPU spends most of this time *waiting* for the next one, and the wait is between our timestamps. **When the CPU is slow, the GPU times grow with it.**
 
 So the GPU times cannot tell us who is to blame. The last stage can. `SwapBuffers()` hands over the finished picture. If the GPU cannot keep up, the CPU has to wait there.
 
@@ -1630,7 +1631,7 @@ This is the fourth line. A cube hangs 40 meters away from the scene, in the dire
 
 | With the near plane | Without it |
 |---|---|
-| ![The scene without the shadow of the high cube](../images/62-near-wrong.png) | ![A large shadow lies across the ground](../images/62-near-right.png) |
+| ![The objects throw their own shadows, but there is none of the high cube](../images/62-near-wrong.png) | ![A large shadow lies across the terrace and the objects](../images/62-near-right.png) |
 
 ---
 
@@ -1650,7 +1651,7 @@ At this point, your engine has:
 
 ## What's Next
 
-Do you remember the slider? When the frame took 43 ms, everything that moves still had the right speed, because we multiply by `deltaTime`. But what happens if one frame takes a whole second, because you moved the window? The sphere jumps. And how do we pause?
+Do you remember the slider? When the frame took 46 ms, everything that moves still had the right speed, because we multiply by `deltaTime`. But what happens if one frame takes a whole second, because you moved the window? The sphere jumps. And how do we pause?
 
 **Chapter 63: Time** gives the engine a clock of its own.
 

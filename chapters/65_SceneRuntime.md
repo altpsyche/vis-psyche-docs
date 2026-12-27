@@ -1003,9 +1003,9 @@ Now clear **Run the Game**. Here is the same moment, three seconds after the sta
 
 | Running | Stopped |
 |---|---|
-| ![The scene after three seconds: the lamp is behind the gold sphere, the duck is in the shade, and the cube has turned](../images/65-running.png) | ![The scene after three seconds: the lamp is still in front of the gold sphere and lights the duck](../images/65-stopped.png) |
+| ![The scene after three seconds: the lamp is behind the gold sphere, and the duck and the cube have turned](../images/65-running.png) | ![The scene after three seconds: the lamp is still in front of the gold sphere](../images/65-stopped.png) |
 
-The easiest thing to compare is the light on the duck: the lamp flies around the gold sphere, and on the right it has never left. The camera still flies, and you can still select objects and change them.
+The easiest thing to compare is the lamp: on the left it has flown around the gold sphere, and on the right it has never left. The camera still flies, and you can still select objects and change them.
 
 ---
 
@@ -1586,17 +1586,26 @@ There is no button for loading any more. A click on a file loads it, and a click
 
 ## Step 8: A Street at Night
 
-A list with one entry is not much of a list. The second scene is a street with ten lamps, a duck, and a sky full of stars. We have built all its parts before, so download it:
+A list with one entry is not much of a list. The second scene is a street with ten lamps, a small duck, and a sky full of stars. The houses are the prefabs from **Chapter 60**, with one more for the two ends of the street. Download our files:
 
 ```bash
 # Windows
-curl.exe -L -o VizEngine\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/ce1446a3f4102f3cbfd9ff607ecee39e73de6620/VizEngine/assets/prefabs/street_lamp.prefab
-curl.exe -L -o VizEngine\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/ce1446a3f4102f3cbfd9ff607ecee39e73de6620/VizEngine/assets/scenes/street.scene
+curl.exe -L -o "VizEngine/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
+curl.exe -L -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
+curl.exe -L -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
 
 # Linux
-curl -L -o VizEngine/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/ce1446a3f4102f3cbfd9ff607ecee39e73de6620/VizEngine/assets/prefabs/street_lamp.prefab
-curl -L -o VizEngine/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/ce1446a3f4102f3cbfd9ff607ecee39e73de6620/VizEngine/assets/scenes/street.scene
+curl -L -o "VizEngine/assets/scenes/street.scene" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/scenes/street.scene"
+curl -L -o "VizEngine/assets/prefabs/#1.prefab" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/prefabs/{street_lamp,house_low,pavement}.prefab"
+curl -L -o "VizEngine/assets/materials/#1.material" "https://github.com/altpsyche/vis-psyche/raw/e7f34c62521682c340d0c1e08520c94f514a50fb/VizEngine/assets/materials/{cobblestones,pavement,curb,plaster_grey}.material"
 ```
+
+The surfaces, the lamps and the gray boxes at the walls are from Poly Haven again. Download these four as in **Chapter 56b**, with **1K** and **glTF**, and unpack each one into a folder with its name in `VizEngine/assets/polyhaven/`. Without them, the street works too, with pink in their place.
+
+- [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04)
+- [concrete_pavement](https://polyhaven.com/a/concrete_pavement)
+- [street_lamp_01](https://polyhaven.com/a/street_lamp_01)
+- [utility_box_01](https://polyhaven.com/a/utility_box_01)
 
 Why a second prefab for a lamp? The one from **Chapter 60** turns, and its light hovers around it. A copy can have its own values only at its root, so in the street we cannot switch the hovering off. A lamp that stands still is another lamp.
 
@@ -1699,7 +1708,7 @@ ctest --test-dir build --output-on-failure
 
    | `sandbox.scene` | `street.scene` |
    |---|---|
-   | ![The first scene in daylight](../images/65-sandbox.png) | ![The street at night. Warm lamps on both sides light the houses and a duck on the road](../images/65-street.png) |
+   | ![The first scene in daylight](../images/65-sandbox.png) | ![The street at night. Warm lamps on both sides light the cobblestones and the houses, and a small duck sits on a gray box](../images/65-street.png) |
 
 3. **The assets.** Switch ten times, and look at the list of assets after each switch to the street. It always has the same length.
 4. **Same scene, same object.** Select the duck, and click on the current scene. The duck is still selected.
@@ -1708,7 +1717,7 @@ ctest --test-dir build --output-on-failure
 7. **A broken scene.** Write a letter in front of the first `{` in `street.scene`, and click on it. The old scene stays, and there is an error in the log. Take the letter away again.
 8. **A missing prefab.** Close the program, rename `lamp.prefab`, and start again. The pink cubes are there, although the Sandbox no longer has a line about them. Give the file its name back.
 
-![A pink cube beside the gold sphere, where the lamp should be](../images/65-missing-prefab.png)
+![A pink cube next to the bottle, in the place of the lamp](../images/65-missing-prefab.png)
 
 In this picture, we have moved the lamp to the side after loading. In your program, the cube is partly hidden by the gold sphere.
 

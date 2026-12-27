@@ -28,7 +28,7 @@ if (++number == 1)
 """ + press("Space", "number == 4")
 
 SELECT = "static int number = 0; number++;\n" + on_entity("Duck", "if (number == 1) m_SelectedObject = entity;")
-DUCK = View((-3.6, 2.0, -9.5), (-3.3, 0.3, 0.0), 40.0)
+DUCK = View((-3.4, 1.6, -8.4), (-4.0, 0.0, -1.8), 40.0)
 
 SHOTS = [
     Shot("64-cancel-before", OUTLINE, DUCK, setup=SELECT, frame=6),

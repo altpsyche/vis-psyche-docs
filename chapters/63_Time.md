@@ -14,7 +14,7 @@ This works as long as all frames are short. But a program can get stuck: Windows
 
 | Before | One long frame later |
 |---|---|
-| ![The scene with the wicker cube on the left. We see its front](../images/63-jump-start.png) | ![The same scene. The cube has turned by almost 30 degrees, and we see two of its sides](../images/63-jump-before.png) |
+| ![The brick cube on the terrace, with one edge towards us](../images/63-jump-start.png) | ![The same scene. The cube has turned by almost 30 degrees, and we see one side nearly from the front](../images/63-jump-before.png) |
 
 For a turning cube, this is ugly. For a ball that flies towards a wall, it is a mistake: in one frame it is in front of the wall, and in the next one behind it.
 
@@ -129,7 +129,7 @@ Before we repair something, we want to see it. We add a button that stops the pr
 
 `sleep_for()` stops the thread, and we have only one. So the window does not react, and the next frame is one second late.
 
-Build and start the Sandbox. Open **Time**, press the button, and watch the wicker cube. It stops, and then it stands in another direction.
+Build and start the Sandbox. Open **Time**, press the button, and watch the brick cube. It stops, and then it stands in another direction.
 
 ---
 

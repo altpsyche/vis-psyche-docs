@@ -1,4 +1,4 @@
-from .ch50 import START
+from .ch58c import START
 from .ch52 import on_entity
 from .ch56b import SETTINGS
 from .ch58 import OPEN, SELECT
@@ -26,7 +26,7 @@ if (!captureBlue)
     captureBlue = true;
     entt::entity captureRoot = entt::null;
     for (auto [copy, transform, prefab] : m_Scene.GetRegistry().view<VizEngine::Transform, VizEngine::PrefabCopy>().each())
-        if (transform.Position.z < -7.0f && transform.Position.x > 0.0f) captureRoot = copy;
+        if (transform.Position.z < -5.0f && transform.Position.x > 0.0f) captureRoot = copy;
     for (entt::entity part : m_Scene.GetChildren(captureRoot))
         m_Scene.GetRegistry().get<VizEngine::PointLight>(part).Diffuse = glm::vec3(1.0f, 6.0f, 20.0f);
     CAPTURE_APPLY
@@ -49,7 +49,7 @@ if (!captureLamps)
 {
     captureLamps = true;
     const entt::entity copy = VizEngine::AddPrefab(m_Scene, "assets/prefabs/lamps.prefab");
-    m_Scene.GetRegistry().get<VizEngine::Transform>(copy).Position = glm::vec3(-1.0f, 0.4f, -7.5f);
+    m_Scene.GetRegistry().get<VizEngine::Transform>(copy).Position = glm::vec3(-1.15f, 0.4f, -7.5f);
 }
 """
 

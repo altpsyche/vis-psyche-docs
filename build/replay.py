@@ -26,7 +26,8 @@ Every instruction gets one of three results:
   failed         The change is not in the tree. Always reported, exit code 1.
 
 Nothing is downloaded, and nothing is written outside --out. Libraries and
-binary files come from the working tree of the engine repository.
+binary files come from the working tree of the engine repository. The folders of
+VizEngine/assets/polyhaven must be there too: Chapters 56b, 60 and 65 say how to get them.
 """
 import argparse
 import concurrent.futures
@@ -46,7 +47,7 @@ MARKER = ".replay-output"
 # Manual rules. Keep this short: a general rule is better.
 # =============================================================================
 
-# Files that a chapter tells the reader to download in prose, not in a command.
+# Files and folders that a chapter tells the reader to download in prose, not in a command.
 # chapter: [(path in the reader's tree, path in the engine repository)]
 DOWNLOADS = {
     "2": [
@@ -57,6 +58,13 @@ DOWNLOADS = {
     "11": [
         ("VizEngine/vendor/stb_image/stb_image.h", "VizEngine/vendor/stb_image/stb_image.h"),
     ],
+    # Whole folders, as links. They are not in the engine repository either: everybody downloads them once
+    **{chapter: [(f"VizEngine/assets/polyhaven/{name}", f"VizEngine/assets/polyhaven/{name}") for name in names]
+       for chapter, names in {
+           "56b": ("large_grey_tiles", "medieval_red_brick", "white_sandstone_bricks_03"),
+           "60": ("modular_factory_facade", "modular_urban_apartments_facade"),
+           "65": ("cobblestone_floor_04", "concrete_pavement", "street_lamp_01", "utility_box_01"),
+       }.items()},
 }
 
 # Boundaries where the book itself says that the project does not build.
@@ -578,8 +586,8 @@ class Replay:
                     old = self.git("show", f"{github[2]}:{source}") if not OFFLINE_REPOS[github[1]] and \
                         re.fullmatch(r"[0-9a-f]{40}", github[2]) else ""
                     if old:
-                        self.put(path, old.split("\n"))
-                        self.report(at, path, "exact")
+                        self.put(path.replace("#1", part), old.split("\n"))
+                        self.report(at, path.replace("#1", part), "exact")
                         continue
                     self.take(at, path.replace("#1", part),
                               Path(OFFLINE_REPOS[github[1]]) / source)

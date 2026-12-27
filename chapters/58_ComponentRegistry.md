@@ -735,7 +735,7 @@ Now the Sandbox describes its components, and loses the code that did this by ha
 +		RegisterComponents();
  		auto& registry = m_Scene.GetRegistry();
 
- 		// Add a ground plane
+ 		// Add a ground plane: a terrace of 48 m, and its texture covers 3 m
 ...
  			m_Scene.SetParent(entity, parents[current]);
  	}
@@ -886,8 +886,8 @@ There is a second problem, and it is worse. The camera has a **Remove** button t
  		auto& registry = m_Scene.GetRegistry();
 +		registry.on_destroy<Hover>().connect<&Sandbox::OnHoverRemoved>();
 
- 		// Add a ground plane
- 		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/20/5"), "Ground");
+ 		// Add a ground plane: a terrace of 48 m, and its texture covers 3 m
+ 		const entt::entity groundEntity = m_Scene.Add(VizEngine::Assets::GetMesh("builtin/plane/48/16"), "Ground");
 ...
  		uiManager.Separator();
 
@@ -1631,14 +1631,14 @@ ctest --test-dir build --output-on-failure
 
 Open **Scene Objects** for all of these.
 
-1. **All fields are there.** Select **Lamp**. The section **PointLight** has `Constant`, `Linear` and `Quadratic` now. Move `Quadratic` to 1, and the light on the ground becomes a small spot. Move it back to about 0.03.
+1. **All fields are there.** Select **Lamp**. The section **PointLight** has `Constant`, `Linear` and `Quadratic` now. Move `Quadratic` to 0, and the light of the lamp reaches the cube, the duck and the pyramid. Move it back to 0.5.
 2. **Add a component.** Select **Lamp**, open **Add Component** and choose **Blink**. The lamp goes off after one second, and on again after another one:
 
    ![The list Add Component of the lamp: DirectionalLight, CameraLens, Spin, Blink and MainLight](../images/58-add.png)
 
 3. **Remove it** while the lamp is off. It stays off, and you can switch it on with **Active**.
 4. **Duplicate the lamp** in the middle of its movement. Both move up and down together. Remove **Hover** from the copy, and it goes to the height that it has without `Hover`.
-5. **Another mesh.** Select **Cube**, click into the field **Mesh**, replace the text with `builtin/sphere` and press Enter. The wicker cube is a wicker ball now. Try `builtin/sfere`: the log has an error, and the ball stays.
+5. **Another mesh.** Select **Cube**, click into the field **Mesh**, replace the text with `builtin/sphere` and press Enter. The brick cube is a brick ball now. Try `builtin/sfere`: the log has an error, and the ball stays.
 6. **A light in the duck.** Select **Duck**, add **PointLight** and set `Diffuse` to 0, 20, 20. The light is inside the duck, near its lowest point, so you see it only where the surface faces it: under the head, and on the side of the cube.
 
 ---

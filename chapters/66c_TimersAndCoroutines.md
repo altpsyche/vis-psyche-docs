@@ -1401,12 +1401,12 @@ ctest --test-dir build --output-on-failure
    |---|---|---|
    | ![The street at night. The arm of the barrier is halfway up](../images/66c-moving.png) | ![The same view. The arm points up and waits](../images/66c-waiting.png) | ![The same view. The arm lies across the road again](../images/66c-closed.png) |
 
-   For these pictures, the message was sent without the key, so the camera could stay at (0, 3, -0.9). The `FOV` of its `CameraLens` is 62.
-2. **The light.** Do it again, and look at the light on the post while the arm moves. It goes off and on. When the arm stands still, it is on.
+   For these pictures, the message was sent without the key, so the camera could stay at (0, 1.7, -1.7). The `FOV` of its `CameraLens` is 60.
+2. **The light.** Do it again, and look at the light on the box while the arm moves. It goes off and on. When the arm stands still, it is on.
 
    | Off | On |
    |---|---|
-   | ![The post of the barrier from close by. The arm is on its way up, and the lamp on the post is dark](../images/66c-light-off.png) | ![One frame later, the same lamp glows](../images/66c-light-on.png) |
+   | ![The box of the barrier from close by. The arm is on its way up, and the lamp on the box is dark](../images/66c-light-off.png) | ![One frame later, the same lamp glows](../images/66c-light-on.png) |
 
    There is only one frame between these two pictures. The camera is at (1.2, 1.7, 1.6), with 40.
 3. **Again.** Press **F** while the arm is up. It stays for another three seconds. Press **F** while it comes down. It turns around.
@@ -1414,7 +1414,7 @@ ctest --test-dir build --output-on-failure
 
    ![The barrier from close by, seen from the road. The arm points up](../images/66c-under.png)
 
-   This is 6.7 seconds after the message, the same time as in the last picture of the first row. The camera is at (-1.2, 1.7, 3.0), with 60. That is one meter in front of the arm, so closer than `Range`. Fly away, and the arm comes down.
+   This is 6.7 seconds after the message, the same time as in the last picture of the first row. The camera is at (-1.2, 1.7, 2.7), with 60. That is one meter in front of the arm, so closer than `Range`. Fly away, and the arm comes down.
 5. **Off and on.** Open **Scene Objects**, and select **Barrier**. Use the switch, and clear **Enabled** while the arm moves. The arm stops, and the light goes out. Wait as long as you like, and set it again. The arm goes on.
 6. **Pause.** Press **F8** while the arm is up, and wait for ten seconds. Press **F8** again. The arm still waits for the rest of its three seconds.
 7. **Save and load.** Press **F**, and save the scene while the arm is up. Click on the scene to load it again. The arm is up from the first picture on, and closes after three seconds.

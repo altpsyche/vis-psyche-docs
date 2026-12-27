@@ -12,7 +12,7 @@ Start the Sandbox and select **Lamp Pivot**. Where is it? The numbers in **Trans
 
 The more we put into the scene, the more often we have this problem:
 
-- **Range** of the lamp is 8. Does its light reach the duck?
+- **Range** of the lamp is 7. Does its light reach the duck?
 - An object has no shadow. Is it outside of the shadow map?
 - You add a second camera. Which way does it look?
 
@@ -22,7 +22,7 @@ We could make a mesh for each of these. But then the range of a light would be a
 
 | The lamp is selected in Chapter 60b | In this chapter |
 |---|---|
-| ![The scene without any lines](../images/61-before.png) | ![The same scene. Three orange circles form a large sphere around the lamp](../images/61-after.png) |
+| ![The scene from farther away, without any lines](../images/61-before.png) | ![The same scene. Three orange circles form a large sphere around the lamp](../images/61-after.png) |
 
 The idea to keep from this chapter: **what a camera sees is a cube, sent backwards through its matrix.** The same few lines of code show the view of a camera and the box of the shadow map.
 
@@ -1073,9 +1073,9 @@ ctest --test-dir build --output-on-failure
 
 | The sun | A second camera |
 |---|---|
-| ![The scene from far away. A large box of lines surrounds the ground, and an arrow points down to the middle of it](../images/61-sun.png) | ![A pyramid of white lines starts at three small colored axes and contains the objects on the ground](../images/61-camera.png) |
+| ![The scene from far away. A large box of lines goes through the terrace and the houses, and a small arrow points down to the middle](../images/61-sun.png) | ![A pyramid of white lines starts at three small colored axes and contains the objects on the terrace](../images/61-camera.png) |
 
-In the left picture, **Hour** is 13. At 17, the sun is so low that the arrow is behind the objects.
+In the left picture, **Hour** is 13, so that the sun is higher and you see the arrow from the side.
 
 ![All shapes are on. Many curves cross the picture, and the settings show the section Debug Drawing](../images/61-all.png)
 
