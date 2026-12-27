@@ -1310,7 +1310,7 @@ A real barrier does not wait for a second press. It opens, stays up for three se
 
 **Chapter 66c: Timers and Coroutines** lets a behaviour wait in the middle of a function.
 
-> **Next:** Chapter 66c: Timers and Coroutines *(planned)*
+> **Next:** [Chapter 66c: Timers and Coroutines](66c_TimersAndCoroutines.md)
 
 > **Previous:** [Chapter 66: Behaviours](66_Behaviours.md)
 

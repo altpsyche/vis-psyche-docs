@@ -41,16 +41,16 @@ Between releases, a build with `clang-cl` that runs in Wine can find many Window
 
 ## Current State
 
-At the end of Chapter 66b, the engine contains:
+At the end of Chapter 66c, the engine contains:
 
 | Layer | Components |
 |-------|------------|
-| **Core** | Assets, Behaviour, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Messages, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, TimeAverages, Transform, UUID |
+| **Core** | Assets, Behaviour, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, Input, InputActions, Light, Material, MaterialFile, Mesh, Messages, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, Task, TimeAverages, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, and messages (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, and timers and coroutines (doctest, CTest) |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -239,7 +239,7 @@ At the end of Chapter 66b, the engine contains:
 | 65b | The Engine Draws | The engine owns the renderer and draws the active scene through its camera, a program without code for drawing | Complete
 | 66 | Behaviours | Game logic for a single entity: a component with seven functions, a state for each one, two points of a frame for start, on and off, removing that waits, a barrier in the street | Complete
 | 66b | Messages | One behaviour says what has happened, another one decides what it means. A message arrives at once, starts its receiver if it has to, and stops in a circle. Names for messages in the inspector, a switch for the barrier and for a lamp | Complete
-| 66c | Timers and Coroutines | A story over time inside a behaviour: wait for seconds, for a step or for a condition, stop, stand still while it is off | Planned
+| 66c | Timers and Coroutines | A story over time inside a behaviour: timers, and a function that waits in the middle for seconds, a frame, a step, a condition or another function. It stands still while the behaviour is off, and ends with it. The barrier closes by itself | Complete
 | 66d | The Game as a Library | A game without `main()`, one player program that starts any game, safe unloading, MyGame as the example | Planned
 | 66e | Reloading the Game | The player loads a new library while it runs, and starts the scene again. A check that game and engine still fit | Planned
 
@@ -251,10 +251,8 @@ At the end of Chapter 66b, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 66c**: the runtime visits only classes that have an update function (Ch 66). `Barrier` has no `OnUpdate()`, but it can wait in a coroutine.
-- **Ch 66c**: a copy of a behaviour starts for itself (Ch 66), so it gets no timers and no coroutines.
 - **Ch 66d**: behaviours find actions by name (Ch 64), so the game library needs no part of them.
-- **Ch 66d**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, all behaviours have to end, and its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), for the names of its messages (Ch 66b), and for waiting timers and coroutines (Ch 66c). `SceneRuntime` has no function to remove a system yet, and `Messages` none to remove a name.
+- **Ch 66d**: the functions of a registered component are inside the library that called `Register()`. Before the game library is unloaded, all behaviours have to end, and its types must leave the registry. The same is true for its systems, for the functions of `OnRemoved()` (Ch 65), for the names of its messages (Ch 66b), and for waiting timers and coroutines (Ch 66c), which end together with their behaviour. `SceneRuntime` has no function to remove a system yet, and `Messages` none to remove a name.
 - **Ch 66d**: EnTT makes the storage of a component in the library that touches it first, also for a component of the engine. Groups and connected functions keep code of the library too. To remove single storages is not enough, so the scene gets a new registry and keeps only its storage of entities, which knows the old handles. `Scene::GetRegistry()` still returns the same object. Afterwards, `ComponentRegistry::ConnectHooks()` has to run again. Objects such as `shared_ptr` and `std::function` that the game made must be gone too.
 - **Ch 66d**: `VizEngine.h` includes `EntryPoint.h`, which defines `main()`. A game library would contain one. Only programs may include it.
 - **Ch 66d**: with GCC, a library may stay loaded after `dlclose()`, which hides such errors. Game libraries need `-fno-gnu-unique`. A test loads, unloads and uses the scene afterwards, and checks that the library is really gone.
@@ -404,7 +402,7 @@ At the end of Chapter 66b, the engine contains:
 
 **What the planned chapters still need**
 
-- **Ch 91**: waiting timers and coroutines are not saved (Ch 66c). A saved game contains the registered fields of a behaviour, and `OnStart()` makes the rest from them (Ch 66).
+- **Ch 91**: waiting timers and coroutines are not saved (Ch 66c). A saved game contains the registered fields of a behaviour, and `OnStart()` makes the rest from them (Ch 66). So a story begins again, and cannot go on in the middle. The barrier shows the way: `IsOpen` is saved, and `OnStart()` starts the closing again.
 
 **Deliverable**: Release 1.0, the complete game on OpenGL.
 

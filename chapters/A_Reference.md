@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 66b, VizPsyche has:
+As of Chapter 66c, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier (Ch66), one turns off a lamp (Ch66b).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -32,11 +32,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Scene runtime — owns the active scene, runs named systems in three phases, stops the game, switches scenes between two frames; the project file names the first scene (Ch65)
 - Behaviours — game logic for a single entity: a component with functions for the start, each frame, each fixed step, on and off, and the end; can remove itself safely (Ch66)
 - Messages — one entity tells another one what has happened, and its behaviours decide what that means; a name for the inspector and files (Ch66b)
+- Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), and messages (Ch66b)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), and timers and coroutines (Ch66c)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -168,13 +169,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
-| `Core/Behaviour.h` | Base class for game logic at one entity: OnStart() to OnDestroy(), Enabled, Get(), Find(); BehaviourState (Ch66) |
+| `Core/Behaviour.h` | Base class for game logic at one entity: OnStart() to OnDestroy(), Enabled, Get(), Find(); BehaviourState (Ch66); After(), Every(), Run(), Stop(), StopAll() (Ch66c) |
+| `Core/Task.h` | Task, what a coroutine returns, and what it can wait for: Seconds, NextFrame, NextStep, Until, another Task (Ch66c) |
 | `Core/Messages.h` | Messages::Send(): calls the behaviours of an entity that receive a message; MessageName, a message that the inspector chooses (Ch66b) |
 | `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b); FindBehaviour and the functions that a behaviour has (Ch66); Receives() (Ch66b) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
-| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66) |
+| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
@@ -344,7 +346,13 @@ VizEngine (namespace)
 │   ├── Enabled — the first field in the inspector and in files
 │   ├── GetScene(), GetEntity() — from OnStart() on
 │   ├── Get<T>() → component of this entity, Find<T>(entity) → component or behaviour, nullptr without one
-│   └── GetState(), SwitchOn(), SwitchOff(), End() — by the Engine
+│   ├── After(seconds, function), Every(seconds, function), Run(task) → a number for Stop(), before OnUpdate() [Ch66c]
+│   ├── Stop(number), StopAll() [Ch66c]
+│   └── GetState(), SwitchOn(), SwitchOff(), End(), GoOn(), IsAnyWaiting() [Ch66c] — by the Engine
+│
+├── Task (what a coroutine returns) [Ch66c]
+│   ├── co_await Seconds{ time }, NextFrame{}, NextStep{}, Until{ condition }, or another Task
+│   └── GoOn(deltaTime, isFixedStep) → true at the end — by Behaviour
 │
 ├── Messages (static) [Ch66b]
 │   ├── Send(scene, receiver, message, sender) → how many have received it. Also with a MessageName
@@ -872,6 +880,9 @@ VERTEX Shader Error:
 | Values of a behaviour are lost after a change of the prefab file | They are not registered fields at the root. `OnStart()` makes the rest from them (Ch66) |
 | A message does not arrive | No `Receives()` at the class, the receiver is off or on a child, the game is stopped, or the name is not registered, see the log (Ch66b) |
 | `32 messages inside of each other` | Two behaviours answer each other (Ch66b) |
+| A coroutine does nothing | Nobody has given its `Task` to `Run()`, or waits for it with `co_await` (Ch66c) |
+| A crash after a `co_await` | A pointer to a component, a parameter by reference, or a lambda with captures as a coroutine (Ch66c) |
+| The program stops in a coroutine | A loop without `co_await` in it (Ch66c) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53). Since Ch65, the engine does it, but only for its own scene |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
@@ -999,6 +1010,7 @@ ctest --test-dir build --output-on-failure
 | Who calls the renderer, a program without drawing code, window without a camera | [65b The Engine Draws](65b_TheEngineDraws.md) |
 | Behaviours or systems, order of calls, safe removal, functions that a class overrides, state that survives | [66 Behaviours](66_Behaviours.md) |
 | Messages, sender and receiver, circles, functions as template arguments, names in files | [66b Messages](66b_Messages.md) |
+| Timers, coroutines, promise and handle, functions that wait for each other, cleaning up with a destructor | [66c Timers and Coroutines](66c_TimersAndCoroutines.md) |
 
 ---
 
