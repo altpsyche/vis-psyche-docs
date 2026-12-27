@@ -2540,10 +2540,10 @@ Your file is as good as ours. The IDs are different, and we have rounded a few n
 
 ```bash
 # Windows
-curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/0353d1261c4ee91ac0346abe500b281604c32117/Sandbox/assets/scenes/sandbox.scene
 
 # Linux
-curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e37459c77847c95939fd506605abd06e9235a7ea/VizEngine/assets/scenes/sandbox.scene
+curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/0353d1261c4ee91ac0346abe500b281604c32117/Sandbox/assets/scenes/sandbox.scene
 ```
 
 ---

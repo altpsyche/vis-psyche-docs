@@ -1038,35 +1038,77 @@ Register everything. The message comes first, so that the name is known before a
  		ComponentRegistry::Register<GridCube>("GridCube").NotInInspector();      // The slider in Culling too
 ```
 
-Then the files. `barrier.prefab` has no `Range` any more. If you have a copy of your own that still has it, that is fine: a value that nobody has registered is ignored, and gone after the next save.
+Then the files. The barrier does not look for the player any more, so its prefab loses the range:
+
+**Update `Sandbox/assets/prefabs/barrier.prefab`:**
+
+```diff
+           "IsOpen": false,
+           "Speed": 1.2,
+-          "Range": 8.0,
+           "Arm": "62a74c92-0760-45ce-b035-33c69a951af6",
+```
+
+If you forget it, nothing breaks: a value that nobody has registered is ignored, and gone after the next save.
+
+The switch is a new prefab, a post with a small light:
 
 ```bash
 # Windows
-curl.exe -L -o Sandbox\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
 curl.exe -L -o Sandbox\assets\prefabs\switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
-curl.exe -L -o Sandbox\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 
 # Linux
-curl -L -o Sandbox/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/barrier.prefab
 curl -L -o Sandbox/assets/prefabs/switch.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/switch.prefab
-curl -L -o Sandbox/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/scenes/street.scene
 ```
 
-If you have changed the street yourself, keep your file, and add the switches in the section **Scene Objects**: write `assets/prefabs/switch.prefab` next to **Prefab**, and press **Add Prefab**. One goes to (2.95, 0.15, 2.2), and its **Target** is **Barrier**. The other one goes to (-2.95, 0.15, 8.9), and its **Target** is **Left Lamp 3**.
+The street gets two of them. Each one says only what is its own: a name, a place, and whom it switches. The message is not there, because it is the one from the prefab:
 
-This is one of them in the scene file. The message is not there, because it is the one from the prefab:
+**Update `Sandbox/assets/scenes/street.scene`:**
 
-```json
-{
-  "ID": "f587bb65-f8c1-4c34-9676-3a08161143a3",
-  "Prefab": "assets/prefabs/switch.prefab",
-  "Components": {
-    "Name": { "Value": "Barrier Switch" },
-    "Transform": { "Position": [ 2.95, 0.15, 2.2 ] },
-    "Switch": { "Target": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea" }
-  }
-}
+```diff
++    {
++      "ID": "f587bb65-f8c1-4c34-9676-3a08161143a3",
++      "Prefab": "assets/prefabs/switch.prefab",
++      "Components": {
++        "Name": {
++          "Value": "Barrier Switch"
++        },
++        "Transform": {
++          "Position": [
++            2.95,
++            0.15,
++            2.2
++          ]
++        },
++        "Switch": {
++          "Target": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea"
++        }
++      }
++    },
++    {
++      "ID": "f97b4abe-de16-4350-8eb9-4e24510d6590",
++      "Prefab": "assets/prefabs/switch.prefab",
++      "Components": {
++        "Name": {
++          "Value": "Lamp Switch"
++        },
++        "Transform": {
++          "Position": [
++            -2.95,
++            0.15,
++            8.9
++          ]
++        },
++        "Switch": {
++          "Target": "df0a3485-ec0d-4cab-bb6e-f5ac3b0cb802"
++        }
++      }
++    },
+     {
+       "ID": "a2b21334-0ff6-5870-a524-605ed1818d5e",
 ```
+
+The first `Target` is the barrier from **Chapter 66**, the second one is **Left Lamp 3**. If your barrier has another ID, write that one, or choose the **Target** in the inspector.
 
 Start the program and try it. The post beside the barrier opens it. The post behind the barrier belongs to a lamp. Its light is green when you are near, but **F** does nothing there. The switch sends its message, the lamp has no behaviour that wants it, and `Send()` returns 0. Nothing is broken. It is only that nobody listens yet.
 
@@ -1116,14 +1158,22 @@ And here is the point of the whole chapter: **`Switch` has not changed.** The la
 
 **Why three functions?** `OnDisable()` makes a broken lamp dark. `OnEnable()` shows what `IsOn` says, before anybody sees the lamp. And `OnUpdate()` does it again in each frame, so that the checkbox in the inspector works too. `OnActivate()` only has to change the field.
 
-The lamp needs a new prefab:
+The lamp is in the scene ten times, but there is only one file to change:
 
-```bash
-# Windows
-curl.exe -L -o Sandbox\assets\prefabs\street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
+**Update `Sandbox/assets/prefabs/street_lamp.prefab`:**
 
-# Linux
-curl -L -o Sandbox/assets/prefabs/street_lamp.prefab https://github.com/altpsyche/vis-psyche/raw/8f1cb064c83d70840b350d55d960eb127103d53f/VizEngine/assets/prefabs/street_lamp.prefab
+```diff
+             1.0,
+             1.0
+           ]
++        },
++        "Lamp": {
++          "Enabled": true,
++          "IsOn": true,
++          "Glow": "ed4392a7-8d1f-4291-b16e-d94c875a9fb5"
+         }
+       }
+     },
 ```
 
 The post and its dark lantern are always there. **Glow** is a child with everything that shines: the light, a bulb, and a second, bright copy of the glass that hides the dark one. If we switch this one entity off, all of that is gone.

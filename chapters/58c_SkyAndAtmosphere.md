@@ -1431,7 +1431,7 @@ This is the finished table for a sun at 12 degrees, four times as bright as it r
  			row(name, timer->GetMilliseconds(name), compareTimer ? compareTimer->GetMilliseconds(name) : 0.0f);
 ...
  		auto& registry = m_Scene.GetRegistry();
- 		const auto sky = VizEngine::Assets::GetSky("resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr");
+ 		const auto sky = VizEngine::Assets::GetSky("assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr");
 
 -		const entt::entity dusk = m_Scene.Create("Environment");
 +		// A sky that follows the sun (Chapter 58c)

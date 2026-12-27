@@ -823,19 +823,31 @@ namespace VizEngine
 
 ## Step 6: Get an HDRI
 
-We use **"Qwantani Dusk 2 Puresky"** from Poly Haven, in the 2K HDR version. It is free (CC0). Download it from the engine repository:
+We use **"Qwantani Dusk 2 Puresky"** from Poly Haven, in the 2K HDR version. It is free (CC0):
 
 ```bash
 # Windows (PowerShell)
-mkdir VizEngine\src\resources\textures\environments
-curl.exe -L -o VizEngine\src\resources\textures\environments\qwantani_dusk_2_puresky_2k.hdr https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr
+curl.exe -L --create-dirs -o VizEngine/assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr
 
 # Linux
-mkdir -p VizEngine/src/resources/textures/environments
-curl -L -o VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr https://github.com/altpsyche/vis-psyche/raw/main/VizEngine/src/resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr
+curl -L --create-dirs -o VizEngine/assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr
 ```
 
-You can also get it from its [Poly Haven page](https://polyhaven.com/a/qwantani_dusk_2_puresky): choose **2K** and **HDR**. The build copies it with the other resources.
+If the link does not work, get it from its [page](https://polyhaven.com/a/qwantani_dusk_2_puresky): choose **2K** and **HDR**.
+
+The build must copy it next to the program, like the textures from **Chapter 11**:
+
+**Update `Sandbox/CMakeLists.txt`:**
+
+```diff
+         "${CMAKE_SOURCE_DIR}/VizEngine/src/resources"
+         "${SANDBOX_OUTPUT_DIR}/resources"
++    # Copy the image of the sky
++    COMMAND ${CMAKE_COMMAND} -E copy_directory
++        "${CMAKE_SOURCE_DIR}/VizEngine/assets/polyhaven"
++        "${SANDBOX_OUTPUT_DIR}/assets/polyhaven"
+     # Copy glTF sample assets (only the ones we use, to save space)
+```
 
 ![The HDRI as one wide picture: evening sky above, dark blue ground below, and a large white area around the sun](../images/30-hdri.png)
 
@@ -861,7 +873,7 @@ The conversion runs once, at the end of `OnCreate()`. A small panel shows the re
 +
 +		// Load HDR equirectangular map
 +		auto environmentHDRI = VizEngine::Texture::LoadHDR(
-+			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr"
++			"assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr"
 +		);
 +
 +		// Convert to cubemap (one-time operation)

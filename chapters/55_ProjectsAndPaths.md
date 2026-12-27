@@ -46,8 +46,8 @@ The engine has avoided the problem so far, at a price:
 
 | Files | Owner | Where they are | Name in the code |
 |---|---|---|---|
-| Shaders, environment map | Engine | `VizEngine/src/resources/` | `resources/...` |
-| Models and their textures | Project | Any folder that the project chooses | `assets/...` |
+| Shaders | Engine | `VizEngine/src/resources/` | `resources/...` |
+| Models, textures and the image of the sky | Project | Any folder that the project chooses | `assets/...` |
 | Log, places of the windows | User | A folder of the system | Never written by hand |
 
 The names in the code stay as they are. `resources/` and `assets/` were real folders next to the program. From now on, the first folder of a path is only a name for the owner. All the strings in our render passes remain correct, and we do not have to touch them.
@@ -91,7 +91,7 @@ namespace VizEngine
 {
 	/**
 	 * Every file belongs to one of three folders, wherever the program was started:
-	 *   resources/...  the shaders and textures of the engine
+	 *   resources/...  the shaders of the engine
 	 *   assets/...     the models and textures of the project
 	 *   user folder    what the program writes, such as the log
 	 */
@@ -507,7 +507,7 @@ The tests pass. The Sandbox does not use the class yet.
 
 ## Step 2: A Project File
 
-The models belong to the project, but they are still in `VizEngine/assets`, a folder of the engine. A game that uses the engine would get the duck of the Sandbox with it. So they move to their owner. Run this in the folder of the repository:
+The models and the sky belong to the project, but they are still in `VizEngine/assets`, a folder of the engine. A game that uses the engine would get the duck of the Sandbox with it. So they move to their owner. Run this in the folder of the repository:
 
 ```bash
 # Windows

@@ -32,7 +32,7 @@ the same. Only the comment at the top of a source file may differ.
 Nothing is downloaded, and nothing is written outside --out. Libraries and
 binary files come from the working tree of the engine repository. Two folders are not
 in Git. Sandbox/assets/gltf-samples needs the files that the chapters download from the
-Khronos Group. Sandbox/assets/polyhaven has the sets of Chapters 56b, 60 and 65: without
+Khronos Group. Sandbox/assets/polyhaven has the sky of Chapter 30 and the sets of Chapters 56b, 60 and 65: without
 them everything is built, but pictures and programs show pink instead.
 """
 import argparse
@@ -75,7 +75,7 @@ DOWNLOADS = {
 }
 
 # Without these files the program still works, so a computer that does not have them can check the book
-DECORATION = "Sandbox/assets/polyhaven/"
+DECORATION = "assets/polyhaven/"
 
 # Boundaries where the book itself says that the project does not build.
 NOT_BUILDABLE = {
@@ -287,8 +287,8 @@ class Replay:
         """Use a file or folder of the engine repository in the reader's tree."""
         source = self.engine / source
         if not source.exists() or (source.is_dir() and not any(source.iterdir())):
-            self.report(line, path, "left out" if path.startswith(DECORATION) else "failed",
-                        f"not available offline: {path if path.startswith(DECORATION) else source}")
+            self.report(line, path, "left out" if DECORATION in path else "failed",
+                        f"not available offline: {path if DECORATION in path else source}")
             return
         if source.is_file():
             with open(source, "rb") as f:
@@ -606,6 +606,8 @@ class Replay:
                         continue
                     self.take(at, path.replace("#1", part),
                               Path(OFFLINE_REPOS[github[1]]) / source)
+            elif url.startswith("https://dl.polyhaven.org/"):
+                self.take(at, path, "Sandbox/" + DECORATION + url.rsplit("/", 1)[1])
             else:
                 self.report(at, path, "failed", f"no offline copy of {url}")
         elif name not in ("mkdir", "cd", "cmake", "ctest", "git", "sudo", "cl") and not name.startswith("."):

@@ -1068,7 +1068,7 @@ Now the Sandbox can forget about the sky.
 -
 -		// Load HDR equirectangular map
 -		auto environmentHDRI = VizEngine::Texture::LoadHDR(
--			"resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr"
+-			"assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr"
 -		);
 -
 -		// Convert to cubemap (one-time operation)
@@ -1259,7 +1259,7 @@ Now the Sandbox can forget about the sky.
 +	void CreateEnvironments()
 +	{
 +		auto& registry = m_Scene.GetRegistry();
-+		const auto sky = VizEngine::Assets::GetSky("resources/textures/environments/qwantani_dusk_2_puresky_2k.hdr");
++		const auto sky = VizEngine::Assets::GetSky("assets/polyhaven/qwantani_dusk_2_puresky_2k.hdr");
 +
 +		const entt::entity dusk = m_Scene.Create("Environment");
 +		registry.emplace<VizEngine::Environment>(dusk).SkyPtr = sky;

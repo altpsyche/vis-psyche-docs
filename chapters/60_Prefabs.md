@@ -1787,11 +1787,11 @@ If you want exactly our scene, download it with its lamp. They belong together, 
 ```bash
 # Windows
 curl.exe -L --create-dirs -o Sandbox\assets\prefabs\lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
-curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
+curl.exe -L -o Sandbox\assets\scenes\sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e3dca3485b205cbcb9cadde6212e42bc50d2010f/Sandbox/assets/scenes/sandbox.scene
 
 # Linux
 curl -L --create-dirs -o Sandbox/assets/prefabs/lamp.prefab https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/prefabs/lamp.prefab
-curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/c14966881439728c77714b684ec4c30a3dde2a0d/VizEngine/assets/scenes/sandbox.scene
+curl -L -o Sandbox/assets/scenes/sandbox.scene https://github.com/altpsyche/vis-psyche/raw/e3dca3485b205cbcb9cadde6212e42bc50d2010f/Sandbox/assets/scenes/sandbox.scene
 ```
 
 ---

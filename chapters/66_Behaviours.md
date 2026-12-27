@@ -1410,19 +1410,46 @@ The section **Systems** gets a line for each class of behaviours, and the table 
  	// The clock of the game (Chapter 63)
 ```
 
-The barrier itself is a prefab with 15 entities. The most important ones are a gray box, an arm with a beam and five stripes, a dark lamp, and a glowing signal around it. The new `street.scene` contains one copy of it. Download both:
+The barrier itself is a prefab with 15 entities. The most important ones are a gray box, an arm with a beam and five stripes, a dark lamp, and a glowing signal around it. Download it:
 
 ```bash
 # Windows
 curl.exe -L -o Sandbox\assets\prefabs\barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
-curl.exe -L -o Sandbox\assets\scenes\street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 
 # Linux
 curl -L -o Sandbox/assets/prefabs/barrier.prefab https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/prefabs/barrier.prefab
-curl -L -o Sandbox/assets/scenes/street.scene https://github.com/altpsyche/vis-psyche/raw/f88bd5c0155efc7d9a6acd1c2a252f15a4050bc6/VizEngine/assets/scenes/street.scene
 ```
 
-If you have changed the street yourself, leave your file as it is, and add the barrier in the section **Scene Objects**: write `assets/prefabs/barrier.prefab` next to **Prefab**, press **Add Prefab**, and set `Position` to (2.95, 0.15, 4) and the second value of `Rotation` to 180.
+The street gets one copy of it. The scene file needs only a place and a direction, everything else is in the prefab:
+
+**Update `Sandbox/assets/scenes/street.scene`:**
+
+```diff
++    {
++      "ID": "99b4bdda-9aa4-4afe-8781-9678ca2c62ea",
++      "Prefab": "assets/prefabs/barrier.prefab",
++      "Components": {
++        "Transform": {
++          "Position": [
++            2.95,
++            0.15,
++            4.0
++          ],
++          "Rotation": [
++            0.0,
++            180.0,
++            0.0
++          ]
++        }
++      }
++    },
+     {
+       "ID": "a2b21334-0ff6-5870-a524-605ed1818d5e",
+```
+
+The ID is any new one. We have written ours down, because the next chapter refers to it.
+
+You can also let the program do this. In the section **Scene Objects**, write `assets/prefabs/barrier.prefab` next to **Prefab**, press **Add Prefab**, and set `Position` to (2.95, 0.15, 4) and the second value of `Rotation` to 180. Then press **Save Scene**. Your barrier has another ID.
 
 Look into the prefab. This is what a behaviour looks like in a file:
 
