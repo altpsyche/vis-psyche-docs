@@ -893,7 +893,7 @@ The Sandbox gets a component that uses it:
 
 Some facts about the scene are not in the scene. They are members of the class `Sandbox`.
 
-**The camera.** `m_CameraEntity` is a handle, so a file cannot contain it. A component `ActiveCamera` would be possible, but then two entities could have it. The scene itself stores it:
+**The camera.** `m_CameraEntity` is a handle, so a file cannot contain it. A component that marks the active camera would be possible, but then two entities could have it. The scene itself stores it:
 
 **Update `VizEngine/src/VizEngine/Core/Scene.h`:**
 

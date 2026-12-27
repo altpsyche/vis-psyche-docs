@@ -809,9 +809,9 @@ This is also the end of **Part XIV**. When it began, the scene was made in C++ c
 
 You have placed ducklings and lamps with numbers in a text file. You changed a number, started the game, looked, and changed it again. Everything that a real editor needs is there, except the editor.
 
-**Part XV: Editor** builds it. **Chapter 67: Editor Architecture** starts with a program with docked panels, and a play mode: the game runs on a copy of the scene, and when you stop it, your scene is as you left it. A copy like this could also keep the state of the game when there is a new build.
+**Part XV: Editor** builds it. It becomes a program with docked panels, and a play mode: when you stop the game, your scene is as you left it. But an editor shows more than one picture, for example the scene and the game next to each other, and our renderer is made for one window. **Chapter 67: Views** changes that first.
 
-> **Next:** Chapter 67: Editor Architecture *(planned)*
+> **Next:** [Chapter 67: Views](67_Views.md)
 
 > **Previous:** [Chapter 66f: A Tiny Complete Game](66f_ATinyCompleteGame.md)
 

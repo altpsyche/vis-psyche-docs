@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 66g, VizPsyche has:
+As of Chapter 67, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** compares two render paths, **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** shows the scene in a second view (Ch67), **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54)
@@ -96,7 +96,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Can compare two paths in one window (Ch50). Loads its own shaders, and the engine owns the one for the window (Ch65b)
+- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Loads its own shaders (Ch65b). Draws a list of views, with lights, sky and shadow map only once (Ch67)
+- RenderView — what belongs to one picture: camera, size, textures, last frame, visible objects and GPU times; ends in the window or in a texture (Ch67). It replaces the comparison of two paths (Ch50)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
 - ForwardPlusRenderPath — forward rendering with tile-based light culling in a compute shader (Ch46)
@@ -105,7 +106,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - DepthNormalPrepass — writes depth and world-space normals before the main pass, for early-Z and later passes (Ch45)
 - SSAOEffect — screen-space ambient occlusion with a bilateral blur; the render paths run it before their lighting (Ch48)
 - SSREffect — screen-space reflections from depth, normals and the color of the last frame; replaces the environment map where it finds something (Ch49)
-- PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen; its values come from the scene (Ch58b)
+- PostProcessPipeline — composites Bloom → Tone Mapping → Color Grading from HDR buffer to screen, or to a texture (Ch67); its values come from the scene (Ch58b)
 - DebugDraw — lines, boxes, spheres and views from anywhere in the program, for one frame (Ch61)
 - DebugLinePass — draws them after the tone mapping, some pixels wide, and weaker behind objects (Ch61)
 - EntityShapes — range of a light, view of a camera, sun and its shadow map, axes of an entity without a mesh (Ch61)
@@ -226,22 +227,23 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/Sky.h` | A cubemap and the irradiance and prefiltered maps made from it (Ch58b), or given to it (Ch58c) |
 | `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c); time of day, moonlight (Ch58d) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
-| `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); comparison of two paths (Ch50); reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b) |
+| `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40), BloomTargets of a view (Ch67); `tonemapping.shader` adds the result to the image |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b); draws a list of views (Ch67) |
+| `Renderer/RenderView.h` | Camera, size, textures, last frame and GPU times of one picture (Ch67) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
-| `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46) |
-| `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47) |
+| `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46); LightTiles of a view (Ch67) |
+| `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47); GBuffer of a view (Ch67) |
 | `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61), draws a list of casters (Ch62) |
-| `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45), draws a list of objects (Ch62) |
-| `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48) |
-| `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49) |
+| `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45), draws a list of objects (Ch62); PrepassTargets of a view (Ch67) |
+| `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48); SSAOTargets of a view (Ch67) |
+| `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49); SSRTargets and SSRHistory of a view (Ch67) |
 | `Renderer/LightManager.h` | Collects the lights of the scene (Ch52), uploads point lights to an SSBO; GPUPointLight struct (Ch44) |
-| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); ScreenRegion (Ch50); takes a PostProcessing (Ch58b) |
+| `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); takes a PostProcessing (Ch58b); writes to the window or a texture (Ch67) |
 | `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b) |
-| `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw into the window (Ch61) |
+| `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw on top of a picture (Ch61) |
 | `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61) |
-| `Renderer/RenderPassData.h` | RenderPassData, ShadowData structs (Ch43); PrepassOutput struct (Ch45); RenderPathType enum (Ch46) |
+| `Renderer/RenderPassData.h` | RenderPassData, ShadowData structs (Ch43); PrepassOutput struct (Ch45); RenderPathType enum (Ch46); the view (Ch67) |
 
 ### GUI
 
@@ -303,7 +305,8 @@ VizEngine (namespace)
 │   ├── GetClock() → GameClock& [Ch63] — GetStepFraction() for UpdateWorldTransforms() [Ch63b]
 │   ├── GetActions() → const InputActions& [Ch64]
 │   ├── GetSceneRuntime() → SceneRuntime& [Ch65]
-│   ├── GetSceneRenderer() → SceneRenderer& of the window, created by the first call [Ch65b]
+│   ├── GetSceneRenderer() → SceneRenderer&, created by the first call [Ch65b]
+│   ├── GetWindowView() → RenderView&, AddView(name, width, height), RemoveView(view) [Ch67]
 │   ├── GetDeltaTime() — measured, without pause and limit
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
@@ -560,11 +563,11 @@ VizEngine (namespace)
 │
 ├── Scene Renderer
 │   ├── SceneRenderer
-│   │   ├── SceneRenderer(width, height)
-│   │   ├── Render(scene, camera, renderer)
-│   │   ├── SetRenderPath(type), GetRenderPathType() [Ch46], GetRenderPathName()
+│   │   ├── SceneRenderer()
+│   │   ├── Render(scene, views, renderer) [views: Ch67]
+│   │   ├── SetRenderPath(type), GetRenderPathType() [Ch46], GetRenderPathName(view)
 │   │   ├── ApplyGraphics(settings), UsesGraphics(settings) [Ch55b]
-│   │   ├── OnResize(width, height), OnImGuiDebug()
+│   │   ├── OnImGuiDebug(view)
 │   │   ├── Set*() — material, instanced shader, outlines
 │   │   ├── SetUseIBL(), SetShowSkybox() and their getters, IsUsingIBL() [Ch58b]
 │   │   ├── GetPostProcess() → PostProcessPipeline*
@@ -576,20 +579,26 @@ VizEngine (namespace)
 │   │   ├── GetSSAO() → SSAOEffect* [Ch48]
 │   │   ├── SetEnableSSR(), GetEnableSSR() [Ch49]
 │   │   ├── GetSSR() → SSREffect* [Ch49]
-│   │   ├── SetEnableComparison(), GetEnableComparison() [Ch50]
-│   │   ├── SetComparePath(type), GetComparePathType(), GetComparePathName() [Ch50]
-│   │   ├── SetCompareSSAO(), SetCompareSSR(), SetSeam() and their getters [Ch50]
-│   │   ├── GetTimer(), GetCompareTimer() → const GPUTimer* [Ch50]
+│   │   ├── GetTimer() → const GPUTimer* [Ch50] — shadow map and sky, the rest is in the view [Ch67]
 │   │   ├── GetDebugLines() → DebugLinePass* [Ch61]
-│   │   ├── SetEnableCulling(), SetFreezeCulling(), SetShowObjectBoxes() [Ch62]
-│   │   ├── GetObjectCount(), GetVisibleCount(), GetShadowCasterCount() → size_t [Ch62]
+│   │   ├── SetEnableCulling(), GetEnableCulling() [Ch62]
+│   │   ├── GetObjectCount(), GetShadowCasterCount() → size_t [Ch62]
 │   │   ├── SetCPUTimer(timer) [Ch62]
-│   │   ├── SetTime(seconds) — game time, for the stars [Ch63]
-│   │   └── SetSelectedObject(entity) [Ch51] — entt::null = none
+│   │   └── SetTime(seconds) — game time, for the stars [Ch63]
+│   │
+│   ├── RenderView (struct) [Ch67]
+│   │   ├── RenderView(name, width, height, isWindow)
+│   │   ├── Name, IsWindow, Width, Height, ActiveCamera (for one frame), Path (optional)
+│   │   ├── SelectedObject, FreezeCulling, ShowObjectBoxes, ForgetLastFrame()
+│   │   ├── Picture, PictureTarget — null for the window
+│   │   ├── HDRColor, HDRDepth, HDRTarget
+│   │   ├── Prepass, SSAO, SSR, Tiles, Geometry, Glow — written again in each frame
+│   │   ├── LastFrame, CullingView, Timer — kept until the next frame
+│   │   └── VisibleObjects, Prepare()
 │   │
 │   ├── RenderPath (abstract)
-│   │   ├── OnAttach(width, height), OnDetach()
-│   │   ├── Execute(data), ExecuteTransparent(data), OnResize(width, height)
+│   │   ├── OnAttach(), OnDetach()
+│   │   ├── Execute(data), ExecuteTransparent(data), OnImGuiDebug(view)
 │   │   ├── NeedsDepthPrepass() [Ch46], ProvidesGBufferDepth() [Ch47]
 │   │   ├── GetName()
 │   │   └── IsValid()
@@ -611,23 +620,21 @@ VizEngine (namespace)
 │   │   └── GetLastResult() → const ShadowData& [Ch61]
 │   │
 │   ├── SSAOEffect [Ch48]
-│   │   ├── SSAOEffect(width, height), MaxSamples = 64
-│   │   ├── Process(camera, renderer, quad, depth, normals) → shared_ptr<Texture>
-│   │   ├── OnResize(width, height), IsValid(), GetTexture()
+│   │   ├── SSAOEffect(), MaxSamples = 64
+│   │   ├── Process(targets, camera, renderer, quad, depth, normals) → shared_ptr<Texture>
+│   │   ├── IsValid(), GetTexture(targets)
 │   │   └── Set/Get: Radius, Bias, Power, SampleCount, EnableBlur
 │   │
 │   ├── SSREffect [Ch49]
-│   │   ├── SSREffect(width, height)
-│   │   ├── Process(camera, renderer, quad, depth, normals) → shared_ptr<Texture>
-│   │   ├── StoreFrame(color, camera), ForgetFrame()
-│   │   ├── OnResize(width, height), IsValid(), GetTexture()
+│   │   ├── SSREffect()
+│   │   ├── Process(targets, last, camera, renderer, quad, depth, normals) → shared_ptr<Texture>
+│   │   ├── StoreFrame(last, color, camera), IsValid()
 │   │   └── Set/Get: StepCount, MaxDistance, Thickness
 │   │
 │   ├── DepthNormalPrepass [Ch45]
-│   │   ├── DepthNormalPrepass(width, height, depthTexture)
-│   │   ├── Process(scene, objects, camera, renderer, drawInstanced = true) → PrepassOutput [objects: Ch62]
-│   │   ├── OnResize(width, height, depthTexture)
-│   │   └── IsValid(), GetNormalTexture()
+│   │   ├── DepthNormalPrepass()
+│   │   ├── Process(targets, depth, scene, objects, camera, renderer, drawInstanced = true) → PrepassOutput [objects: Ch62]
+│   │   └── IsValid()
 │   │
 │   ├── LightManager [Ch44]
 │   │   ├── Collect(scene) [Ch52] — replaces all lights, once per frame
@@ -644,13 +651,13 @@ VizEngine (namespace)
 │   ├── DrawEntityShapes(scene, selected, all, aspectRatio, renderer) [Ch61]
 │   │
 │   ├── DebugLinePass [Ch61]
+│   │   ├── Upload() — once per frame [Ch67]
 │   │   ├── Render(camera, renderer, depth) — into the bound framebuffer
 │   │   └── IsValid(), Set/Get: Width, HiddenOpacity
 │   │
 │   └── PostProcessPipeline
-│       ├── PostProcessPipeline(width, height)
-│       ├── Process(hdrColorTexture, look, renderer, width, height, region = nullptr, timer = nullptr) — look: PostProcessing [Ch58b]
-│       ├── OnResize(width, height)
+│       ├── PostProcessPipeline()
+│       ├── Process(hdrColorTexture, look, renderer, bloomTargets, target, timer = nullptr) — look: PostProcessing [Ch58b]
 │       └── SetEnableBloom(), SetGamma(), SetColorGradingLUT()
 │
 ├── Renderer Features
@@ -672,8 +679,8 @@ VizEngine (namespace)
 │   │   └── Render(camera, cubemap) [Ch58b]
 │   │
 │   └── Bloom
-│       ├── Bloom(width, height)
-│       ├── Process(hdrTexture) → blurred bright texture
+│       ├── Bloom()
+│       ├── Process(targets, hdrTexture) → blurred bright texture
 │       └── SetThreshold/Knee/BlurPasses()
 │
 ├── Events
@@ -709,7 +716,7 @@ All OpenGL wrappers acquire resources in constructor, release in destructor. No 
 `Mesh::CreateCube()`, `MaterialFactory::CreateGold()`, `Model::LoadFromFile()`.
 
 ### Strategy (Ch43)
-`RenderPath` is an abstract strategy. `SceneRenderer` holds a `unique_ptr<RenderPath>` and delegates `Execute()` to whatever path is active. `SetRenderPath(type)` switches the path at runtime. All three types exist since Chapter 47, and Forward+ is the default since Chapter 50. A path whose shaders fail to load logs a warning and falls back to Forward.
+`RenderPath` is an abstract strategy. `SceneRenderer` holds one object per type, made when it is first needed, and delegates `Execute()` to the path of the view (Ch67). `SetRenderPath(type)` switches the path at runtime, and a view can have one of its own. All three types exist since Chapter 47, and Forward+ is the default since Chapter 50. A path whose shaders fail to load logs a warning and falls back to Forward.
 
 ### Entity-Component System (Ch51)
 An entity is an `entt::entity`, a number with a version. Components are plain structs in the `entt::registry` of the `Scene`, and systems are functions that loop over a view. Store entities, not pointers to components. The Sandbox defines components of its own (`Spin`, `Hover`), which the engine does not know.
@@ -746,21 +753,22 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Texture (IBL maps) | SandboxApp → SceneRenderer | `shared_ptr` | Until scope ends |
 | Mesh | Scene / SandboxApp | `shared_ptr` | Until last reference gone |
 | Components | Registry of the Scene (Ch51) | value | Until removed, or their entity destroyed |
-| Camera | Engine (Ch65b) | stack | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
+| Camera | RenderView (Ch67) | value | One frame, built from WorldTransform and CameraLens (Ch52, Ch53) |
 | Instance buffer | Instances component (Ch52) | `shared_ptr` | Until its entity destroyed |
 | Model | SandboxApp | `unique_ptr` | Until scope ends |
 | Material (glTF or file) | Model or Assets, MeshRenderer | `shared_ptr` (Ch56b) | Until last reference gone |
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
-| RenderPath | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed or path switched |
-| RenderPath, SSREffect, GPUTimer of side B (Ch50) | SceneRenderer | `unique_ptr` | Until the comparison is switched off |
-| GPUTimer | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| RenderPath | SceneRenderer | `unique_ptr`, one per type (Ch67) | Until SceneRenderer destroyed |
+| RenderView | Engine | `unique_ptr` (Ch67) | The one of the window until the program ends, others until one frame after `RemoveView()` |
+| Textures and framebuffers of a picture | RenderView | `shared_ptr` (Ch67) | Until the view has another size, or is gone |
+| GPUTimer | SceneRenderer, RenderView (Ch67) | `unique_ptr`, value | Until its owner is destroyed |
 | CPUTimer | Engine | value, SceneRenderer has a pointer (Ch62) | Until the program ends |
 | GameClock | Engine | value (Ch63) | New at each `Run()` |
 | InputActions | Engine | value (Ch64) | Until the program ends |
 | Scene, systems | SceneRuntime, owned by Engine | value (Ch65) | Emptied before the application goes. The scene also at each switch |
 | Library of the game | GameLibrary, owned by Engine | a handle of the system (Ch66d) | From before the first scene until after `OnDestroy()`, or until there is a new build (Ch66e) |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
-| DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
+| DepthNormalPrepass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | SSREffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -1035,6 +1043,7 @@ ctest --test-dir build --output-on-failure
 | New code in a running program, when a build is complete, copies of a library, hash of the headers, going back to the old version | [66e Reloading the Game](66e_ReloadingTheGame.md) |
 | Rules of a game in one place, cells, a hit, starting again from the file, levels without code, light for a room, what the engine lacks | [66f A Tiny Complete Game](66f_ATinyCompleteGame.md) |
 | Squash and stretch, two waves, looks that do not touch the rules, shadows of things outside the picture, a camera that follows | [66g Bringing It to Life](66g_BringingItToLife.md) |
+| Views, what is shared, per scene, per view or history, a picture in a texture, two cameras in one frame, removing a texture that the UI still shows | [67 Views](67_Views.md) |
 
 ---
 

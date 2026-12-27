@@ -86,6 +86,7 @@ chapters:
   - chapters/66e_ReloadingTheGame.md
   - chapters/66f_ATinyCompleteGame.md
   - chapters/66g_BringingItToLife.md
+  - chapters/67_Views.md
 
 appendices:
   - chapters/A_Reference.md

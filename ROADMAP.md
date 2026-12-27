@@ -25,7 +25,7 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 | Release | After | Contains |
 |---------|-------|----------|
-| **0.1** Editor preview | Ch 73b | Prebuilt editor, engine library and player, the street scene as example project. No game yet |
+| **0.1** Editor preview | Ch 73b | Prebuilt editor, engine library and player, the street scene as example project. No game yet. Published when Ch 73c has been built with it |
 | **0.5** Playable Checkpoint | Ch 78 | Walking and physics, simple graphics. No final text, no sound, no animated visitors |
 | **1.0** Checkpoint | Ch 94 | The finished game on OpenGL, and the engine that made it |
 | **2.0** Vulkan | Ch 111 | The same engine and game on Vulkan, with OpenGL still available |
@@ -42,13 +42,13 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 66g, the engine contains:
+At the end of Chapter 67, the engine contains:
 
 | Layer | Components |
 |-------|------------|
 | **Core** | Assets, Behaviour, Bounds, Camera, ComponentFile, ComponentRegistry, CPUTimer, FileWatch, GameClock, GameLibrary, Input, InputActions, Light, Material, MaterialFile, Mesh, Messages, Model, Paths, Prefab, Scene, SceneFile, SceneRuntime, Settings, Task, TimeAverages, Transform, UUID |
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
-| **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
+| **Renderer** | SceneRenderer, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
 | **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, and its replacement by a new build (doctest, CTest) |
@@ -121,7 +121,7 @@ At the end of Chapter 66g, the engine contains:
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
 | 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66g | Complete
-| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (Not Started)
+| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (In Progress)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
 | 7. Modern Graphics | Raw Vulkan, one layer for OpenGL and Vulkan, render graph | XX–XXII | 95–111 | (Not Started)
@@ -271,68 +271,91 @@ Running a game (Ch 61 to 66g):
 
 ## Phase 4: Editor
 
-**Part XV: Editor Application** (Not Started)
+**Part XV: Editor Application** (In Progress)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 67 | Editor Architecture | A view for `SceneRenderer` (camera, target, last frame), EditorApp, docking, play mode on a copy of the scene | Planned
-| 68 | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building and loading its game code | Planned
-| 68b | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
-| 69 | Scene Hierarchy | Entity tree, selection, parenting | Planned
-| 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities | Planned
-| 71 | Viewport | Framebuffer viewport, camera of the editor, grid, picking an object by its bounds (Ch 62) | Planned
-| 71b | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping | Planned
-| 72 | Asset Browser | File browsing, thumbnails, drag-and-drop | Planned
-| 73 | Undo System | Command pattern, history, macros | Planned
+| 67 | Views | What belongs to one picture moves out of `SceneRenderer` into a view: camera, target, size, last frame. The engine owns the views, shadows and sky are made once for all. A second view in the Sandbox replaces the split screen of Ch 50 | Complete
+| 67b | The Editor Program | ImGui with docking, exported by the engine, a program of its own, menu bar, viewport panel with the camera of the editor, console with the log, folder for the layout and preferences, font and scaling for high DPI | Planned
+| 67c | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, automatic saving and recovery, a scene as JSON text in memory | Planned
+| 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
+| 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it, a new build without losing changes | Planned
+| 68c | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
+| 69 | Scene Hierarchy | Entity tree, selection of one or several entities, creating, deleting, renaming, duplicating, copy and paste, parenting | Planned
+| 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities, start and end of a change, controls for prefabs, assets and lists as field types | Planned
+| 70b | Undo System | Command pattern, history, macros, shortcuts | Planned
+| 71 | Viewport Tools | Picking with a picture of entity IDs, focus on the selection, grid, icons for lights and cameras, outline of a whole branch, statistics, drawing of a component in the viewport | Planned
+| 71b | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping, several selected entities | Planned
+| 72 | Asset Browser | File browsing, thumbnails, drag-and-drop, importing files that are dropped on the window, renaming with all references | Planned
+| 72b | Materials and New Assets | Material editor with a preview, creating materials, scenes and prefabs, choosing textures | Planned
+| 73 | Project Settings | First scene, size and title of the window, the actions and their keys (Ch 64) | Planned
 | 73b | Export | A folder or zip with player, game library and the assets that the game uses, the Sandbox and its assets get a repository of their own, release 0.1 | Planned
 | 73c | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
 
 **What the planned chapters still need**
 
-- **Ch 67**: `SceneRenderer` is made for one window. One size, one HDR target, one last frame for SSR and one list of visible objects are members of it. The chapter begins with a view that owns what belongs to one picture: the camera, the target with its size, and everything that is kept until the next frame. Shaders, materials and the sky stay shared. The picture of the window must not change. Only then come the panels, and Ch 71 uses such a view. If this is too much for one chapter, it becomes a chapter of its own before the editor.
-- **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
-- **Ch 67**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Either the engine exports ImGui, or the UI of the editor belongs to the engine library. ImGuizmo goes to the same side.
-- **Ch 67**: `capture.py` starts the Sandbox, or a project outside the repository, with the player if the project is a library (Ch 66d). It needs a way to take pictures of the editor.
-- **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66d). It uses `GameLibrary` for it, not a second way, and it can keep the state when a new one is loaded. `Unload()` empties the scene, so the copy has to be made before. An editor must not keep components, meshes or materials of the game outside of the scene. Its own components and systems have to be registered before the game is loaded, because everything behind them goes with it.
-- **Ch 67**: after a new build of the game, `Engine::Run()` loads the scene from its file again (Ch 66e). In an editor, that would throw away every change that is not saved. So the copy of the scene has to be written before `ReloadChanged()` unloads the old game, and read afterwards. `ReloadChanged()` does not say beforehand that it will unload.
-- **Ch 67**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
-- **Ch 67**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
-- **Ch 67**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
-- **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
-- **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code with `GameLibrary` (Ch 66d) has to share one engine library with it, built with the same compiler and the same settings. The engine refuses a library that says something else.
-- **Ch 68**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
-- **Ch 68b**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
-- **Ch 68b**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
-- **Ch 68b**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
-- **Ch 68b**: `VP_GAME_BUILD` (Ch 66d) contains the full version of the compiler, so a game fits only an engine from exactly the same one. Nobody can use a finished engine like that. The check has to ask for what really matters: the kind of compiler, its standard library, Debug or Release, and a minimum version. Which versions fit together has to be tried, not assumed. The hash of the engine's headers (Ch 66e) stays exact.
-- **Ch 68b**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
-- **Ch 68b**: `replay.py` never runs `cmake --install`.
+- **Ch 67b**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
+- **Ch 67b**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Decided: the engine exports ImGui, and the editor is a program of its own, so an exported game contains no code of the editor. ImGuizmo has to use the same context.
+- **Ch 67b**: `capture.py` starts the Sandbox, or a project outside the repository, with the player if the project is a library (Ch 66d). It needs a way to take pictures of the editor.
+- **Ch 67b**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
+- **Ch 67b**: a program without a project has no user folder (`Paths::GetUserFile()`), so no log, layout or settings. The editor needs a folder of its own.
+- **Ch 67b**: the logic of the editor (documents, undo, projects, export) goes into a library without UI, so that its tests run without a window. Panels only call it.
+- **Ch 67b**: only docking inside the window. Panels as windows of their own come later, because Wayland does not let a program place them.
+- **Ch 67c**: saving refuses a scene with a missing prefab or with new parts in a copy, and changed parts of a copy are not written (Ch 60, 60b). The text in memory needs a mode that keeps all of this. It also keeps the IDs of the entities (Ch 59).
+- **Ch 67c**: the application cannot refuse to close its window yet. `Engine` needs a function that asks it. A save that is refused is only in the log today, and has to be visible.
+- **Ch 67c**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
+- **Ch 68**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
+- **Ch 68**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
+- **Ch 68**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
+- **Ch 68**: `VP_GAME_BUILD` (Ch 66d) contains the full version of the compiler, so a game fits only an engine from exactly the same one. Nobody can use a finished engine like that. The check has to ask for what really matters: the kind of compiler, its standard library, Debug or Release, and a minimum version. Which versions fit together has to be tried, not assumed. The hash of the engine's headers (Ch 66e) stays exact.
+- **Ch 68**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
+- **Ch 68**: `replay.py` never runs `cmake --install`.
+- **Ch 68**: Debug and Release cannot be mixed (Ch 66d), so the build of the editor decides that of the game. Decided: Release with debug information is the default for the editor and the template. Debug is a second download.
+- **Ch 68b**: after a new build of the game, `Engine::Run()` loads the scene from its file again (Ch 66e). In an editor, that would throw away every change that is not saved. So the copy of the scene has to be written before `ReloadChanged()` unloads the old game, and read afterwards. `ReloadChanged()` does not say beforehand that it will unload.
+- **Ch 68b**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
+- **Ch 68b**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
+- **Ch 68b**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code with `GameLibrary` (Ch 66d) has to share one engine library with it, built with the same compiler and the same settings. The engine refuses a library that says something else.
+- **Ch 68b**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
+- **Ch 68b**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
+- **Ch 68b**: the engine cannot start another program and has no threads. The build must not block the window, and its output is read piece by piece.
+- **Ch 68b**: on Windows, a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build needs another name for it. This has not been tried.
+- **Ch 68b**: `assets/input.json` and the layout of ImGui are read once in `Engine::Init()`, before a project is open.
+- **Ch 68c**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67c) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
+- **Ch 68c**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
+- **Ch 68c**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
+- **Ch 68c**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay.
+- **Ch 68c**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Going back empties this object and fills it from the text. `Clear()` calls `OnDestroy()` (Ch 66), and play mode begins with `OnStart()`. The handles of the entities are new afterwards, so the selection is kept as IDs.
+- **Ch 68c**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
+- **Ch 68c**: a dock space covers the window, so ImGui wants the mouse everywhere, and every mouse action of the game is blocked (Ch 64). The game view has to give it free. The game also needs the size of this view and the place of the mouse in it.
+- **Ch 68c**: `UIManager::StartOverlay()` places text in a corner of the window. In the editor, it belongs into the game view.
+- **Ch 68c**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
+- **Ch 68c**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
+- **Ch 68c**: each viewport is a view of its own (Ch 67), with its own last frame for SSR.
+- **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
+- **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
+- **Ch 70**: `FieldValue` (Ch 58) has no reference to a texture, a prefab or any other asset, no color with alpha, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them.
+- **Ch 70**: the inspector (Ch 58) writes straight into the component. For undo (Ch 70b), it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
+- **Ch 70b**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
+- **Ch 70b**: the history and the clipboard must not hold components of the game, for the same reason as in Ch 68c. They hold the ID of the entity, the name of the component and of the field, and a value as JSON. A name can be gone after a new build.
+- **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handle of Ch 71b too. But grid and handles must not appear in the game view, so the lines of the editor need a list of their own.
+- **Ch 71**: the bounds of a room contain everything in it, so a click in the booth of Checkpoint would select the booth. The chapter draws entity IDs into a texture and reads one pixel.
+- **Ch 71**: the outline (Ch 32) shows one entity with a mesh. The root of a model, a light and a camera have none.
+- **Ch 71**: a component can bring a function that draws it in the viewport. Colliders (Ch 75), spot lights (Ch 80) and triggers use it.
+- **Ch 71b**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
+- **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 70b).
+- **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
+- **Ch 72b**: a plain editor for the material of today. Ch 83b replaces its inside, when the shader declares the parameters.
+- **Ch 72b**: with this chapter, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
 - **Ch 73b**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. A game cannot choose the size or the icon of its window yet, and an exported game should start without an argument, from a paths file with the name of the player.
 - **Ch 73b**: with `HotReload`, a game without its stamp file `<library>.stamp` does not start, and the library is copied to the folder of the user (Ch 66e). An exported game needs neither, so its player sets `HotReload` to `false`. Then shaders and textures are not watched either.
-- **Ch 73b**: the export follows scenes, prefabs, materials and textures, because a folder of downloaded assets can be much larger than what a game uses. Assets that only C++ code names need a list in the project file.
+- **Ch 73b**: the export follows scenes, prefabs, materials and textures, because a folder of downloaded assets can be much larger than what a game uses. A field that refers to an asset (Ch 70) is followed too. Only an asset that C++ code names as plain text needs a list in the project file.
 - **Ch 73b**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
 - **Ch 73b**: the Duck has a license of its own (SCEA) and should be replaced. The gold leaf comes from a Khronos sample and needs a credit (CC BY 4.0). The stones, bricks and houses are from Poly Haven (CC0) and need none, but the repository does not contain them, so the export has to run on a computer that has them. A file lists the licenses of all assets and libraries.
 - **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
 - **Ch 73b**: the assets of the Sandbox are in `Sandbox/assets` since Ch 55. A repository of their own changes the links to new versions of scenes and prefabs, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The sky image in `VizEngine/src/resources` is used only by the Sandbox too. Moving it changes its ID, and Ch 30 downloads it from `main`, so that link needs a fixed commit first.
 - **Ch 73b**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
 - **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
-- **Ch 68**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
-- **Ch 67**: a copy of the scene shares its materials with the original. A change of a material in play mode would stay.
-- **Ch 67**: the copy for play mode must keep the IDs of the entities. `Scene::Duplicate()` gives new ones (Ch 59). `PrefabCopy` and `PrefabPart` must be copied too, and the registry of components ignores them (Ch 60). `PrefabPart::Copy` is a handle, so it must point to the root in the new scene (Ch 60b).
-- **Ch 67**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Play mode has to fill this object, or give everybody a new reference. A copy in another registry needs `ComponentRegistry::ConnectHooks()` too.
-- **Ch 67**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
-- **Ch 67**: a `Scene` that is destroyed without `Clear()` calls no `OnDestroy()` (Ch 66). The copy for play mode needs that call. A copied behaviour is New and starts for itself, so play mode begins with `OnStart()`.
-- **Ch 67**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
-- **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
-- **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
-- **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handle of Ch 71b too.
-- **Ch 71b**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
-- **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own. It is part of the view from Ch 67.
-- **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 73).
-- **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
-- **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
-- **Ch 73**: the inspector (Ch 58) writes straight into the component. For undo, it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
-- **Ch 73**: with undo, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
+- **Ch 73c**: 0.1 is made after Ch 73b, but published only when Ch 73c has been built with it. The first real use shows what is missing.
 
 > **Why Before Physics?** From Ch 73c on, the game itself is made in the editor. A project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
@@ -348,7 +371,7 @@ Running a game (Ch 61 to 66g):
 |----|-------|--------|--------|
 | 74 | Physics World | Jolt setup, simulation in the fixed time step, debug draw | Planned
 | 75 | Collision System | Shapes, layers, filtering, triggers | Planned
-| 76 | Queries and Raycasting | Ray and shape queries against bodies. Picking in the editor stays with the bounds (Ch 71) | Planned
+| 76 | Queries and Raycasting | Ray and shape queries against bodies. Picking in the editor stays with the entity IDs (Ch 71) | Planned
 | 77 | Character Controller | Kinematic body, ground detection, slopes | Planned
 | 78 | Physics Debugging | Visualization, profiling, common issues | Planned
 
@@ -381,7 +404,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
-- **Before Ch 80**: a decision about the three render paths. Each new kind of light costs work in all of them, and again on Vulkan (Ch 101, 102, 108). Measure them with the comparison from Ch 50: a room with few lights, a street with many, objects behind each other, glass, in a release build and on more than one GPU. Then decide which ones get new features. The others keep working as they are, because no chapter takes code away without a reason. The rows of Ch 80, 101, 102 and 108 follow the decision.
+- **Before Ch 80**: a decision about the three render paths. Each new kind of light costs work in all of them, and again on Vulkan (Ch 101, 102, 108). Measure them with a second view that has the camera and size of the window and another path (Ch 67): a room with few lights, a street with many, objects behind each other, glass, in a release build and on more than one GPU. Then decide which ones get new features. The others keep working as they are, because no chapter takes code away without a reason. The rows of Ch 80, 101, 102 and 108 follow the decision.
 - **Ch 80**: `DebugDraw::Frustum()` can show the cone of a spot light as the view of its shadow map (Ch 61). It is one more view, so it needs one more list from `SceneRenderer::CollectVisible()` (Ch 62).
 - **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`. `ShadowPass::ComputeLightSpaceMatrix()` is public since Ch 62, and the list of shadow casters follows it.
 - **Ch 83**: instanced objects are always drawn (Ch 62), because their matrices are only on the GPU.
@@ -518,7 +541,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
 | XIV | Engine Infrastructure | 54–66g | Complete |
-| XV | Editor | 67–73c | Planned |
+| XV | Editor | 67–73c | In Progress |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
 | XVIII | Game Systems | 88–91 | Planned |
@@ -527,7 +550,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 68b, 68c, 70b, 71b, 72b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 
@@ -622,6 +645,9 @@ void OnRender() {
 | Modern graphics after the game | The work touches every pass. The game does not have to wait for it |
 | Prebuilt engine for C++ programmers | Nobody has to build the engine to use it. Scripting can follow on top of the behaviours |
 | Checkpoint starts before physics | The game shows what the later systems must do, and early whether it is fun |
+| Installed engine before projects | A new project uses the installed engine |
+| Undo right after the inspector | Gizmos, asset browser and materials are written with commands from the start |
+| Play mode with a scene as text, not a copied registry | No component of the game outlives its library, and one mechanism serves five purposes |
 | Own handle, then ImGuizmo | The mathematics is taught, and the editor gets complete gizmos |
 | Sandbox stays after the editor | It tests single features and compares pictures of both APIs |
 | Component registry before scene files | Files, inspector, undo and play mode use one description of each component |

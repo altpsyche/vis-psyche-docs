@@ -123,6 +123,9 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 66f: A Tiny Complete Game](66f_ATinyCompleteGame.md)
 - [Chapter 66g: Bringing It to Life](66g_BringingItToLife.md)
 
+### Part XV: Editor
+- [Chapter 67: Views](67_Views.md)
+
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
 
