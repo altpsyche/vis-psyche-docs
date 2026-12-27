@@ -727,6 +727,8 @@ cmake --build build
 ./build/bin/Player build/bin/DuckDuckRun.paths.json
 ```
 
+The finished game has its own repository: [DuckDuckRun](https://github.com/altpsyche/DuckDuckRun/tree/6fe43b257a488fb642848d547bd73c8ecd6a627f). The link shows it exactly as it is at the end of this chapter, so you can compare your files if something does not work. The models and photos are not in it. Its README lists where to get them, as **Chapter 66f** does.
+
 ### Check it
 
 1. **Wait.** Do not press anything for ten seconds. The duck breathes and looks around, the ducklings look at it and hop now and then, and the shadows of the leaves swing.
