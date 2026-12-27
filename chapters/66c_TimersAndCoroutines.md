@@ -1408,7 +1408,7 @@ ctest --test-dir build --output-on-failure
    |---|---|
    | ![The box of the barrier from close by. The arm is on its way up, and the lamp on the box is dark](../images/66c-light-off.png) | ![One frame later, the same lamp glows](../images/66c-light-on.png) |
 
-   There is only one frame between these two pictures. The camera is at (1.2, 1.7, 1.6), with 40.
+   There is only one frame between these two pictures. The camera is behind the arm, at (1.2, 1.9, 6), with 40.
 3. **Again.** Press **F** while the arm is up. It stays for another three seconds. Press **F** while it comes down. It turns around.
 4. **In the way.** Press **F**, fly under the arm, and stay there. It does not close:
 

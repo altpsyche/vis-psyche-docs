@@ -16,7 +16,7 @@ With the 145 objects of our scene, you do not notice. With 10,000 more, one fram
 
 | All objects are drawn | Only what the camera can see |
 |---|---|
-| ![A wide field of brick cubes behind the terrace and the houses. The table shows 21 frames per second](../images/62-grid-off.png) | ![Exactly the same picture. The table shows 95 frames per second](../images/62-grid-on.png) |
+| ![A wide field of brick cubes behind the terrace and the houses. The table shows 21 frames per second](../images/62-grid-off.png) | ![Exactly the same picture. The table shows 94 frames per second](../images/62-grid-on.png) |
 
 The two pictures are the same. That is the goal, and also the problem: if we make a mistake, how do we notice? So this chapter also builds a way to look at the result from outside.
 
@@ -1383,7 +1383,7 @@ The renderer gets the timer from outside, and works without one.
 +		{
 +			const float x = static_cast<float>(i % side) - (side - 1) * 0.5f;
 +			const float z = static_cast<float>(i / side) - (side - 1) * 0.5f;
-+			transform.Position = glm::vec3(x, -1.0f, z) * 3.0f;
++			transform.Position = glm::vec3(3.0f * x, -1.6f, 3.0f * z);  // Out of the sea, but below the terrace
 +			i++;
 +		}
 +	}
@@ -1549,14 +1549,14 @@ ctest --test-dir build-release --output-on-failure
 
 1. **Switch VSync off** in **Quality**, and press **F1**. The table has a new part: **CPU ms**, and the number of objects.
 2. **Look away.** Turn the camera until the scene is behind you. "Camera draws" goes down to 0. "Sun draws" does not change.
-3. **Many cubes.** Open **Culling**, and set **Grid of Cubes** to 10,000. The cubes are below the sea, so select **Sea** in **Scene Objects** and clear **Active**. Fly up, and you see them around the terrace. Switch **Enable Culling** off and on. The picture stays the same, the frame rate does not.
+3. **Many cubes.** Open **Culling**, and set **Grid of Cubes** to 10,000. Fly up, and you see them around the terrace. They stand in the sea, a little lower than the stones. Switch **Enable Culling** off and on. The picture stays the same, the frame rate does not.
 4. **Look from outside.** Set the grid to 900. Press **F7**, and fly up and back. The yellow lines are the view that you had. Around it, everything is missing.
 5. **Boxes.** Switch **Object Boxes** on. Green objects are in the list of the camera, red ones are not.
-6. **Look at the list.** Open **Scene Objects**. The cubes are not in it, and **Save Scene** does not write them. Switch **Sea** on again before you save.
+6. **Look at the list.** Open **Scene Objects**. The cubes are not in it, and **Save Scene** does not write them.
 
 | The frozen view, from the side | With boxes |
 |---|---|
-| ![Yellow lines start at one point and open to one side. Only between them there are cubes, behind the houses](../images/62-frozen.png) | ![The same view with green boxes around the objects and cubes between the lines, and red boxes without cubes everywhere else](../images/62-boxes.png) |
+| ![Yellow lines start at one point on the terrace and open to one side. Only between them there are cubes in the sea, and only one piece of the houses is left](../images/62-frozen.png) | ![The same view with green boxes around the objects and cubes between the lines, and red boxes in the empty places of the other cubes and houses](../images/62-boxes.png) |
 
 Fly along the border of the view and look closely. No red box reaches into it. That is the proof we wanted.
 
@@ -1570,16 +1570,16 @@ The shadow map has its own list, and it still contains them.
 
 ## What does it save?
 
-Measured in a release build with an RTX 5080 at 1920 x 1080, without VSync. The grid has 10,000 cubes, and the camera stands low in the middle of it. The sea is off. The camera sees 1807 of 10,144 objects, the sun 248.
+Measured in a release build with an RTX 5080 at 1920 x 1080, without VSync. The grid has 10,000 cubes, and the camera stands low in the middle of it. The camera sees 1812 of 10,145 objects, the sun 264.
 
 | CPU ms | Forward, all | Forward, culled | Deferred, all | Deferred, culled |
 |---|---|---|---|---|
-| Update | 0.23 | 0.21 | 0.22 | 0.20 |
+| Update | 0.23 | 0.21 | 0.22 | 0.21 |
 | Object culling | 0.09 | 0.30 | 0.09 | 0.30 |
-| Drawing | 45.8 | 7.2 | 23.5 | 3.1 |
+| Drawing | 45.7 | 7.1 | 24.0 | 3.1 |
 | Interface | 0.05 | 0.04 | 0.04 | 0.04 |
 | Waiting for screen | 0.00 | 0.00 | 0.00 | 0.00 |
-| **Whole frame** | **46.1** | **7.7** | **23.9** | **3.6** |
+| **Whole frame** | **46.1** | **7.6** | **24.3** | **3.7** |
 
 The test costs 0.2 ms, and saves 38 ms. Forward is slower than Deferred here, because it draws each object twice: first in the prepass, then with light.
 
@@ -1587,7 +1587,7 @@ In our normal scene, the camera sees 134 of 145 objects from the place where the
 
 ### Who is the slow one?
 
-Look at the GPU times of the same frame. In Forward they are 45.3 ms without culling, and 7.0 ms with it. Did we save so much work on the GPU?
+Look at the GPU times of the same frame. In Forward they are 45.6 ms without culling, and 7.0 ms with it. Did we save so much work on the GPU?
 
 No. The cubes outside of the picture cost the GPU nearly nothing. But a timestamp is only a clock. If the CPU needs 46 ms to send all the commands, the GPU spends most of this time *waiting* for the next one, and the wait is between our timestamps. **When the CPU is slow, the GPU times grow with it.**
 
