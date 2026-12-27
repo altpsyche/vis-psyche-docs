@@ -895,6 +895,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Read the two missing numbers.** glTF stores a `scale` in `normalTexture` and a `strength` in `occlusionTexture`, and tinygltf has already read them. Bring both to the shader. The scale multiplies x and y of the normal before you normalize it. The strength mixes between 1.0 and the value of the texture. *Check:* a scale of 0 looks the same as no normal map, and a strength of 0 the same as no occlusion map.
+2. **Brighter emissive surfaces.** Read `emissiveStrength` from the extension `KHR_materials_emissive_strength`. tinygltf keeps it in `extensions` of the material. *Check:* add the extension with the value 10 to a copy of a `.gltf` model with an emissive map. It must glow through the bloom without a change in the panel.
+
+---
+
 ## What's Next
 
 In **Chapter 42c: Alpha and Double-Sided Surfaces**, we'll read the last two parts of a glTF material: how it uses alpha, and whether it has a back. Leaves then get their shape from a texture.

@@ -1,6 +1,6 @@
 # VizPsyche Engine Book
 
-A step-by-step guide to building a 3D rendering engine from scratch using C++ and OpenGL.
+A step-by-step guide to building a 3D game engine from scratch using C++ and OpenGL.
 
 ---
 
@@ -89,12 +89,16 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 53: Systems Architecture](53_SystemsArchitecture.md)
 
 ### Part XIV: Engine Infrastructure
+
+#### Programs and assets
 - [Chapter 54: Debug and Release Builds](54_DebugAndReleaseBuilds.md)
 - [Chapter 55: Projects and Paths](55_ProjectsAndPaths.md)
 - [Chapter 55b: Settings and Quality Levels](55b_SettingsAndQualityLevels.md)
 - [Chapter 56: Asset Manager](56_AssetManager.md)
 - [Chapter 56b: Shared Materials](56b_SharedMaterials.md)
 - [Chapter 57: Hot Reload](57_HotReload.md)
+
+#### Scenes as files
 - [Chapter 58: Component Registry](58_ComponentRegistry.md)
 - [Chapter 58b: Environment](58b_Environment.md)
 - [Chapter 58c: Sky and Atmosphere](58c_SkyAndAtmosphere.md)
@@ -102,6 +106,8 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 59: Scene Files](59_SceneFiles.md)
 - [Chapter 60: Prefabs](60_Prefabs.md)
 - [Chapter 60b: Editing Prefabs](60b_EditingPrefabs.md)
+
+#### Running a game
 - [Chapter 61: Debug Drawing](61_DebugDrawing.md)
 - [Chapter 62: Bounds and Frustum Culling](62_BoundsAndFrustumCulling.md)
 - [Chapter 63: Time](63_Time.md)
@@ -154,7 +160,7 @@ cd build/bin
 ./Sandbox
 ```
 
-Run the program from its own folder, because it looks for `resources` and `assets` in the current folder.
+Up to Chapter 54, run the program from its own folder, because it looks for `resources` and `assets` in the current folder. From Chapter 55 on, it finds them from anywhere.
 
 ---
 

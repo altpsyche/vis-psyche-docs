@@ -1230,6 +1230,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Give it to somebody.** Do by hand what the first limit describes: a folder with the program, the library of the engine, `resources`, the assets and a paths file with relative paths. *Check:* rename the folder of the repository for a moment, and start your copy. Write down each file that you forgot. It is the list for a script.
+2. **Two builds, two logs.** Let the debug build and the release build of a project keep separate files in the folder of the user. *Check:* start both at the same time. Each one has a log of its own, and the places of the windows do not influence each other.
+
+---
+
 ## What's Next
 
 The program has a place to keep things now, but it keeps only a log and the places of its windows. The size of the window, VSync and the quality of the effects are still numbers in the code.

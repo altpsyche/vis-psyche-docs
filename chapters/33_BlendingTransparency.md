@@ -338,6 +338,8 @@ Now call it in `OnRender()`. Transparent objects come **after** the skybox: the 
 +
  			// Outline last, so nothing draws over it
  			RenderStencilOutline(renderer);
+
+ 			m_Framebuffer->Unbind();
 ...
  			m_Skybox->Render(m_Camera);
  		}
@@ -346,6 +348,10 @@ Now call it in `OnRender()`. Transparent objects come **after** the skybox: the 
 +		RenderTransparentObjects();
 
  		// Outline last, so nothing draws over it
+ 		RenderStencilOutline(renderer);
+ 	}
+
+ 	void OnImGuiRender() override
 ```
 
 With blending available, the outline can use its alpha too:

@@ -911,6 +911,8 @@ The conversion runs once, at the end of `OnCreate()`. A small panel shows the re
 +
 +		uiManager.EndWindow();
  	}
+
+ 	void OnEvent(VizEngine::Event& e) override
 ...
  	bool m_ShowShadowMap = false;
 

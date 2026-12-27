@@ -741,6 +741,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A clock for one object.** Write a component with a speed that `Spin` and `Hover` multiply with their time. *Check:* one object runs in slow motion, the others at normal speed. In a pause, all of them stand still.
+2. **A picture of the last frames.** Draw the lengths of the last 200 frames as a curve, with `ImGui::PlotLines()` behind a function of `UIManager`. Show the measured time and the game time. *Check:* drag the window. You must see where the limit cuts off the peak.
+
+---
+
 ## What's Next
 
 A spinning cube does not care how long the steps are. A falling ball does. It gets faster in each step, and with steps of another length it lands at another moment and bounces to another height. So the same game would play differently on a fast and on a slow computer.

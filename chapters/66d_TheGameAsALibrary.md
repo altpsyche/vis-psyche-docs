@@ -1552,6 +1552,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A second game.** Create another game with one scene and one behaviour of your own, and start it with the same player. *Check:* the player was not built again. Start each of the two games with the paths file of the other build folder, and read what the engine says.
+2. **A title and a size.** Let the project file set the title and the size of the window. *Check:* without the entries, everything is as before. Decide what wins if the settings of the user contain another size, and look at how Chapter 55b answers this question.
+
+---
+
 ## What's Next
 
 The engine can load a library and get rid of it again. Until now, it does each of them once. But if the old library goes without a trace, a new one could take its place, and the window would not even have to close.

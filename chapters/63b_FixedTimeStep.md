@@ -962,6 +962,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A better step.** Move the ball with the average of the speed before and after the step, instead of the new one. *Check:* calculate the table of this chapter again, for a fall without the ground. All rows must be exact now. Then let the ball bounce, and find out where the rest of the mistake comes from.
+2. **A light in fixed steps.** Change the brightness of a lamp in fixed steps, from 0 to full in half a second. Then make it smooth, in the same way as the `Transform`: remember the last two values, and show something between them. *Check:* slow the game down to a tenth, and compare the lamp with and without your change.
+
+---
+
 ## What's Next
 
 We have a rule that is easy to forget: read single key presses in `OnUpdate()`. And there is more like it. Every place that reads a key has to ask first whether the UI is using the keyboard, and Escape closes the program whether we want it or not.

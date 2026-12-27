@@ -1261,6 +1261,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Safe from a crash.** Save the settings two seconds after the last change, and not only at the end. *Check:* change the quality level, wait, and end the program by force. The next start has the new level. While you drag a slider, the file must not be written in every frame.
+2. **Keep what you do not know.** Our program throws away entries that it does not know. Keep them when you save. *Check:* write a test: load a file with an entry `"future": 1`, save the settings, and read the file again. The entry is still there, and the known entries have the new values.
+
+---
+
 ## What's Next
 
 The engine knows where its files are, but it loads them carelessly. Whoever loads the same model twice has it twice in memory, and nobody can say what an object is made of.

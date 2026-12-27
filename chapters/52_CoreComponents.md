@@ -2610,6 +2610,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Only the light.** Switch off the light of the lamp while its sphere stays visible. Give `PointLight` a field for it, and find every place that has to respect it. *Check:* the light disappears in all three render paths.
+2. **Should it stand still?** `Spin` and `Hover` keep running on an entity that is switched off. Change that for one of them, with `entt::exclude`. *Check:* switch an object off for a few seconds, and on again. Where is it? Think of one case in a game where you want this, and one where you do not.
+
+---
+
 ## What's Next
 
 Every entity stands alone. The vase and its flowers are two of them, and if you move the vase, the flowers stay behind. And our systems run in an order that we wrote by hand, although nothing says which order is right.

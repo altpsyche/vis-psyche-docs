@@ -2383,6 +2383,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Another planet.** Make three skies without a line of C++: one with very thin air, one full of dust, and one that cannot exist on Earth. Write down which field you changed for which effect. *Check:* move the sun from noon to the horizon in each of them. Explain why the color near the sun changes so differently.
+2. **Fog.** Mix the color of a fragment with a color of the horizon, the more the farther away it is: `1.0 - exp(-distance * density)`. Begin with the Forward path. *Check:* with a density of 0 the picture is the same as before. Then look at the objects, the sky and the glass one after the other: which of them get fog, and which should?
+
+---
+
 ## What's Next
 
 The sun moves when you drag it. In a game, it should move by itself, and the night should have something to look at.

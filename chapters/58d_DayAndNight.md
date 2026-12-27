@@ -1347,6 +1347,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A moon that changes.** Let **MoonPhase** go from new moon to full moon and back within eight days. You have to notice when a new day begins, and also when somebody drags the hour over midnight. *Check:* let the days last a few seconds, and count them.
+2. **Summer and winter.** Let **NoonHeight** follow the day of the year, high in summer and low in winter. Then look at the length of the day: it is still 12 hours. *Check:* describe what has to change in the path of the sun so that summer days get longer. Implement it if you like to work with angles.
+
+---
+
 ## What's Next
 
 Our scene has a camera, lamps, materials, a sky and an hour. All of it is still C++ in `SandboxApp.cpp`. If you move a lamp in the inspector and close the program, the change is lost.

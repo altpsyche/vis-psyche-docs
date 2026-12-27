@@ -1354,6 +1354,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Three times, then once.** Write a behaviour that counts the messages that it receives, and passes every third one on to its own target. Put it between a switch and a barrier. *Check:* neither the switch nor the barrier has to change.
+2. **Lights out.** Write a message `Nightfall`, and a behaviour that sends it once to each lamp when the hour passes 18. The lamps switch themselves on. *Check:* let the days run quickly. Add a lamp that is switched off, and predict whether it gets the message.
+
+---
+
 ## What's Next
 
 A real barrier does not wait for a second press. It opens, stays up for three seconds, and closes by itself. With what we have, that needs a field that counts the time, and a field for what comes next. With each part of the story, there are more of them.

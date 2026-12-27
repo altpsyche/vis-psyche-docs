@@ -1865,6 +1865,13 @@ This completes **Part XIII: Entity-Component System**.
 
 ---
 
+## Exercises
+
+1. **Find the slant.** Write a function that says whether a world matrix is slanted: the axes of its first three columns are no longer at right angles. Let `SetParent()` log a warning if it has to leave a slant out. *Check:* make a parent larger in one direction, turn a child below it, and detach the child. The warning comes, and it does not come with an even scale.
+2. **What am I deleting?** Show the number of entities that go too next to **Delete Object**. Count the whole branch, not only the children. *Check:* the pivot of the lamp and an object without children must show the right numbers.
+
+---
+
 ## What's Next
 
 Our engine has grown. A frame consists of many passes, framebuffers and systems, and when something is wrong, we search for it with log messages and by leaving things out.

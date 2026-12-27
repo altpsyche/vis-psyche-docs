@@ -1788,6 +1788,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Groups.** Let an action in `input.json` name a group, and let the program switch a whole group off. *Check:* switch off everything that moves the camera with one call, while **F1** still works. Hold a key while you switch the group on again: this must not count as a new press.
+2. **Two keys at once.** Allow `"Ctrl+S"` as a binding of a button. *Check:* write a test. S alone does nothing, and Ctrl first and then S is a press. Decide what happens if somebody presses S first, and whether another action on S alone may react too.
+
+---
+
 ## What's Next
 
 Look at `OnUpdate()` and `OnFixedUpdate()` in the Sandbox. They hold the order of all systems, and calls such as `BeginStep()` that nobody may forget. The scene itself belongs to the Sandbox too. Another project that uses our engine has to copy all this.

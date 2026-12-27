@@ -2002,6 +2002,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A way back.** Before **Save** overwrites a material, copy the old file to a second one with the ending `.bak`. Also hide **Save** for a pink material whose file is broken. *Check:* break a material file with a text editor and start the program. Nobody can destroy the file with a click.
+2. **One material, many colors.** Give `MeshRenderer` a color that multiplies the one of its material. Now two objects can share a material and differ in their color. *Check:* start with one render path, and compare the picture with the other two. When all three agree, you have found every place that sends a material to a shader.
+
+---
+
 ## What's Next
 
 A material is a file now, and so are the shaders and the images. But after each change in one of them, we have to start the program again.

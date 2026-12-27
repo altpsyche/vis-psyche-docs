@@ -751,6 +751,8 @@ Then add a panel that controls the outline parameters:
 +
 +		uiManager.EndWindow();
  	}
+
+ 	void OnEvent(VizEngine::Event& e) override
 ```
 
 Finally, add a keyboard toggle to the key handler in `OnEvent()`:

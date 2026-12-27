@@ -763,6 +763,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A program of your own.** Create a project next to MyGame, with a scene that you wrote yourself. Use nothing of the renderer in the C++ code. *Check:* count the lines of your program. Then list the things that you wanted and could not have without the renderer.
+2. **Nothing to draw.** Give the engine a switch that leaves out the drawing of the scene, while the UI and the systems go on. *Check:* the times of the passes disappear. Switch it on again: the reflections must not show an old picture.
+
+---
+
 ## What's Next
 
 MyGame has one system, for all ducks that turn. That is the right tool for a thousand objects that do the same. But a door, a switch or an enemy has a story of its own: when it starts, what it waits for, and what happens at the end.

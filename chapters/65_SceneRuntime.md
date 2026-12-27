@@ -1770,6 +1770,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Something survives.** Count how often the player has changed the scene, and show the number. The count must not be in a scene, because that one goes. *Check:* switch five times, also to a file that does not exist. Which of the two should count?
+2. **An order with reasons.** Let `AddSystem()` take the name of a system that must run before this one, and report an error if that system is missing or comes later. *Check:* swap two calls of `AddSystem()` on purpose. The log must name both systems.
+
+---
+
 ## What's Next
 
 The Sandbox still creates the renderer, tells it the size of the window, and calls it in each frame. It even has to remember that SSR must forget its last picture. The scene has a camera, a sky and a look, so the engine knows everything that it needs to draw.

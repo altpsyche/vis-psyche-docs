@@ -2119,6 +2119,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Take it back.** Before **Apply to Prefab** writes the file, keep its old text in memory, and add a button that writes it back. *Check:* make all lamps ten times brighter with one click, and undo it. All copies in the open scene must follow.
+2. **Warn me first.** Applying one lamp throws away the changes in the others. Before that happens, count the copies that have changed parts, and show the number next to the button. *Check:* change two lamps. Each of them must say that one other copy would lose something.
+
+---
+
 ## What's Next
 
 In this chapter, we put lights, pivots and cameras into the scene that have no shape. You can only guess where they are.

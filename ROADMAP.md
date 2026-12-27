@@ -214,7 +214,9 @@ At the end of Chapter 66e, the engine contains:
 
 > **Production Features**: The Material System (Ch 42) and Multi-Path Rendering (Ch 43-50) provide the rendering foundation. ECS organizes game objects to use these capabilities efficiently.
 
-**Part XIV: Engine Infrastructure** (In Progress)
+**Part XIV: Engine Infrastructure** (Complete)
+
+Programs and assets (Ch 54 to 57):
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
@@ -224,6 +226,11 @@ At the end of Chapter 66e, the engine contains:
 | 56 | Asset Manager | Paths as asset IDs, meshes and textures inside a glTF file, built-in meshes, one shared object for all users, pink texture for a missing file, freeing what nobody uses | Complete
 | 56b | Shared Materials | Materials as assets with files of their own, editing one for all objects or making it unique, color space and orientation of a texture | Complete
 | 57 | Hot Reload | Shaders, textures and materials reload when their file changes, the old version stays if the new one has an error, shaders keep their uniforms, errors with the right file and line | Complete
+
+Scenes as files (Ch 58 to 60b):
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
 | 58 | Component Registry | Name and fields per component type, inspector generated from them, adding and removing, duplicating an entity, one component as JSON and back | Complete
 | 58b | Environment | Sky, image-based light, exposure, bloom and color grading as components, a sky as an asset, fields for colors and choices | Complete
 | 58c | Sky and Atmosphere | Sky calculated from the direction of the sun: scattering, lookup tables, image-based light from it, style fields, night color | Complete
@@ -231,6 +238,11 @@ At the end of Chapter 66e, the engine contains:
 | 59 | Scene Files | UUIDs, references between entities, an entity as a field type, pink cube for a missing mesh, materials inside a scene, unknown components, save and load, round-trip test | Complete
 | 60 | Prefabs | A branch of the scene as a file, copies that are links, computed IDs, own values at the root, Duplicate and Unpack, missing prefabs | Complete
 | 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Complete
+
+Running a game (Ch 61 to 66e):
+
+| Ch | Title | Topics | Status |
+|----|-------|--------|--------|
 | 61 | Debug Drawing | Lines, boxes and spheres for one frame, wide lines after the tone mapping, weaker behind objects, shapes of lights, cameras and the shadow map | Complete
 | 62 | Bounds and Frustum Culling | Box around each mesh, planes from a matrix, one list for the camera and one for the sun, frozen view, CPU time of each stage of a frame | Complete
 | 63 | Time | Game time instead of measured time: limit for long frames, pause, single steps, time scale, unscaled time for the camera | Complete

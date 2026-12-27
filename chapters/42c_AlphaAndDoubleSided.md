@@ -796,6 +796,14 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Leaves that keep their shape.** Make the alpha a little larger for each mip level, before `TestAlpha()` compares it: `alpha *= 1.0 + 0.25 * textureQueryLod(u_AlbedoTexture, texCoords).x`. *Check:* move the camera away from the flowers with and without the line, and compare how many leaves are left. Then explain what happens to an object with an alpha of 1.0.
+2. **Light through a leaf.** In `defaultlit.shader`, give double-sided surfaces a part of the sunlight that falls on their other side. The angle comes from `dot(-N, L)`, and the color from the leaf. *Check:* put the sun behind the flowers. They must glow, and the brick cube must not change.
+3. **Mirrored objects.** A negative scale swaps front and back. Find out from the determinant of the model matrix whether an object is mirrored, and tell OpenGL with `glFrontFace()`. *Check:* the duck with a scale of -1 on one axis looks like its mirror image, and you do not see its inside.
+
+---
+
 ## What's Next
 
 In **Chapter 43: Scene Renderer Architecture**, we'll move the render loop out of SandboxApp and into a SceneRenderer that belongs to the engine. The maps, the alpha test and the culling move with it.

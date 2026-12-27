@@ -2298,6 +2298,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Furniture.** Make a prefab of a table: one top and four legs, all of the built-in cube. Put five copies into the scene, and give each root its own place and rotation. Then make the legs longer in the file. *Check:* after **Load Scene**, all five tables are higher, and still stand where you put them.
+2. **Who uses it?** List all prefabs that the open scene uses, with the number of copies, and mark the ones whose file is missing. *Check:* add, unpack and delete copies, and watch the numbers.
+
+---
+
 ## What's Next
 
 You change the file, and press **Load Scene**. That is still one step too many. And who wants to edit a lamp in a text editor?

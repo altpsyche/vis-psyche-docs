@@ -4,16 +4,17 @@
 
 ## What is VizPsyche?
 
-**VizPsyche** is a 3D rendering engine built from scratch using **C++20** and **OpenGL 4.6**. The name combines "Viz" (visualization) with "Psyche" (the mind/soul)—representing the goal of understanding the soul of graphics programming.
+**VizPsyche** is a 3D game engine built from scratch using **C++20** and **OpenGL 4.6**. The name combines "Viz" (visualization) with "Psyche" (the mind/soul)—representing the goal of understanding the soul of graphics programming.
 
-This book takes you from an empty folder to a working engine capable of:
+This book takes you from an empty folder to an engine that you can make a small game with. At the end of the finished chapters, it can:
 
-- Rendering textured, lit 3D models with physically based materials
-- Loading industry-standard glTF files
-- Shadows, skyboxes, and image-based lighting
-- HDR post-processing: bloom, tone mapping, and color grading
-- Interactive camera controls
-- Real-time debug UI
+- Draw textured, lit 3D models with physically based materials, loaded from glTF files
+- Light a scene with a computed sky, day and night, shadows and many small lamps
+- Finish the picture with bloom, tone mapping, ambient occlusion and reflections
+- Keep objects as entities with components, and save scenes and prefabs as files
+- Reload shaders, textures, materials and C++ game code while the program runs
+- Run game logic: behaviours, messages, timers, coroutines, input actions and a clock
+- Start any game with the same player program
 
 ![The finished scene in the afternoon sun: pink flowers, a brick cube behind a small green glass pane, a metal water bottle, a gold sphere, a small glowing lamp, a sandstone pyramid and a yellow duck on a stone terrace. Behind them are a brick house, a tall house with lit windows, and the sea](../images/00-finished-scene.png)
 
@@ -30,29 +31,58 @@ This is the scene after Chapter 60, drawn by the engine you will write. You can 
 | **Industry Knowledge** | Game studios value engineers who understand the "how" |
 | **Problem Solving** | Debugging becomes easier when you know the internals |
 
-> [!NOTE]
-> This book is not about building a production-ready engine. It's about **learning** the concepts that power production engines.
+### What this book is, and what it is not
+
+The goal is a real engine, not a set of demos. The code that you type in is the code of the engine in our repository: after the last chapter, the two are the same.
+
+It is also an engine that a small group of people can understand completely. Unity, Unreal and Godot have more features, run on more devices, and have been tested by thousands of games. If you only want to finish a game soon, take one of them.
+
+Some things are still missing. There is no physics, no sound, no animated characters and no editor yet. The [roadmap](../ROADMAP.md) lists what is planned.
+
+---
+
+## Who This Book Is For
+
+You are in the right place if you can write a C++ program of a few hundred lines, and want to know what happens inside of an engine.
+
+| You should know | You do not need to know |
+|---|---|
+| Classes, inheritance, references and pointers | OpenGL or any other graphics API |
+| `std::vector`, `std::string`, `std::unique_ptr`, `std::shared_ptr` | CMake |
+| Lambdas, and how to read a simple template | GLSL, the language of shaders |
+| What a vector and a matrix are, and what a dot product is | How light is calculated |
+| How to use a terminal, and a debugger for the first steps | Libraries for windows, models or entities |
+
+Less common parts of C++, such as coroutines, are explained in the chapter that needs them. The later parts are harder than the first ones: they are longer, and they expect that you remember what you have built.
 
 ---
 
 ## What You'll Build
 
-By the end of this book, you will have built:
+By the end of the finished chapters, you will have built:
 
 ```
 VizPsyche/
-├── VizEngine/                 ← The engine (DLL)
+├── VizEngine/                 ← The engine, a shared library
 │   ├── src/VizEngine/
-│   │   ├── Core/              ← Camera, Mesh, Scene, Model
+│   │   ├── Core/              ← Scenes, entities, assets, input, time, behaviours
 │   │   ├── Events/            ← Window and input events
-│   │   ├── OpenGL/            ← Buffer, Shader, Texture wrappers
-│   │   ├── Renderer/          ← Materials, shadows, post-processing
+│   │   ├── OpenGL/            ← Buffer, shader and texture wrappers
+│   │   ├── Renderer/          ← Render paths, shadows, sky, post-processing
 │   │   └── GUI/               ← ImGui integration
-│   ├── src/resources/         ← Shaders, textures
+│   ├── src/resources/         ← Shaders
 │   └── vendor/                ← Third-party libraries
-├── Sandbox/                   ← Your application (uses the engine)
+├── Sandbox/                   ← The program in which you try out each feature
+│   ├── src/
+│   └── assets/                ← Its scenes, prefabs, materials and models
+├── Player/                    ← A small program that starts any game
+├── Tests/                     ← Tests of the engine
 └── CMakeLists.txt             ← Build system
+
+MyGame/                        ← A game in a folder of its own, outside of the engine
 ```
+
+The folders appear one after the other, each in the chapter that needs it.
 
 ---
 
@@ -80,7 +110,15 @@ VizPsyche/
 - **Shadows & Environment** — Shadow mapping, cubemaps, skyboxes
 - **Physically Based Rendering** — Cook-Torrance, image-based lighting
 - **Post-Processing** — HDR, bloom, color grading
-- **Render Architecture** — Material system, scene renderer, light management
+- **Render Architecture** — Material system, scene renderer, light management, three render paths
+
+### From a Renderer to an Engine
+- **Entities and Components** — Objects made of small parts
+- **Projects and Assets** — Folders, settings, shared assets, hot reload
+- **Scenes as Files** — Component registry, saving, loading, prefabs
+- **Running a Game** — Time, fixed steps, input actions, systems
+- **Game Logic** — Behaviours, messages, coroutines, a game as a library
+- **Tools** — Debug drawing, GPU timing, tests
 
 ---
 
@@ -117,6 +155,17 @@ Most chapters also have a list of **common issues** with their solutions, and a 
 
 **Build and test after every chapter.** Don't skip ahead—each chapter builds on the previous.
 
+Commit your code with Git after each chapter. If something breaks later, you can compare it with a state that worked.
+
+### Exercises
+
+From Chapter 42b on, most chapters end with exercises. They start from the limits of the chapter: something that our solution leaves out, and that you can add with what you know by then. Exercises for the earlier chapters are in **Appendix A**.
+
+There are no solutions in the book. Each exercise of a chapter says how you can check your result, by looking, by measuring or with a test.
+
+> [!IMPORTANT]
+> Do the exercises on a Git branch of their own. The next chapter starts from the code of the book, and its changes may not fit to a file that you have changed.
+
 ### For Those Reading to Understand
 
 Browse the documentation and reference it when modifying the existing codebase. Use **Appendix A** as a quick lookup for class structures and file locations.
@@ -142,7 +191,9 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part XI** (Ch 36–42c) | PBR, image-based lighting, bloom, color grading, materials, cut-out and double-sided surfaces |
 | **Part XII** (Ch 43–50) | Scene renderer, any number of point lights, depth and normal prepass, Forward+ light culling, deferred rendering, ambient occlusion, screen-space reflections, GPU timing |
 | **Part XIII** (Ch 51–53) | Entities with components instead of a list of objects, also for lights and the camera, connected as parent and child |
-| **Part XIV** (from Ch 54) | A debug and a release build, log file, names in RenderDoc, first tests, projects in folders of their own, settings and quality levels |
+| **Part XIV** (Ch 54–57) | A debug and a release build, first tests, projects in folders of their own, settings and quality levels, shared assets, hot reload |
+| **Part XIV** (Ch 58–60b) | An inspector made from a list of components, a computed sky with day and night, scenes and prefabs as files |
+| **Part XIV** (Ch 61–66e) | Debug lines, frustum culling, game time and fixed steps, input actions, an engine that runs and draws scenes, game logic in a library that reloads |
 
 ### Architecture Evolution after Part VIII
 
@@ -279,12 +330,34 @@ Part XIII: Entity-Component System
 └── Ch 53: Systems Architecture
 
 Part XIV: Engine Infrastructure
-├── Ch 54: Debug and Release Builds
-├── Ch 55: Projects and Paths
-├── Ch 55b: Settings and Quality Levels
-├── Ch 56: Asset Manager
-├── Ch 56b: Shared Materials
-└── Ch 57: Hot Reload
+├── Programs and assets
+│   ├── Ch 54: Debug and Release Builds
+│   ├── Ch 55: Projects and Paths
+│   ├── Ch 55b: Settings and Quality Levels
+│   ├── Ch 56: Asset Manager
+│   ├── Ch 56b: Shared Materials
+│   └── Ch 57: Hot Reload
+├── Scenes as files
+│   ├── Ch 58: Component Registry
+│   ├── Ch 58b: Environment
+│   ├── Ch 58c: Sky and Atmosphere
+│   ├── Ch 58d: Day and Night
+│   ├── Ch 59: Scene Files
+│   ├── Ch 60: Prefabs
+│   └── Ch 60b: Editing Prefabs
+└── Running a game
+    ├── Ch 61: Debug Drawing
+    ├── Ch 62: Bounds and Frustum Culling
+    ├── Ch 63: Time
+    ├── Ch 63b: Fixed Time Step
+    ├── Ch 64: Input Actions
+    ├── Ch 65: Scene Runtime
+    ├── Ch 65b: The Engine Draws
+    ├── Ch 66: Behaviours
+    ├── Ch 66b: Messages
+    ├── Ch 66c: Timers and Coroutines
+    ├── Ch 66d: The Game as a Library
+    └── Ch 66e: Reloading the Game
 
 Appendices
 └── A: Code Reference

@@ -2255,6 +2255,13 @@ This is also the end of Part XII. The renderer has three paths, two screen-space
 
 ---
 
+## Exercises
+
+1. **Where do the lines cross?** Compare Forward with Forward+, and write down the time of the pass **Lighting** for 0, 16, 64, 256 and 1024 small lights. From which number on is Forward+ faster on your GPU? Do it again with a smaller window, and explain the difference.
+2. **The bad frames.** An average hides a single slow frame. Let `GPUTimer` also keep the longest time of each pass since the last update, and show it in a column of its own. *Check:* in a quiet scene, both columns are close. Then move the camera quickly, and see which pass jumps.
+
+---
+
 ## What's Next
 
 Look at `SceneObject`. It has a mesh, a transform, eight fields for its material, and a number for instancing. An invisible trigger or a light would carry all of that with it, and every new feature adds another field to every object.

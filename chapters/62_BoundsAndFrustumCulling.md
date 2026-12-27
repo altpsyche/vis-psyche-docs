@@ -1649,6 +1649,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Too small to see.** Leave out objects that cover less than two pixels. The box, the distance and the angle of the camera are enough for an estimate. *Check:* the picture must not change where you can see it. Count the objects that you save in a scene with many small ones. Then think about shadows: may you use the same test for the sun?
+2. **The instanced cubes.** Put one box around the whole group when its matrices are made, and test this box. *Check:* look away from the cubes, and watch the times on the GPU. What happens if you see a single cube at the edge?
+
+---
+
 ## What's Next
 
 Do you remember the slider? When the frame took 46 ms, everything that moves still had the right speed, because we multiply by `deltaTime`. But what happens if one frame takes a whole second, because you moved the window? The sphere jumps. And how do we pause?

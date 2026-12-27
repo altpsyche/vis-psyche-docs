@@ -1235,6 +1235,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A component that ends.** Write `Lifetime` with a number of seconds, and a system that counts down and removes the entity at 0. You must not destroy anything in the middle of a loop that you still need. *Check:* add it to the selected object. When the object disappears, the panel must not show old data, and nothing may crash.
+2. **Is it faster now?** Create 100000 entities in a registry of their own, with a `SceneObject` and a `Spin` each. Measure with `std::chrono` how long it takes to add up `Speed` of all `Spin`, and then one number of all `SceneObject`. Use a release build. *Check:* the results of both loops must be printed, or the compiler removes the loops. Explain the difference with the sizes of the two components.
+
+---
+
 ## What's Next
 
 The new storage is ready, but its largest component is still the old `SceneObject`: transform, mesh, material and instancing in one struct. The camera and the lights are not in the scene at all.

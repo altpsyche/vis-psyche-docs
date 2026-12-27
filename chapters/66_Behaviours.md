@@ -1637,6 +1637,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **An elevator.** Write a behaviour for a platform that moves between two heights when the camera is near and somebody presses **F**. Register its fields, and make a prefab of it. *Check:* load the scene while the platform is up. Switch the behaviour off halfway, and on again. Put three copies into the street.
+2. **Only the nearest one.** Two barriers next to you both open. Change `Barrier`, so that only the nearest one reacts. *Check:* put two of them side by side. Then describe what your solution costs with a hundred barriers, and who should answer this question instead.
+
+---
+
 ## What's Next
 
 The barrier looks at the key itself. But in a real game, there is a switch on the wall. If the switch calls the barrier, it has to know what a barrier is. The next switch turns on a lamp, so it has to know lamps too.

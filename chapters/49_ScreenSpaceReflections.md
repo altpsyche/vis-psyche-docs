@@ -1128,6 +1128,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **See the work.** Count the steps in `Trace()`, and show the number as a color instead of the reflection: dark for few steps, bright for many. *Check:* find out which parts of the picture are the most expensive. Are these the parts with the best reflections?
+2. **Sharp near, soft far.** Our blur is the same at every distance. Store the length of the ray together with the reflection, and choose a sharper level of the mipmaps where the ray is short. Think about where you can store it, because all four channels of the texture are in use. *Check:* on a rough floor, the mirror image of an object is sharp where the two touch, and gets softer with the height.
+
+---
+
 ## What's Next
 
 You now have three render paths that give the same picture, and two effects that run in each of them. Which path should you use, and how do you find out?

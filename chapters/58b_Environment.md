@@ -2069,6 +2069,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **A place for an environment.** Give `Environment` a radius. With 0 it is everywhere, as now. With another value it counts only while the camera is within this distance of its `Transform`. *Check:* place a dark environment around the pyramid and fly into it. Decide which one wins if the camera is in two of them.
+2. **From day to evening.** Let exposure, bloom and saturation change slowly over two seconds when another environment becomes active. The sky itself may still jump. *Check:* switch back in the middle of the change. The values must turn around where they are, without a jump.
+
+---
+
 ## What's Next
 
 A photo of a sky has one sun, in one place, at one time of day. If we turn our directional light, the sun in the photo stays where it is.

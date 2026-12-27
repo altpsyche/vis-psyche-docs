@@ -1,6 +1,6 @@
 # VizPsyche Book
 
-Documentation for the VizPsyche 3D rendering engine - a hands-on guide to building a graphics engine from scratch.
+The book of the VizPsyche engine - a hands-on guide to building a 3D game engine from scratch.
 
 ## Reading the Book
 

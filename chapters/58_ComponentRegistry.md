@@ -1689,6 +1689,13 @@ At this point, your engine has:
 
 ---
 
+## Exercises
+
+1. **Ranges that count.** A file with `"NearPlane": 0` breaks the picture. Move numbers into the range of their field when they are loaded, and log a warning. A range where both ends are 0 has no limits. *Check:* write a test with a value that is too small, one that is too large, and one without limits.
+2. **New name, old files.** Let a field have a former name that is used if the current one is missing in the file. *Check:* write a test: rename a field, and load a text with the old name. The value arrives. The next text that you write has only the new name.
+
+---
+
 ## What's Next
 
 An entity can become a text. A scene is more than its entities: it also has a sky, and colors that somebody chose for it. These are still values in the renderer and in the Sandbox.
