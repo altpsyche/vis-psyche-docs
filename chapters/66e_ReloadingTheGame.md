@@ -1178,8 +1178,6 @@ At this point, your engine has:
 
 **A check that sees the headers**, so that a game does not run with an engine whose headers are different.
 
-This is also the end of **Part XIV**. When it began, the scene was made in C++ code, and each change needed a new program. Now a scene is a file with entities, prefabs, materials and a sky. The engine loads it, runs it and draws it. The logic of the game is in behaviours that send messages and wait for each other, in a library of its own. And shaders, textures, materials, prefabs, keys and now the code itself can change while you look at them.
-
 ---
 
 ## Exercises
@@ -1191,11 +1189,11 @@ This is also the end of **Part XIV**. When it began, the scene was made in C++ c
 
 ## What's Next
 
-You still write scenes in a text editor. To move the duck, you guess three numbers. Everything that a real editor needs is there, except the editor.
+There is a lot in the engine now. But every part of it was tried alone, in a scene that was made for it, and MyGame is still a duck that jumps. An engine is proven by a game.
 
-**Part XV: Editor** builds it. **Chapter 67: Editor Architecture** starts with a program with docked panels, and a play mode: the game runs on a copy of the scene, and when you stop it, your scene is as you left it. A copy like this could also keep the state of the game when there is a new build.
+**Chapter 66f: A Tiny Complete Game** makes one, with a goal, a way to lose, two levels and an end. The duck has to cross a street of toy cars. The engine does not change, and everything that is missing goes on a list.
 
-> **Next:** Chapter 67: Editor Architecture *(planned)*
+> **Next:** [Chapter 66f: A Tiny Complete Game](66f_ATinyCompleteGame.md)
 
 > **Previous:** [Chapter 66d: The Game as a Library](66d_TheGameAsALibrary.md)
 

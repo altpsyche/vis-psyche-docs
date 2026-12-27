@@ -193,7 +193,7 @@ Browse the documentation and reference it when modifying the existing codebase. 
 | **Part XIII** (Ch 51–53) | Entities with components instead of a list of objects, also for lights and the camera, connected as parent and child |
 | **Part XIV** (Ch 54–57) | A debug and a release build, first tests, projects in folders of their own, settings and quality levels, shared assets, hot reload |
 | **Part XIV** (Ch 58–60b) | An inspector made from a list of components, a computed sky with day and night, scenes and prefabs as files |
-| **Part XIV** (Ch 61–66e) | Debug lines, frustum culling, game time and fixed steps, input actions, an engine that runs and draws scenes, game logic in a library that reloads |
+| **Part XIV** (Ch 61–66g) | Debug lines, frustum culling, game time and fixed steps, input actions, an engine that runs and draws scenes, game logic in a library that reloads, and a tiny complete game |
 
 ### Architecture Evolution after Part VIII
 
@@ -357,7 +357,9 @@ Part XIV: Engine Infrastructure
     ├── Ch 66b: Messages
     ├── Ch 66c: Timers and Coroutines
     ├── Ch 66d: The Game as a Library
-    └── Ch 66e: Reloading the Game
+    ├── Ch 66e: Reloading the Game
+    ├── Ch 66f: A Tiny Complete Game
+    └── Ch 66g: Bringing It to Life
 
 Appendices
 └── A: Code Reference

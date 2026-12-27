@@ -123,6 +123,25 @@ PANELS_CPP = """
 """
 
 
+# Presses the keys of a picture: "90:W 120:Space". Each one is down for four frames. The scene counts from frame 1
+KEYS_CPP = """
+        {
+            static int frame = 0;
+            frame++;
+            const char* keys = std::getenv("CAPTURE_KEYS");
+            std::istringstream list(keys ? keys : "");
+            for (std::string entry; list >> entry; )
+            {
+                const std::string name = entry.substr(entry.find(':') + 1);
+                const int key = name == "Space" ? GLFW_KEY_SPACE : name == "Escape" ? GLFW_KEY_ESCAPE : name[0];
+                const int first = std::atoi(entry.c_str());
+                if (frame == first || frame == first + 4)
+                    _glfwInputKey(m_Window, key, 0, frame == first ? GLFW_PRESS : GLFW_RELEASE, 0);
+            }
+        }
+"""
+
+
 class Copy:
     """Text changes to the reader's tree. Each one must fit, or the tool stops."""
 
@@ -198,6 +217,10 @@ def add_capture_code(tree, state, shots):
                'namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n'
                + CAPTURE_CPP.replace("@FRAME@", str(FRAME)))
     copy.before(WINDOW, "glfwSwapBuffers(m_Window);", "CaptureFrame(m_Window);\n        ")
+    if any(shot.keys for shot in shots):  # an inner function of GLFW, which sends a key to the window
+        copy.after(WINDOW, '#include "GLFWManager.h"\n', "#include <sstream>\n"
+                   'extern "C" void _glfwInputKey(GLFWwindow* window, int key, int scancode, int action, int mods);\n')
+        copy.after(WINDOW, "glfwPollEvents();", KEYS_CPP)
     if any(shot.rebuild for shot in shots):  # since Chapter 66e, a new build of the game loads the scene again
         copy.after(ENGINE, '#include "Engine.h"\n', "namespace VizEngine { void CaptureAgain(); }\n")
         copy.before(ENGINE, "m_App->OnSceneLoaded(", "CaptureAgain();\n\t\t")
@@ -303,6 +326,8 @@ def prepare(shot, command, target):
         env["CAPTURE_FRAME"] = str(shot.frame)
     if shot.step != 1.0 / 60.0:
         env["CAPTURE_STEP"] = repr(shot.step)
+    if shot.keys:
+        env["CAPTURE_KEYS"] = shot.keys
     if shot.seconds:
         env["CAPTURE_SECONDS"] = str(shot.seconds)
     return env
@@ -364,10 +389,11 @@ def save(shot, raw, target):
     with Image.open(raw) as image:
         picture = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)  # OpenGL starts at the bottom
     raw.unlink()
-    if not shot.texture and picture.size != (WIDTH, HEIGHT):
+    width, height = shot.state.size
+    if not shot.texture and picture.size != (width, height):
         raise SystemExit(f"error: {shot.name} is {picture.width}x{picture.height}, "
-                         f"not {WIDTH}x{HEIGHT}. Is the display scaled?")
-    x, y, w, h = shot.crop or (0, 0, min(WIDTH, picture.width), min(HEIGHT, picture.height))
+                         f"not {width}x{height}. Is the display scaled?")
+    x, y, w, h = shot.crop or (0, 0, min(width, picture.width), min(height, picture.height))
     picture.crop((x, y, x + w, y + h)).save(target, optimize=True)
     return target.stat().st_size / 1024
 

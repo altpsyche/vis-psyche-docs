@@ -41,7 +41,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 66e, the engine contains:
+At the end of Chapter 66g, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -119,7 +119,7 @@ At the end of Chapter 66e, the engine contains:
 |-------|-------|-------|----------|--------|
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
-| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66e | Complete
+| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66g | Complete
 | 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (Not Started)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
@@ -239,7 +239,7 @@ Scenes as files (Ch 58 to 60b):
 | 60 | Prefabs | A branch of the scene as a file, copies that are links, computed IDs, own values at the root, Duplicate and Unpack, missing prefabs | Complete
 | 60b | Editing Prefabs | Copies in the open scene follow the file at once, entities are updated in place, Apply, Apply Root Values and Revert, prefabs inside prefabs | Complete
 
-Running a game (Ch 61 to 66e):
+Running a game (Ch 61 to 66g):
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
@@ -255,6 +255,8 @@ Running a game (Ch 61 to 66e):
 | 66c | Timers and Coroutines | A story over time inside a behaviour: timers, and a function that waits in the middle for seconds, a frame, a step, a condition or another function. It stands still while the behaviour is off, and ends with it. The barrier closes by itself | Complete
 | 66d | The Game as a Library | A game without `main()`, one player program that starts any game, safe unloading, MyGame as the example | Complete
 | 66e | Reloading the Game | The player loads a new library while it runs, and starts the scene again: a stamp file from the build, copies, back to the old version after an exception, a hash of the headers, a new renderer at the same address | Complete
+| 66f | A Tiny Complete Game | MyGame as a game: a duck crosses a street of toy cars in a living room. Cells, a hit as a message, the rules as one coroutine, two levels as files, a list of what the engine lacks. No change in the engine | Complete
+| 66g | Bringing It to Life | Movement that does not touch the rules: squash and stretch, ducklings, shadows of a plant outside of the window, headlights, a flame, a camera that follows and shakes | Complete
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
@@ -371,6 +373,7 @@ Running a game (Ch 61 to 66e):
 - **Ch 78**: ends with release 0.5.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 75**: a trigger calls `Messages::Send(scene, receiver, message, sender)` (Ch 66b). The message is a struct with data, so it has no name for the inspector. The entity that has entered is a field of it, or the sender. Jolt reports contacts from its own threads, and `Send()` works only on the main thread, so they wait in a list until the step is over. An entity in the list can be gone by then, `Send()` accepts that and returns 0. A message goes to one entity only, so a trigger at a child does not reach the behaviour at the root by itself.
+- **Ch 75**: MyGame tests its cars against the duck by hand, with boxes that were measured (Ch 66f). Physics can replace this test. The message `Hit` stays.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
@@ -378,10 +381,13 @@ Running a game (Ch 61 to 66e):
 - **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`. `ShadowPass::ComputeLightSpaceMatrix()` is public since Ch 62, and the list of shadow casters follows it.
 - **Ch 83**: instanced objects are always drawn (Ch 62), because their matrices are only on the GPU.
 - **Ch 84**: the box of a mesh is made once from its vertices (Ch 62). An animated mesh leaves it, so it needs a box of its own.
+- **Ch 80**: the headlights of MyGame are point lights in front of the cars (Ch 66g). Real cones are a good example.
+- **Ch 83**: the plant in Ch 66g has 125 leaves and stems that are drawn one by one, and costs 1.3 ms. It is a good test for instances in a scene file.
 - **Ch 83**: the matrices of `Instances` are not in a scene file, because so far code makes them (Ch 59). Instances that somebody places must be saved.
 - **Ch 83b**: the list `Materials` in a scene file or a prefab file has the format of the `.material` files (Ch 59), so it changes with it.
 - **Ch 83b**: the format of the `.material` files (Ch 56b) changes, and the material controls of the Sandbox, still written by hand after Ch 58, go away. `DrawField()` can show the parameters.
 - **Ch 83 and 83b**: games use this shader format, and 1.0 fixes it. It should already declare parameters in blocks with fixed bindings, because Vulkan has no loose uniforms. Then only the inside of the engine changes in Ch 99.
+- **Ch 86**: MyGame shows its text as an overlay of ImGui, with one size in one corner (Ch 66f).
 - **Ch 86**: the player cannot choose keys yet (Ch 64). A page for that needs a second file in the folder of the user, on top of `assets/input.json`. A menu needs a group of actions of its own, and has to work with the gamepad.
 
 **Deliverable**: Complete engine with physics, animation, game UI and audio, all of it usable in the editor.
@@ -505,7 +511,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
-| XIV | Engine Infrastructure | 54–66e | Complete |
+| XIV | Engine Infrastructure | 54–66g | Complete |
 | XV | Editor | 67–73c | Planned |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
@@ -515,7 +521,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 68b, 71b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 

@@ -84,6 +84,8 @@ chapters:
   - chapters/66c_TimersAndCoroutines.md
   - chapters/66d_TheGameAsALibrary.md
   - chapters/66e_ReloadingTheGame.md
+  - chapters/66f_ATinyCompleteGame.md
+  - chapters/66g_BringingItToLife.md
 
 appendices:
   - chapters/A_Reference.md

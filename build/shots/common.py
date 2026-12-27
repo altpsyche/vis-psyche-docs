@@ -24,6 +24,7 @@ class State:
     changes: tuple = ()  # temporary changes: (path, old text, new text)
     setup: str = ""     # C++ that runs before every frame, for all pictures of this state
     build_type: str = "Debug"
+    size: tuple = (WIDTH, HEIGHT)  # of the window, only with a project. Set it in `changes` too
     project: str = ""   # take the pictures from this project beside the repository, such as "MyGame"
 
 
@@ -47,6 +48,7 @@ class Shot:
     step: float = 1.0 / 60.0  # length of a frame in seconds
     rebuild: tuple = ()  # (path in the project, old text, new text): change it and build while the program of the
     # picture before this one still runs. `frame` counts from the last time that a scene was loaded (Chapter 66e)
+    keys: str = ""      # keys that are pressed, such as "90:W 120:Space": at frame 90, for four frames each
     crop: tuple = ()    # keep only this part of the window: (x, y, width, height)
 
 

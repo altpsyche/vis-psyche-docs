@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 66e, VizPsyche has:
+As of Chapter 66g, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -35,6 +35,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
+- MyGame — a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
@@ -1032,6 +1033,8 @@ ctest --test-dir build --output-on-failure
 | Timers, coroutines, promise and handle, functions that wait for each other, cleaning up with a destructor | [66c Timers and Coroutines](66c_TimersAndCoroutines.md) |
 | Shared libraries while the program runs, exported functions, a player for any game, unloading without a trace | [66d The Game as a Library](66d_TheGameAsALibrary.md) |
 | New code in a running program, when a build is complete, copies of a library, hash of the headers, going back to the old version | [66e Reloading the Game](66e_ReloadingTheGame.md) |
+| Rules of a game in one place, cells, a hit, starting again from the file, levels without code, light for a room, what the engine lacks | [66f A Tiny Complete Game](66f_ATinyCompleteGame.md) |
+| Squash and stretch, two waves, looks that do not touch the rules, shadows of things outside the picture, a camera that follows | [66g Bringing It to Life](66g_BringingItToLife.md) |
 
 ---
 

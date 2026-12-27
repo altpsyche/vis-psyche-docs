@@ -15,7 +15,7 @@ What it understands:
   **Replace `Function()` in `path`:**               the block replaces one function
   **Delete these functions from `path`:**           followed by a bullet list
   In the `LIST` section (X subsection), add:        a CMake file list
-  bash blocks                                       mv, cp, rm, git submodule add, curl
+  bash blocks                                       mv, cp, rm, sed -i 's|a|b|', git submodule add, curl
 
 A path such as `../MyGame/src/MyGame.cpp` is outside the reader's repository (Chapter 55).
 It is written to <out>/chNN-outside/MyGame, and that project is built after the engine.
@@ -72,6 +72,10 @@ DOWNLOADS = {
            "60": ("modular_factory_facade", "modular_urban_apartments_facade"),
            "65": ("cobblestone_floor_04", "concrete_pavement", "street_lamp_01", "utility_box_01"),
        }.items()},
+    # The game beside the repository has the same decoration, in a folder of its own
+    "66f": [(f"../MyGame/assets/polyhaven/{name}", f"Sandbox/assets/polyhaven/{name}") for name in
+            ("herringbone_parquet", "quatrefoil_jacquard_fabric", "book_encyclopedia_set_01", "chess_set",
+             "baseball_01", "vintage_oil_lamp")],
 }
 
 # Without these files the program still works, so a computer that does not have them can check the book
@@ -85,6 +89,7 @@ NOT_BUILDABLE = {
 # Where the files of a GitHub repository are in the engine's working tree.
 OFFLINE_REPOS = {
     "vis-psyche": "",
+    "vis-psyche-docs": "VizEngine/docs/vis-psyche-docs",
     "glTF-Sample-Assets": "Sandbox/assets/gltf-samples",
 }
 
@@ -578,6 +583,11 @@ class Replay:
                 # A missing path is fine: the chapters say which folders only Windows has
                 for key in [k for k in self.tree if k == path or k.startswith(path + "/")]:
                     del self.tree[key]
+        elif words[:2] == ["sed", "-i"] and len(words) == 4 and isinstance(self.tree.get(words[3]), str):
+            _, old, new, _ = words[2].split("|")  # only s|text|text|, without patterns
+            text = self.tree[words[3]]
+            self.put(words[3], text.replace(old, new).split("\n"))
+            self.report(at, words[3], "exact" if old in text else "failed")
         elif words[:3] == ["git", "submodule", "add"] and len(rest) >= 4:
             self.submodule(at, rest[-2], rest[-1])
         elif words[:2] == ["git", "-C"] and len(words) > 4 and words[3] == "checkout":
@@ -588,7 +598,8 @@ class Replay:
             path = words[words.index("-o") + 1]
             if github and github[1] in OFFLINE_REPOS:
                 # The copy on this computer is one version of the files, so all links must name the same one
-                if OFFLINE_REPOS[github[1]]:
+                ours = github[1].startswith("vis-psyche")
+                if not ours:
                     first = self.versions.setdefault(github[1], github[2])
                     if first != github[2]:
                         self.report(at, path, "worked around", f"{github[1]}: this link uses "
@@ -598,7 +609,8 @@ class Replay:
                 for part in braces[1].split(",") if braces else [""]:
                     source = github[3].replace(braces[0], part) if braces else github[3]
                     # A commit of our own repository: a later chapter has changed this text file
-                    old = self.git("show", f"{github[2]}:{source}") if not OFFLINE_REPOS[github[1]] and \
+                    old = self.git("-C", str(self.engine / OFFLINE_REPOS[github[1]]), "show",
+                                   f"{github[2]}:{source}") if ours and \
                         re.fullmatch(r"[0-9a-f]{40}", github[2]) else ""
                     if old:
                         self.put(path.replace("#1", part), old.split("\n"))

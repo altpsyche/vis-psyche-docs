@@ -120,6 +120,8 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 66c: Timers and Coroutines](66c_TimersAndCoroutines.md)
 - [Chapter 66d: The Game as a Library](66d_TheGameAsALibrary.md)
 - [Chapter 66e: Reloading the Game](66e_ReloadingTheGame.md)
+- [Chapter 66f: A Tiny Complete Game](66f_ATinyCompleteGame.md)
+- [Chapter 66g: Bringing It to Life](66g_BringingItToLife.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

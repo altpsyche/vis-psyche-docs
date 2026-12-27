@@ -117,6 +117,7 @@ vis-psyche-docs/
 │   ├── 01_EnvironmentSetup.md
 │   └── ...
 ├── images/                # Screenshots (PNG)
+├── files/                 # Scene and prefab files that the reader downloads for MyGame
 ├── build/                 # Build system
 │   ├── build.py           # Main build script
 │   ├── replay.py          # Rebuilds the reader's code from the chapters
