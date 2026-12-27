@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 66d, VizPsyche has:
+As of Chapter 66e, VizPsyche has:
 
 ![The finished scene with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -17,7 +17,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
 - Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b); skies (Ch58b)
-- Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57); input actions too (Ch64)
+- Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57); input actions too (Ch64), and the game after a new build (Ch66e)
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
@@ -33,13 +33,13 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Behaviours — game logic for a single entity: a component with functions for the start, each frame, each fixed step, on and off, and the end; can remove itself safely (Ch66)
 - Messages — one entity tells another one what has happened, and its behaviours decide what that means; a name for the inspector and files (Ch66b)
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
-- Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d)
+- Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), and the library of a game (Ch66d)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -145,7 +145,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
 | `Application.h` | Base class with lifecycle methods |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e) |
 | `Log.h` | Logging macros and assertions, log file (Ch54) |
 
 ### Core
@@ -179,7 +179,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
 | `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c) |
-| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d) |
+| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
@@ -343,7 +343,9 @@ VizEngine (namespace)
 │   └── LoadWantedScene(), SwitchBehaviours() [Ch66], RunSystems(), Update(), Clear() — by the Engine
 │
 ├── GameLibrary [Ch66d]
-│   ├── Load(file) → false if it is missing, does not fit, or has thrown. Nothing of it is left then
+│   ├── GameLibrary(runtime, letGo) — letGo runs in each unloading, for what others keep of the game [Ch66e]
+│   ├── Load(file, copies) → false if it is missing, does not fit, or has thrown. Nothing of it is left then
+│   ├── ReloadChanged() → true if a new build has replaced the game, by the Engine [Ch66e]
 │   ├── Unload() → the scene is empty afterwards
 │   └── IsLoaded()
 │
@@ -755,7 +757,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | GameClock | Engine | value (Ch63) | New at each `Run()` |
 | InputActions | Engine | value (Ch64) | Until the program ends |
 | Scene, systems | SceneRuntime, owned by Engine | value (Ch65) | Emptied before the application goes. The scene also at each switch |
-| Library of the game | GameLibrary, owned by Engine | a handle of the system (Ch66d) | From before the first scene until after `OnDestroy()` |
+| Library of the game | GameLibrary, owned by Engine | a handle of the system (Ch66d) | From before the first scene until after `OnDestroy()`, or until there is a new build (Ch66e) |
 | ShadowPass | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DepthNormalPrepass | SceneRenderer | `unique_ptr` (its depth texture is shared with the HDR framebuffer) | Until SceneRenderer destroyed |
 | SSAOEffect | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
@@ -764,7 +766,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | DebugLinePass | SceneRenderer | `unique_ptr` (Ch61) | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
 | LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
-| SceneRenderer | Engine | `unique_ptr` (Ch65b), before that the application | Until the program ends, before the library of the game goes (Ch66d) |
+| SceneRenderer | Engine | `unique_ptr` (Ch65b), before that the application | Until the program ends, before the library of the game goes (Ch66d). New contents at the same address when the game is loaded again (Ch66e) |
 | Skybox | SceneRenderer | `unique_ptr` (Ch58b) | Until SceneRenderer destroyed |
 | SkyAtmosphere | SceneRenderer | `unique_ptr` (Ch58c) | Until SceneRenderer destroyed |
 | Sky | Assets, Environment component | `shared_ptr` (Ch58b) | Until nobody uses it and `RemoveUnused()` runs |
@@ -897,6 +899,9 @@ VERTEX Shader Error:
 | The linker finds no `main` | The program does not include `VizEngine/EntryPoint.h` (Ch66d) |
 | A game does not load | The log says why: a missing function, no `VP_GAME()`, or another build (Ch66d) |
 | A crash when a game ends | Something from its library is still in use outside of the scene (Ch66d) |
+| A new build of the game has no effect | The scene file has a value for this field, or only a `.cpp` file of the engine has changed (Ch66e) |
+| `There is no complete game` | The stamp file is missing: the build is running, has failed, or the library was copied without it (Ch66e) |
+| `The engine has changed` | A header of the engine is different. Start the program again (Ch66e) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53). Since Ch65, the engine does it, but only for its own scene |
 | Crash only in the release build | A mistake that an assertion reports in the debug build (Ch54) |
@@ -1026,6 +1031,7 @@ ctest --test-dir build --output-on-failure
 | Messages, sender and receiver, circles, functions as template arguments, names in files | [66b Messages](66b_Messages.md) |
 | Timers, coroutines, promise and handle, functions that wait for each other, cleaning up with a destructor | [66c Timers and Coroutines](66c_TimersAndCoroutines.md) |
 | Shared libraries while the program runs, exported functions, a player for any game, unloading without a trace | [66d The Game as a Library](66d_TheGameAsALibrary.md) |
+| New code in a running program, when a build is complete, copies of a library, hash of the headers, going back to the old version | [66e Reloading the Game](66e_ReloadingTheGame.md) |
 
 ---
 

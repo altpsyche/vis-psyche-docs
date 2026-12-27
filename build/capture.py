@@ -19,14 +19,16 @@ temporary change if the chapter has no such state. Say so in the caption then.
 Use None as the View where the reader has no camera.
 """
 import argparse
-import json
 import importlib
+import itertools
+import json
 import math
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -50,6 +52,7 @@ def load_shots(chapters):
 CAPTURE_CPP = """
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace VizEngine
@@ -57,11 +60,15 @@ namespace VizEngine
     static unsigned int s_CaptureTexture = 0;
     void CaptureTexture(unsigned int id) { s_CaptureTexture = id; }
 
+    // For a picture after a rebuild: a loaded scene starts to count again
+    static int frame = 0;
+    static bool saved = false;
+    void CaptureAgain() { frame = 0; saved = false; }
+
     // Runs before every buffer swap. Saves one frame as a PPM file, then closes the window.
     static void CaptureFrame(GLFWwindow* window)
     {
-        static int frame = 0;
-        static bool saved = false;
+        static int left = std::getenv("CAPTURE_COUNT") ? std::atoi(std::getenv("CAPTURE_COUNT")) : 1;
         const char* path = std::getenv("CAPTURE_FILE");
         const char* seconds = std::getenv("CAPTURE_SECONDS");
         const char* wanted = std::getenv("CAPTURE_FRAME");
@@ -88,13 +95,15 @@ namespace VizEngine
             glReadBuffer(GL_BACK);
             glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
         }
-        if (FILE* file = std::fopen(path, "wb"))
+        const std::string part = std::string(path) + ".part";  // Under its name, the file is complete
+        if (FILE* file = std::fopen(part.c_str(), "wb"))
         {
             std::fprintf(file, "P6 %d %d 255\\n", width, height);
             std::fwrite(pixels.data(), 1, pixels.size(), file);
             std::fclose(file);
+            std::rename(part.c_str(), path);
         }
-        glfwSetWindowShouldClose(window, GLFW_TRUE);
+        if (--left == 0) glfwSetWindowShouldClose(window, GLFW_TRUE);
     }
 }
 """
@@ -189,6 +198,9 @@ def add_capture_code(tree, state, shots):
                'namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n'
                + CAPTURE_CPP.replace("@FRAME@", str(FRAME)))
     copy.before(WINDOW, "glfwSwapBuffers(m_Window);", "CaptureFrame(m_Window);\n        ")
+    if any(shot.rebuild for shot in shots):  # since Chapter 66e, a new build of the game loads the scene again
+        copy.after(ENGINE, '#include "Engine.h"\n', "namespace VizEngine { void CaptureAgain(); }\n")
+        copy.before(ENGINE, "m_App->OnSceneLoaded(", "CaptureAgain();\n\t\t")
     if GUI in tree:
         copy.after(GUI, '#include "UIManager.h"\n', "#include <cstdlib>\n#include <string>\n")
         copy.after(GUI, "ImGui::Render();", PANELS_CPP)
@@ -267,8 +279,8 @@ def readers_tree(state, engine):
     return book.tree
 
 
-def take(shot, command, target):
-    """Run the program for one picture. Returns the size of the PNG file in KB."""
+def prepare(shot, command, target):
+    """The user folder and the environment for one picture. Returns the environment."""
     program = command[0]
     ini = "".join(f"[Window][{name}]\nPos={x},{y}\nSize={w},{h}\nCollapsed=0\n\n"
                   for name, (x, y, w, h) in
@@ -293,12 +305,62 @@ def take(shot, command, target):
         env["CAPTURE_STEP"] = repr(shot.step)
     if shot.seconds:
         env["CAPTURE_SECONDS"] = str(shot.seconds)
+    return env
+
+
+def take(shot, command, target):
+    """Run the program for one picture. Returns the size of the PNG file in KB."""
+    program, env, raw = command[0], prepare(shot, command, target), target.with_suffix(".ppm")
     result = subprocess.run([str(part) for part in command], cwd=program.parent, env=env, timeout=60,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
     target.with_suffix(".log").write_text(result.stdout, encoding="utf-8")
     if result.returncode or not raw.exists():
         raise SystemExit(f"error: no picture, see {target.with_suffix('.log')}")
+    return save(shot, raw, target)
+
+
+def take_with_rebuilds(shots, command, folder):
+    """Several pictures from one program. It keeps running while the game is changed and built between them."""
+    program, env = command[0], prepare(shots[0], command, folder / f"{shots[0].name}.png")
+    raw, log = Path(env["CAPTURE_FILE"]), folder / f"{shots[0].name}.log"
+    env["CAPTURE_COUNT"] = str(len(shots))
+    project = program.parents[2]  # <project>/build/bin/Player
+    build = ["cmake", "--build", str(project / "build"), "--target", project.name]
+    before = {}  # the files as they were
+    sizes = []
+    with open(log, "w", encoding="utf-8") as out:
+        running = subprocess.Popen([str(part) for part in command], cwd=program.parent, env=env,
+                                   stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            for shot in shots:
+                if shot.rebuild:
+                    path, old, new = shot.rebuild
+                    text = (project / path).read_text(encoding="utf-8")
+                    before.setdefault(path, text)
+                    if text.count(old) != 1:
+                        raise SystemExit(f"error: found {text.count(old)} times, not once, in {path}: {old}")
+                    (project / path).write_text(text.replace(old, new), encoding="utf-8")
+                    subprocess.run(build, check=True, stdout=subprocess.DEVNULL)
+                end = time.monotonic() + 60
+                while not raw.exists():
+                    if running.poll() is not None or time.monotonic() > end:
+                        raise SystemExit(f"error: no picture {shot.name}, see {log}")
+                    time.sleep(0.05)
+                sizes.append(save(shot, raw, folder / f"{shot.name}.png"))
+            if running.wait(timeout=60):
+                raise SystemExit(f"error: the program has failed, see {log}")
+        finally:
+            running.kill()
+            for path, text in before.items():
+                (project / path).write_text(text, encoding="utf-8")
+            if before:
+                subprocess.run(build, check=True, stdout=subprocess.DEVNULL)
+    return sizes
+
+
+def save(shot, raw, target):
+    """Turn the saved frame into a PNG file. Returns its size in KB."""
     with Image.open(raw) as image:
         picture = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)  # OpenGL starts at the bottom
     raw.unlink()
@@ -353,7 +415,9 @@ def main():
     only = args.only.split(",") if args.only else []
     shots = load_shots(chapters)
     missing = set(chapters) - {replay.chapter_id(s.name.split("-")[0]) for s in shots}
-    shots = [s for s in shots if not only or s.name in only]
+    # A picture after a rebuild needs the running program of the one before it
+    shots = [s for i, s in enumerate(shots) if not only or any(n.name in only for n in [s, *itertools.takewhile(
+        lambda n: n.rebuild, shots[i + 1:])])]
     unknown = (set(only) - {s.name for s in shots}) | missing
     if unknown or not shots:
         parser.error("no picture for: " + ", ".join(sorted(unknown) or ["this selection"]))
@@ -384,10 +448,15 @@ def main():
     for number, state in states:
         chosen = [s for s in shots if s.state == state and s.name.split("-")[0] == number]
         command = build_program(number, state, chosen, out, args.engine.resolve(), args.jobs)
-        for shot in chosen:
-            size = take(shot, command, pictures / f"{shot.name}.png")
-            print(f"  {pictures / shot.name}.png  {size:.0f} KB"
-                  + (f"  larger than {MAX_KB} KB" if size > MAX_KB else ""))
+        while chosen:
+            series = [chosen.pop(0)]
+            while chosen and chosen[0].rebuild:
+                series.append(chosen.pop(0))
+            sizes = (take_with_rebuilds(series, command, pictures) if len(series) > 1
+                     else [take(series[0], command, pictures / f"{series[0].name}.png")])
+            for shot, size in zip(series, sizes):
+                print(f"  {pictures / shot.name}.png  {size:.0f} KB"
+                      + (f"  larger than {MAX_KB} KB" if size > MAX_KB else ""))
     return 0
 
 

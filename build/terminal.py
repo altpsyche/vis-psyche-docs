@@ -418,6 +418,29 @@ def ch66d_usage(desk, project):
     terminal.save("66d-usage")
 
 
+def ch66e_log(desk, project):
+    outside = replay.outside(project) / "MyGame"  # where it was built. The sandbox sees it there too
+    paths = outside / "build/bin/MyGame.paths.json"
+    text = paths.read_text(encoding="utf-8")
+    paths.write_text(text.replace(str(outside), str(READER.with_name("MyGame")))  # the log prints them
+                     .replace(str(project), str(READER)), encoding="utf-8")
+    game = outside / "src/MyGame.cpp"
+    code = game.read_text(encoding="utf-8")
+    terminal = Terminal(desk, 112, 40, READER.with_name("MyGame"))
+    terminal.type("./build/bin/Player build/bin/MyGame.paths.json")
+    window = desk.find("My Game")
+    time.sleep(3)
+    game.write_text(code.replace("float Height = 0.5f;", "float Height = 1.0f;"), encoding="utf-8")
+    subprocess.run(["cmake", "--build", str(outside / "build"), "--target", "MyGame"], check=True)
+    time.sleep(2)
+    terminal.save("66e-log", first="There is a new version", last="Loaded 5 entities")
+    game.write_text(code, encoding="utf-8")
+    paths.write_text(text, encoding="utf-8")
+    window.send_event(desk.close_message(window))
+    desk.display.sync()
+    terminal.wait()
+
+
 # Pictures, chapter of the code (or a State, for a heading inside of it), temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -465,6 +488,7 @@ SESSIONS = [
 """),), ch58_json),
     (["66d-crash"], State("66d", "## Step 6"), (), ch66d_crash),
     (["66d-usage"], "66d", (), ch66d_usage),
+    (["66e-log"], "66e", (), ch66e_log),
 ]
 
 
@@ -602,7 +626,9 @@ def main():
         for path, old, new in changes:
             Copy(tree).change(path, old, new)
         # Debuggers and tests print where the code is. Show the reader's folder, not ours
-        os.environ["CXXFLAGS"] = f"-ffile-prefix-map={folder}={READER}"
+        # Only the tests of Chapter 54 print __FILE__. A test of Chapter 66e opens this file, so there it stays
+        kind = "file" if chapter == "54" else "debug"
+        os.environ["CXXFLAGS"] = f"-f{kind}-prefix-map={folder}={READER}"
         project = Path("/home/reader") / PROJECT
         number = int(re.match(r"\d+", chapter)[0])
         if number < 10:
@@ -624,6 +650,8 @@ def main():
             for other in sorted(replay.outside(project).glob("*")):  # projects beside the repository
                 (home / PROJECT).with_name(other.name).mkdir(exist_ok=True)
                 binds += ("--bind", str(other), str(READER.with_name(other.name)))
+        if chapter == "66e":  # the game is built in there, and CMake looks for the libraries behind our links
+            binds += ("--ro-bind", str(engine / "VizEngine"), str(engine / "VizEngine"))
         open_desktop(names, home, out, project, engine, binds=binds)
         for name in names:
             size = (out / "images" / f"{name}.png").stat().st_size / 1024

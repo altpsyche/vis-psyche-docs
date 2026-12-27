@@ -45,6 +45,8 @@ class Shot:
     seconds: float = 0.0  # run at least this long, with the real time step: the GPU times (Chapter 50) are averages
     frame: int = FRAME  # save this frame. With `step`, it says how much time has passed
     step: float = 1.0 / 60.0  # length of a frame in seconds
+    rebuild: tuple = ()  # (path in the project, old text, new text): change it and build while the program of the
+    # picture before this one still runs. `frame` counts from the last time that a scene was loaded (Chapter 66e)
     crop: tuple = ()    # keep only this part of the window: (x, y, width, height)
 
 

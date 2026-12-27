@@ -32,7 +32,7 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 Each release is for Windows and Linux. Before it goes out:
 
-- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is the game library (Ch 66d): its parts for Windows are written by the documentation, and nobody has compiled or run them yet.
+- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is the game library (Ch 66d, 66e): its parts for Windows are written by the documentation, and nobody has compiled or run them yet.
 - A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
 
 Between releases, a build with `clang-cl` that runs in Wine can find many Windows errors on Linux. It does not replace MSVC or real Windows drivers. This way is not tried yet.
@@ -41,7 +41,7 @@ Between releases, a build with `clang-cl` that runs in Wine can find many Window
 
 ## Current State
 
-At the end of Chapter 66d, the engine contains:
+At the end of Chapter 66e, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -50,8 +50,8 @@ At the end of Chapter 66d, the engine contains:
 | **Renderer** | SceneRenderer, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, and the library of a game (doctest, CTest) |
-| **Player** | A program of its own that starts any game library. MyGame of the reader is one, the Sandbox is still a program |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, and its replacement by a new build (doctest, CTest) |
+| **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. MyGame of the reader is one, the Sandbox is still a program |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -119,7 +119,7 @@ At the end of Chapter 66d, the engine contains:
 |-------|-------|-------|----------|--------|
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
-| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66e | (In Progress)
+| 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66e | Complete
 | 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73c | (Not Started)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
@@ -242,21 +242,13 @@ At the end of Chapter 66d, the engine contains:
 | 66b | Messages | One behaviour says what has happened, another one decides what it means. A message arrives at once, starts its receiver if it has to, and stops in a circle. Names for messages in the inspector, a switch for the barrier and for a lamp | Complete
 | 66c | Timers and Coroutines | A story over time inside a behaviour: timers, and a function that waits in the middle for seconds, a frame, a step, a condition or another function. It stands still while the behaviour is off, and ends with it. The barrier closes by itself | Complete
 | 66d | The Game as a Library | A game without `main()`, one player program that starts any game, safe unloading, MyGame as the example | Complete
-| 66e | Reloading the Game | The player loads a new library while it runs, and starts the scene again. A check that game and engine still fit | Planned
+| 66e | Reloading the Game | The player loads a new library while it runs, and starts the scene again: a stamp file from the build, copies, back to the old version after an exception, a hash of the headers, a new renderer at the same address | Complete
 
 > **Why This Order?** IDs and the component registry come before scene files, because a file can only refer to things that have a name that lasts. The inspector and undo of the editor use the same registry. Time, input and the scene runtime come before behaviours and physics, which run inside them.
 
 > **Why a Sky Here?** A scene file should contain everything that a scene looks like, so the environment becomes a component before Ch 59. The two chapters after it use the same component for a sky that is calculated.
 
 > **Left out on purpose**: a cache for compiled shaders, because Ch 99 brings one for SPIR-V. A job system for the world transforms, because 10000 entities need less than a millisecond (Ch 53).
-
-**What the planned chapters still need**
-
-- **Ch 66e**: Windows locks a loaded library, so the engine loads a copy with a name of its own.
-- **Ch 66e**: the renderer lives on during a reload. It keeps the maps of the last sky and every shader that the game has given to it. Ch 66d destroys it before the library goes, but only at the end of the program.
-- **Ch 66e**: the text that game and engine compare (Ch 66d) contains the version of the engine, the compiler, and Debug or Release. It does not see a changed header. A hash of the headers has to join it.
-- **Ch 66e**: `GameLibrary::Load()` unloads the old game before it opens the new one. For a reload, the new one has to be opened and checked first.
-- **Ch 66e**: a library that is only half written can end the program while it is loaded, and its size and time do not tell when it is complete. The build writes a small file after it, and `FileWatch` (Ch 57) looks at that one.
 
 **Deliverable**: Engine that runs scenes from files, with game logic in a library of its own.
 
@@ -285,15 +277,20 @@ At the end of Chapter 66d, the engine contains:
 - **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
 - **Ch 67**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Either the engine exports ImGui, or the UI of the editor belongs to the engine library. ImGuizmo goes to the same side.
 - **Ch 67**: `capture.py` starts the Sandbox, or a project outside the repository, with the player if the project is a library (Ch 66d). It needs a way to take pictures of the editor.
-- **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66d). It uses `GameLibrary` for it, not a second way, and it can keep the state when a new one is loaded (Ch 66e). `Unload()` empties the scene, so the copy has to be made before. An editor must not keep components, meshes or materials of the game outside of the scene. Its own components and systems have to be registered before the game is loaded, because everything behind them goes with it.
+- **Ch 67**: play mode needs the copy function of the component registry (Ch 58), the scene runtime (Ch 65) and the game code as a library (Ch 66d). It uses `GameLibrary` for it, not a second way, and it can keep the state when a new one is loaded. `Unload()` empties the scene, so the copy has to be made before. An editor must not keep components, meshes or materials of the game outside of the scene. Its own components and systems have to be registered before the game is loaded, because everything behind them goes with it.
+- **Ch 67**: after a new build of the game, `Engine::Run()` loads the scene from its file again (Ch 66e). In an editor, that would throw away every change that is not saved. So the copy of the scene has to be written before `ReloadChanged()` unloads the old game, and read afterwards. `ReloadChanged()` does not say beforehand that it will unload.
+- **Ch 67**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
 - **Ch 67**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 67**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
 - **Ch 68**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
 - **Ch 68**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code with `GameLibrary` (Ch 66d) has to share one engine library with it, built with the same compiler and the same settings. The engine refuses a library that says something else.
+- **Ch 68**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
 - **Ch 68b**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
+- **Ch 68b**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
 - **Ch 68b**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
 - **Ch 68b**: `replay.py` never runs `cmake --install`.
 - **Ch 73b**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. A game cannot choose the size or the icon of its window yet, and an exported game should start without an argument, from a paths file with the name of the player.
+- **Ch 73b**: with `HotReload`, a game without its stamp file `<library>.stamp` does not start, and the library is copied to the folder of the user (Ch 66e). An exported game needs neither, so its player sets `HotReload` to `false`. Then shaders and textures are not watched either.
 - **Ch 73b**: the export follows scenes, prefabs, materials and textures, because `gltf-samples` alone has 1.4 GB. Assets that only C++ code names need a list in the project file.
 - **Ch 73b**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
 - **Ch 73b**: the Duck has a license of its own (SCEA) and should be replaced. Damask and marble need credits (CC BY 4.0). A file lists the licenses of all assets and libraries.
@@ -496,7 +493,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XI | Physically Based Rendering | 36–42c | Complete |
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
-| XIV | Engine Infrastructure | 54–66e | In Progress |
+| XIV | Engine Infrastructure | 54–66e | Complete |
 | XV | Editor | 67–73c | Planned |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |

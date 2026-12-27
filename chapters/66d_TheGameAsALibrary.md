@@ -1558,7 +1558,7 @@ The engine can load a library and get rid of it again. Until now, it does each o
 
 **Chapter 66e: Reloading the Game** does that: change the code, build it, and see it in the player that is still open.
 
-> **Next:** Chapter 66e: Reloading the Game *(planned)*
+> **Next:** [Chapter 66e: Reloading the Game](66e_ReloadingTheGame.md)
 
 > **Previous:** [Chapter 66c: Timers and Coroutines](66c_TimersAndCoroutines.md)
 
