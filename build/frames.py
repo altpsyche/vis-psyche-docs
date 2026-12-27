@@ -117,7 +117,7 @@ def main():
     for name in only:
         (out / "images" / f"{name}.png").unlink(missing_ok=True)
         shot = shots[FRAMES[name][0]]
-        program = build_program(name.split("-")[0], shot.state, [shot], out, engine, args.jobs)
+        program = build_program(name.split("-")[0], shot.state, [shot], out, engine, args.jobs)[0]
         open_desktop([name], home, out, program, engine, "frames.py",
                      ("--ro-bind", str(renderdoc), "/home/renderdoc"))
         size = (out / "images" / f"{name}.png").stat().st_size / 1024

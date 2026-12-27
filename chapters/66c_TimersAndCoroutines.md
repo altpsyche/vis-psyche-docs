@@ -1496,7 +1496,7 @@ The barrier, the switch and the lamp are game logic. But they are inside of the 
 
 **Chapter 66d: The Game as a Library** takes the game out of the program.
 
-> **Next:** Chapter 66d: The Game as a Library *(planned)*
+> **Next:** [Chapter 66d: The Game as a Library](66d_TheGameAsALibrary.md)
 
 > **Previous:** [Chapter 66b: Messages](66b_Messages.md)
 

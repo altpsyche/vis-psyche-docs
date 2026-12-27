@@ -82,6 +82,7 @@ chapters:
   - chapters/66_Behaviours.md
   - chapters/66b_Messages.md
   - chapters/66c_TimersAndCoroutines.md
+  - chapters/66d_TheGameAsALibrary.md
 
 appendices:
   - chapters/A_Reference.md

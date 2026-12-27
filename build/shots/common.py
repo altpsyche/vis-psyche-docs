@@ -12,6 +12,7 @@ WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
 WINDOW_HEADER = "VizEngine/src/VizEngine/OpenGL/GLFWManager.h"
 GUI = "VizEngine/src/VizEngine/GUI/UIManager.cpp"
 ENGINE = "VizEngine/src/VizEngine/Engine.cpp"
+PLAYER = "Player/src/Player.cpp"                         # starts a game that is a library (Chapter 66d)
 LIT_SHADER = "VizEngine/src/resources/shaders/defaultlit.shader"
 
 

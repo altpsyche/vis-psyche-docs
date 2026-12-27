@@ -112,6 +112,7 @@ A step-by-step guide to building a 3D rendering engine from scratch using C++ an
 - [Chapter 66: Behaviours](66_Behaviours.md)
 - [Chapter 66b: Messages](66b_Messages.md)
 - [Chapter 66c: Timers and Coroutines](66c_TimersAndCoroutines.md)
+- [Chapter 66d: The Game as a Library](66d_TheGameAsALibrary.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

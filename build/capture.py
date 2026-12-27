@@ -267,14 +267,15 @@ def readers_tree(state, engine):
     return book.tree
 
 
-def take(shot, program, target):
+def take(shot, command, target):
     """Run the program for one picture. Returns the size of the PNG file in KB."""
+    program = command[0]
     ini = "".join(f"[Window][{name}]\nPos={x},{y}\nSize={w},{h}\nCollapsed=0\n\n"
                   for name, (x, y, w, h) in
                   ((name, place) for name, place in shot.panels.items() if place))
     # An empty user folder, or the program would change the panels and settings of whoever runs this
     data = target.parent.parent / "data" / shot.name
-    paths = program.with_name(program.name + ".paths.json")
+    paths = command[1] if len(command) > 1 else program.with_name(program.name + ".paths.json")
     if paths.exists():  # since Chapter 55
         project = json.loads(Path(json.loads(paths.read_text(encoding="utf-8"))["project"]).read_text(encoding="utf-8"))
         user = data / "VizPsyche" / project["name"]
@@ -292,7 +293,7 @@ def take(shot, program, target):
         env["CAPTURE_STEP"] = repr(shot.step)
     if shot.seconds:
         env["CAPTURE_SECONDS"] = str(shot.seconds)
-    result = subprocess.run([str(program)], cwd=program.parent, env=env, timeout=60,
+    result = subprocess.run([str(part) for part in command], cwd=program.parent, env=env, timeout=60,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
     target.with_suffix(".log").write_text(result.stdout, encoding="utf-8")
@@ -310,7 +311,8 @@ def take(shot, program, target):
 
 
 def build_program(number, state, shots, out, engine, jobs):
-    """Build the reader's program with the settings of these pictures. Returns its path."""
+    """Build the reader's program with the settings of these pictures. Returns its path, and for a game
+    that is a library the player and the paths file of the game."""
     tree = readers_tree(state, engine)
     add_capture_code(tree, state, shots)
     book = replay.Replay(engine)
@@ -323,8 +325,11 @@ def build_program(number, state, shots, out, engine, jobs):
     if result != "ok":
         raise SystemExit(f"error: Chapter {state.chapter} does not build, see {log}")
     if state.project:
-        return replay.outside(folder) / state.project / "build/bin" / state.project
-    return folder / "build" / "bin" / ("HelloTriangle" if MAIN in tree else "Sandbox")
+        program = replay.outside(folder) / state.project / "build/bin" / state.project
+        paths = program.with_name(f"{state.project}.paths.json")
+        is_library = json.loads(paths.read_text(encoding="utf-8")).get("library")  # since Chapter 66d
+        return [program.with_name("Player"), paths] if is_library else [program]
+    return [folder / "build" / "bin" / ("HelloTriangle" if MAIN in tree else "Sandbox")]
 
 
 def main():
@@ -378,9 +383,9 @@ def main():
     states = dict.fromkeys((s.name.split("-")[0], s.state) for s in shots)
     for number, state in states:
         chosen = [s for s in shots if s.state == state and s.name.split("-")[0] == number]
-        program = build_program(number, state, chosen, out, args.engine.resolve(), args.jobs)
+        command = build_program(number, state, chosen, out, args.engine.resolve(), args.jobs)
         for shot in chosen:
-            size = take(shot, program, pictures / f"{shot.name}.png")
+            size = take(shot, command, pictures / f"{shot.name}.png")
             print(f"  {pictures / shot.name}.png  {size:.0f} KB"
                   + (f"  larger than {MAX_KB} KB" if size > MAX_KB else ""))
     return 0

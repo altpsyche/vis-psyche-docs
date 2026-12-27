@@ -404,7 +404,21 @@ def ch58_json(desk, project):
     terminal.save("58-json")
 
 
-# Pictures, chapter of the code, temporary changes, function
+def ch66d_crash(desk, project):
+    terminal = Terminal(desk, 112, 20, READER.with_name("MyGame"))
+    for _ in range(2):  # the first run fills the shader cache of the driver, with many lines in the log
+        run_and_close(desk, terminal, "./build/bin/Player build/bin/MyGame.paths.json", "My Game")
+    terminal.run("echo $?")
+    terminal.save("66d-crash", first="SceneRenderer created")
+
+
+def ch66d_usage(desk, project):
+    terminal = Terminal(desk, 112, 30, READER)
+    terminal.run("./build/bin/Player", "./build/bin/Player build/bin/WrongGame.paths.json | grep -A2 error")
+    terminal.save("66d-usage")
+
+
+# Pictures, chapter of the code (or a State, for a heading inside of it), temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
     (["03-submodules", "03-folders"], "3", (), ch03),
@@ -449,6 +463,8 @@ SESSIONS = [
 """, """(pyramidEntity).Surface = GetMaterial("damask");
 		VP_INFO("\\n{}", VizEngine::ToJson(registry, pyramidEntity));
 """),), ch58_json),
+    (["66d-crash"], State("66d", "## Step 6"), (), ch66d_crash),
+    (["66d-usage"], "66d", (), ch66d_usage),
 ]
 
 
@@ -560,7 +576,8 @@ def main():
     if args.list:
         for names, chapter, changes, _ in SESSIONS:
             for name in names:
-                print(f"{name:28} Chapter {chapter}" + (", with a temporary change" if changes else ""))
+                place = f"{chapter.chapter}, before {chapter.until}" if isinstance(chapter, State) else chapter
+                print(f"{name:28} Chapter {place}" + (", with a temporary change" if changes else ""))
         return 0
     engine = (args.engine or replay.BOOK.parents[2]).resolve()
     out = replay.prepare_output(args.out, [engine, replay.BOOK])
@@ -578,18 +595,21 @@ def main():
             continue
         for name in names:
             (out / "images" / f"{name}.png").unlink(missing_ok=True)
-        tree = readers_tree(State(chapter), engine)
+        state = chapter if isinstance(chapter, State) else State(chapter)
+        chapter = state.chapter
+        folder = out / (f"ch{chapter}" + ("-inside" if state.until else ""))
+        tree = readers_tree(state, engine)
         for path, old, new in changes:
             Copy(tree).change(path, old, new)
         # Debuggers and tests print where the code is. Show the reader's folder, not ours
-        os.environ["CXXFLAGS"] = f"-ffile-prefix-map={out / f'ch{chapter}'}={READER}"
+        os.environ["CXXFLAGS"] = f"-ffile-prefix-map={folder}={READER}"
         project = Path("/home/reader") / PROJECT
         number = int(re.match(r"\d+", chapter)[0])
         if number < 10:
             write_project(home / PROJECT, tree, engine)
         else:  # the commands show no path here, so a plain build will do
             home.mkdir(exist_ok=True)
-            project = out / f"ch{chapter}"
+            project = folder
             if chapter != "18":  # that picture shows only a file
                 book = replay.Replay(engine)
                 book.tree = tree
