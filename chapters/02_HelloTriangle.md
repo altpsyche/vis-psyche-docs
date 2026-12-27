@@ -5,7 +5,7 @@
 Get pixels on screen as fast as possible. This chapter creates a minimal OpenGL program—a single source file that renders a colored triangle.
 
 > [!NOTE]
-> This chapter intentionally uses "bad" practices (everything in one file, no abstractions) to get something working immediately. We'll refactor into proper architecture starting Chapter 3.
+> This chapter intentionally uses "bad" practices (everything in one file, no abstractions) to get something working immediately. The next chapters turn it into a proper project.
 
 ---
 
@@ -17,7 +17,7 @@ A window displaying a pink triangle on a dark background. When you press Escape,
 
 - Instant gratification motivates learning
 - Proves your environment works
-- Introduces OpenGL concepts we'll abstract later
+- Shows the plain OpenGL calls before we hide any of them
 
 ---
 
@@ -424,7 +424,7 @@ Look at the colors. We gave a color only to the three corners, and the GPU blend
 | `glVertexAttribPointer()` | Describe vertex data layout |
 | `glDrawArrays()` | Tell GPU to render triangles |
 
-We'll explain these in depth in later chapters. For now, celebrate—you've rendered your first pixels!
+You do not have to understand all of them yet. For now, celebrate—you've rendered your first pixels!
 
 ---
 

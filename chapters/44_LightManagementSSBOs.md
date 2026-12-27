@@ -615,7 +615,6 @@ Replace the four raw pointer light fields with a single `LightManager*`. A forwa
  #pragma once
 ...
  	class Skybox;
- 	class FullscreenQuad;
 -	struct DirectionalLight;
 +	class LightManager;
 
@@ -926,7 +925,7 @@ The shader change is the most visible part of this chapter. The fixed uniform ar
 
 At 10 units, a point light is about 20 times brighter than before. With the old intensity of 30, the four lights would drown the sun and its shadows. We lower the intensity to 3 in the next step. That is still about twice as bright as before at this distance, so the lights stay visible.
 
-Neither formula ever reaches zero. Forward+ rendering in **Chapter 46** needs a distance at which a light stops, and it will add one.
+Neither formula ever reaches zero. A light still reaches the whole scene, even where nobody can see it.
 
 ---
 

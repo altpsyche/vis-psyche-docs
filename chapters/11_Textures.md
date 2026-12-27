@@ -277,7 +277,7 @@ shader.SetInt("u_Texture2", 1);
 
 ## Step 8: Add a Texture File
 
-The Khronos Group publishes a collection of free [sample models](https://github.com/KhronosGroup/glTF-Sample-Assets) for testing renderers. We load whole models from it in Part VI. Until then, we borrow their textures. The first one is a wicker weave. Download it from the folder of your project:
+The Khronos Group publishes a collection of free [sample models](https://github.com/KhronosGroup/glTF-Sample-Assets) for testing renderers. We borrow the textures of these models. The first one is a wicker weave. Download it from the folder of your project:
 
 ```bash
 # Windows (PowerShell)
@@ -290,7 +290,7 @@ curl -L --create-dirs -o VizEngine/assets/gltf-samples/Models/ClearcoatWicker/gl
 `--create-dirs` makes the folders that do not exist yet. The long number in the address is a fixed version of the collection. It is the version that our Sandbox and all pictures in this book use.
 
 > [!NOTE]
-> Later chapters use more files from this collection, and show the command each time. You can instead add the whole repository as a submodule now, at the same path. Then you already have every file, but it is a very large download:
+> When a chapter needs another file from this collection, it shows the command. You can instead add the whole repository as a submodule now, at the same path. Then you already have every file, but it is a very large download:
 >
 > `git submodule add https://github.com/KhronosGroup/glTF-Sample-Assets.git VizEngine/assets/gltf-samples`
 >

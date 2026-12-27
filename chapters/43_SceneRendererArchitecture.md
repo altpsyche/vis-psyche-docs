@@ -2,7 +2,7 @@
 
 # Chapter 43: Scene Renderer Architecture
 
-Extract the monolithic render pipeline from SandboxApp into a composable SceneRenderer with swappable render paths, preparing for Forward+, Deferred, and screen-space effects.
+Move the render pipeline out of SandboxApp into the engine: a `SceneRenderer` that runs the passes in order, and a class for each of them.
 
 ---
 
@@ -43,12 +43,12 @@ class Sandbox : public VizEngine::Application
 The helpers keep `OnRender()` readable, but they belong to the Sandbox. A second application would have to copy them all.
 
 **Consequences**:
-- **Can't swap rendering strategies**: Want to try Deferred shading? Rewrite everything.
-- **Code duplication**: Forward+, Deferred, and Forward all need shadow passes and post-processing.
-- **Scaling problems**: Adding SSAO, SSR, or depth prepass means more helpers and members in one giant class.
+- **Nothing can be reused**: The shadows, the sky and the post-processing would work for any scene, but they are locked into this one.
+- **No part can change alone**: The code that lights an object sits between code for shadows, outlines and bloom, and shares its members with all of them.
+- **It only grows**: Each new pass means more helpers and members in one giant class.
 - **Testing difficulty**: Can't test individual passes in isolation.
 
-**The solution**: A **SceneRenderer** orchestrator with a **Strategy Pattern** for swappable render paths:
+**The solution**: A **SceneRenderer** orchestrator that runs the passes, with a **Strategy Pattern** for the part that draws the objects:
 
 ```cpp
 // Before: the application runs every pass itself (about 140 lines)
@@ -78,14 +78,14 @@ By the end of this chapter, you'll have:
 | Feature | Description |
 |---------|-------------|
 | **SceneRenderer** | Central orchestrator composing all rendering passes |
-| **RenderPath** | Abstract base class for swappable rendering strategies |
+| **RenderPath** | Abstract base class: how the objects are drawn and lit |
 | **ForwardRenderPath** | Concrete forward rendering path (refactored from SandboxApp) |
 | **ShadowPass** | Extracted shadow map generation with its own FBO and shaders |
 | **PostProcessPipeline** | Composes Bloom + Tone Mapping + Color Grading |
 | **RenderPassData** | Shared data structures for the multi-pass pipeline |
 | **Reduced SandboxApp** | From ~1550 lines to ~1230 lines (scene setup, UI and the offscreen preview) |
 
-**Architectural Impact**: This chapter establishes the rendering architecture for all of Part XII. Every future rendering technique (Forward+, Deferred, SSAO, SSR) plugs into this framework as either a new `RenderPath` or a new pass in the `SceneRenderer` pipeline.
+**Architectural Impact**: The engine can now draw a complete frame. An application describes the scene and calls one function.
 
 ---
 
@@ -105,13 +105,13 @@ flowchart TD
     post --> screen["Screen"]
 ```
 
-`SceneRenderer` calls these steps in every frame. Only the two `RenderPath` steps depend on the active path. This chapter writes the first path, `ForwardRenderPath`. **Chapter 46** and **Chapter 47** add two more.
+`SceneRenderer` calls these steps in every frame. Only the two `RenderPath` steps depend on the active path. We write one path, `ForwardRenderPath`. It does what the Sandbox did: it calculates all the lights for each object while it draws it. The interface keeps this choice in one place, and the other steps do not depend on it.
 
 **Frame execution order**:
 1. Shadow pass (shared across all paths)
-2. Opaque objects (polymorphic dispatch)
+2. Opaque objects (render path)
 3. Skybox
-4. Transparent objects (polymorphic dispatch)
+4. Transparent objects (render path)
 5. Stencil outlines
 6. Post-processing (Bloom → Tone Mapping → Color Grading)
 
@@ -158,7 +158,6 @@ namespace VizEngine
 	class Shader;
 	class PBRMaterial;
 	class Skybox;
-	class FullscreenQuad;
 	struct DirectionalLight;
 
 	/**
@@ -169,26 +168,6 @@ namespace VizEngine
 		std::shared_ptr<Texture> ShadowMap;
 		glm::mat4 LightSpaceMatrix = glm::mat4(1.0f);
 		bool Valid = false;
-	};
-
-	/**
-	 * Output from the depth/normal prepass (used by Forward+ and screen-space effects).
-	 */
-	struct PrepassOutput
-	{
-		std::shared_ptr<Texture> DepthTexture;
-		std::shared_ptr<Texture> NormalTexture;
-		bool Valid = false;
-	};
-
-	/**
-	 * Render path type enumeration for runtime switching.
-	 */
-	enum class RenderPathType
-	{
-		Forward,
-		ForwardPlus,
-		Deferred
 	};
 
 	/**
@@ -204,7 +183,6 @@ namespace VizEngine
 
 		// Shared resources
 		ShadowData Shadow;
-		PrepassOutput* Prepass = nullptr;
 
 		// Target framebuffer for HDR output
 		std::shared_ptr<Framebuffer> TargetFramebuffer;
@@ -212,7 +190,6 @@ namespace VizEngine
 		// Shared rendering resources
 		std::shared_ptr<PBRMaterial> Material;
 		std::shared_ptr<Shader> InstancedShader;      // For instanced objects (Chapter 35)
-		std::shared_ptr<FullscreenQuad> Quad;
 
 		// IBL resources
 		std::shared_ptr<Texture> IrradianceMap;
@@ -238,7 +215,7 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> `RenderPassData` uses raw pointers for Scene, Camera, and Renderer because these are owned by SandboxApp with lifetimes that outlive any single frame. `shared_ptr` is used for GPU resources (textures, framebuffers) that need reference counting. `PrepassOutput` is a pointer because it's optional—only set when a depth/normal prepass has been run. `InstancedShader` is passed through so render paths can draw instanced objects (see `ForwardRenderPath::RenderInstancedObject`).
+> `RenderPassData` uses raw pointers for Scene, Camera, and Renderer because these are owned by SandboxApp with lifetimes that outlive any single frame. `shared_ptr` is used for GPU resources (textures, framebuffers) that need reference counting. `InstancedShader` is passed through so render paths can draw instanced objects (see `ForwardRenderPath::RenderInstancedObject`).
 
 ---
 
@@ -250,7 +227,7 @@ The abstract base defines the interface that all rendering strategies must imple
 
 ```cpp
 // VizEngine/src/VizEngine/Renderer/RenderPath.h
-// Chapter 43: Abstract base class for rendering strategies (Forward, Forward+, Deferred).
+// Chapter 43: Abstract base class for rendering strategies.
 
 #pragma once
 
@@ -279,15 +256,13 @@ namespace VizEngine
 
 		/**
 		 * Clean up path-specific resources.
-		 * Called when switching away from this path.
+		 * Called before the path is removed.
 		 */
 		virtual void OnDetach() = 0;
 
 		/**
 		 * Execute the main rendering pass (opaque objects).
 		 * For Forward: renders all opaque objects with full lighting.
-		 * For Forward+: dispatches light culling, then renders with per-tile lights.
-		 * For Deferred: fills G-buffer, then runs lighting pass.
 		 * @param data All data needed for rendering (scene, camera, lights, etc.)
 		 */
 		virtual void Execute(const RenderPassData& data) = 0;
@@ -300,20 +275,6 @@ namespace VizEngine
 		virtual void ExecuteTransparent(const RenderPassData& data) = 0;
 
 		/**
-		 * Whether this path requires a depth/normal prepass.
-		 * Forward: false (unless screen-space effects need it)
-		 * Forward+: true (always, for tile-based light culling)
-		 * Deferred: false (G-buffer provides depth/normals)
-		 */
-		virtual bool NeedsDepthPrepass() const = 0;
-
-		/**
-		 * Whether this path provides G-buffer depth (avoiding redundant prepass).
-		 * Only Deferred returns true.
-		 */
-		virtual bool ProvidesGBufferDepth() const { return false; }
-
-		/**
 		 * Handle framebuffer resize.
 		 * @param width New width
 		 * @param height New height
@@ -321,19 +282,9 @@ namespace VizEngine
 		virtual void OnResize(int width, int height) = 0;
 
 		/**
-		 * Render path-specific debug UI (e.g., G-buffer visualization, tile heatmap).
-		 */
-		virtual void OnImGuiDebug() {}
-
-		/**
 		 * Get a human-readable name for this path (for UI display and logging).
 		 */
 		virtual const char* GetName() const = 0;
-
-		/**
-		 * Get the render path type enum.
-		 */
-		virtual RenderPathType GetType() const = 0;
 
 		/**
 		 * Check if the path is properly initialized and ready for rendering.
@@ -349,9 +300,7 @@ namespace VizEngine
 **Design decisions**:
 - `Execute()` receives all data via `RenderPassData`—no back-references to SceneRenderer.
 - `ExecuteTransparent()` is a separate call, because the skybox has to be drawn between the opaque and the transparent objects (**Chapter 33**).
-- `NeedsDepthPrepass()` tells the orchestrator whether to run a depth/normal prepass before this path.
-- `ProvidesGBufferDepth()` lets a path with a G-buffer skip the prepass, because it has the depth already.
-- `OnAttach()`/`OnDetach()` manage path-specific resources when switching at runtime.
+- `OnAttach()` and `OnDetach()` create and free what belongs to the path only. The forward path has nothing of its own, so its versions are almost empty.
 
 ---
 
@@ -607,7 +556,7 @@ namespace VizEngine
 The instanced shader is optional in two ways. If `shadow_depth_instanced.shader` does not load, only the instanced objects lose their shadows. And a caller can pass `drawInstanced = false` when the main pass does not draw instanced objects. Then they must not cast shadows either.
 
 > [!TIP]
-> This pattern — own FBO + textures + shader, expose `Process()` that returns output data — will repeat for DepthNormalPrepass (Chapter 45), SSAOEffect (Chapter 48), and SSREffect (Chapter 49).
+> This pattern — own FBO + textures + shader, expose `Process()` that returns output data — is the one of `Bloom` from **Chapter 40**. It fits every pass that turns some input into a texture.
 
 ---
 
@@ -644,10 +593,8 @@ namespace VizEngine
 		void OnDetach() override;
 		void Execute(const RenderPassData& data) override;
 		void ExecuteTransparent(const RenderPassData& data) override;
-		bool NeedsDepthPrepass() const override { return false; }
 		void OnResize(int width, int height) override;
 		const char* GetName() const override { return "Forward"; }
-		RenderPathType GetType() const override { return RenderPathType::Forward; }
 
 	private:
 		/**
@@ -1276,7 +1223,6 @@ namespace VizEngine
 	class Shader;
 	class Texture;
 	class Framebuffer;
-	class FullscreenQuad;
 	class PBRMaterial;
 	class Skybox;
 	struct DirectionalLight;
@@ -1284,7 +1230,7 @@ namespace VizEngine
 	/**
 	 * SceneRenderer orchestrates the full rendering pipeline:
 	 *   1. Shadow pass (shared)
-	 *   2. Main render path (Forward / Forward+ / Deferred)
+	 *   2. Main render path
 	 *   3. Skybox
 	 *   4. Stencil outlines
 	 *   5. Post-processing (Bloom -> Tone Mapping -> Color Grading)
@@ -1303,22 +1249,12 @@ namespace VizEngine
 		 */
 		void Render(Scene& scene, Camera& camera, Renderer& renderer);
 
-		/**
-		 * Switch the active rendering path at runtime.
-		 */
-		void SetRenderPath(RenderPathType type);
-		RenderPathType GetRenderPathType() const { return m_CurrentPathType; }
 		const char* GetRenderPathName() const;
 
 		/**
 		 * Handle window resize.
 		 */
 		void OnResize(int width, int height);
-
-		/**
-		 * Render path-specific debug UI.
-		 */
-		void OnImGuiDebug();
 
 		// =====================================================================
 		// External resource setters (called by SandboxApp during OnCreate)
@@ -1391,8 +1327,6 @@ namespace VizEngine
 		std::unique_ptr<ShadowPass> m_ShadowPass;
 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
 
-		RenderPathType m_CurrentPathType = RenderPathType::Forward;
-
 		// HDR framebuffer (shared across all paths)
 		std::shared_ptr<Framebuffer> m_HDRFramebuffer;
 		std::shared_ptr<Texture> m_HDRColorTexture;
@@ -1401,7 +1335,6 @@ namespace VizEngine
 
 		// Shared rendering resources (set externally)
 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
-		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
 
 		// IBL
 		std::shared_ptr<Texture> m_IrradianceMap;
@@ -1457,7 +1390,6 @@ namespace VizEngine
 #include "VizEngine/OpenGL/Shader.h"
 #include "VizEngine/OpenGL/Texture.h"
 #include "VizEngine/OpenGL/Framebuffer.h"
-#include "VizEngine/OpenGL/FullscreenQuad.h"
 #include "VizEngine/Core/Scene.h"
 #include "VizEngine/Core/SceneObject.h"
 #include "VizEngine/Core/Camera.h"
@@ -1476,9 +1408,6 @@ namespace VizEngine
 		// Create HDR framebuffer
 		CreateHDRFramebuffer(width, height);
 
-		// Create shared fullscreen quad
-		m_FullscreenQuad = std::make_shared<FullscreenQuad>();
-
 		// Create shadow pass
 		m_ShadowPass = std::make_unique<ShadowPass>(2048);
 
@@ -1488,7 +1417,6 @@ namespace VizEngine
 		// Default to forward rendering
 		m_ActivePath = std::make_unique<ForwardRenderPath>();
 		m_ActivePath->OnAttach(width, height);
-		m_CurrentPathType = RenderPathType::Forward;
 
 		VP_CORE_INFO("SceneRenderer created: {}x{}, path={}", width, height, m_ActivePath->GetName());
 	}
@@ -1529,7 +1457,6 @@ namespace VizEngine
 			passData.TargetFramebuffer = m_HDRFramebuffer;
 			passData.Material = m_PBRMaterial;
 			passData.InstancedShader = m_InstancedShader;
-			passData.Quad = m_FullscreenQuad;
 			passData.IrradianceMap = m_IrradianceMap;
 			passData.PrefilteredMap = m_PrefilteredMap;
 			passData.BRDFLut = m_BRDFLut;
@@ -1586,38 +1513,6 @@ namespace VizEngine
 		renderer.EnableDepthTest();
 	}
 
-	void SceneRenderer::SetRenderPath(RenderPathType type)
-	{
-		if (m_CurrentPathType == type && m_ActivePath)
-			return;
-
-		if (m_ActivePath)
-			m_ActivePath->OnDetach();
-
-		switch (type)
-		{
-		case RenderPathType::Forward:
-			m_ActivePath = std::make_unique<ForwardRenderPath>();
-			break;
-		case RenderPathType::ForwardPlus:
-			// TODO: Chapter 46
-			VP_CORE_WARN("Forward+ not yet implemented, falling back to Forward");
-			m_ActivePath = std::make_unique<ForwardRenderPath>();
-			type = RenderPathType::Forward;
-			break;
-		case RenderPathType::Deferred:
-			// TODO: Chapter 47
-			VP_CORE_WARN("Deferred not yet implemented, falling back to Forward");
-			m_ActivePath = std::make_unique<ForwardRenderPath>();
-			type = RenderPathType::Forward;
-			break;
-		}
-
-		m_ActivePath->OnAttach(m_Width, m_Height);
-		m_CurrentPathType = type;
-		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
-	}
-
 	const char* SceneRenderer::GetRenderPathName() const
 	{
 		return m_ActivePath ? m_ActivePath->GetName() : "None";
@@ -1659,12 +1554,6 @@ namespace VizEngine
 		// Resize post-processing
 		if (m_PostProcess)
 			m_PostProcess->OnResize(width, height);
-	}
-
-	void SceneRenderer::OnImGuiDebug()
-	{
-		if (m_ActivePath)
-			m_ActivePath->OnImGuiDebug();
 	}
 
 	void SceneRenderer::SetIBLMaps(std::shared_ptr<Texture> irradiance,
@@ -1845,7 +1734,7 @@ In the `VIZENGINE_HEADERS` section (Renderer headers subsection), add:
 ```
 
 > [!NOTE]
-> `ForwardRenderPath.h`, `ShadowPass.h`, and `PostProcessPipeline.h` are **not** included in the public API header. Most applications only need `SceneRenderer.h` and `RenderPassData.h` (for the `RenderPathType` enum). Our Sandbox shows the shadow map and the post-processing settings in its UI, so it includes `ShadowPass.h` and `PostProcessPipeline.h` itself.
+> `ForwardRenderPath.h`, `ShadowPass.h`, and `PostProcessPipeline.h` are **not** included in the public API header. Most applications only need `SceneRenderer.h`. Our Sandbox shows the shadow map and the post-processing settings in its UI, so it includes `ShadowPass.h` and `PostProcessPipeline.h` itself.
 
 Build and run now. The program looks the same as after **Chapter 42c**, because the Sandbox does not use any of the new classes yet. If the build fails, the mistake is in the engine code of the steps before, and it is easier to find now than after the next step.
 
@@ -2407,17 +2296,6 @@ One control needs a new idea. The renderer uses the normal map of an object if i
 +				}
 +			}
  		}
-...
- 		uiManager.EndWindow();
-+
-+		// =========================================================================
-+		// Render Path Debug (Chapter 43)
-+		// =========================================================================
-+		if (m_SceneRenderer)
-+		{
-+			m_SceneRenderer->OnImGuiDebug();
-+		}
- 	}
 ```
 
 ### Member Variables
@@ -2561,31 +2439,21 @@ With `GL_DEBUG_OUTPUT_SYNCHRONOUS` enabled, any errors will be caught immediatel
 | Dark/black scene after post-processing | Post-processing clobbers OpenGL texture bindings | Call `material.Bind()` to rebind textures per object |
 | Stencil outlines missing | View/projection not set on shader in stencil pass | Explicitly set `u_View`/`u_Projection` after `Bind()` |
 
-### Runtime Path Switching
-
-Our UI has no control for the render path yet, because there is only one. You can test the fallback with a temporary line at the end of `OnCreate()`:
-
-```cpp
-m_SceneRenderer->SetRenderPath(VizEngine::RenderPathType::Deferred);
-```
-
-The log prints a warning, the engine falls back to Forward, and the scene looks the same. Remove the line again.
-
 ---
 
 ## Best Practices
 
 ### Architecture Patterns
 
-1. **Strategy Pattern for render paths**: New paths plug in by deriving from `RenderPath` and implementing `Execute()` and `ExecuteTransparent()`. `SceneRenderer` only needs a new case in `SetRenderPath()` that creates the path. A path that needs more input gets it through new fields in `RenderPassData`. The other paths stay as they are.
+1. **Strategy Pattern for the render path**: `SceneRenderer` calls `Execute()` and `ExecuteTransparent()`, and does not know how the objects are lit. Only its constructor names `ForwardRenderPath`.
 2. **Data-driven pass communication**: `RenderPassData` is a plain struct—no virtual calls, no back-references. Passes communicate through data, not inheritance.
-3. **Shared resources, separate lifetimes**: The HDR framebuffer is owned by SceneRenderer and shared across paths via `RenderPassData`. Paths don't create or destroy shared resources.
+3. **Shared resources, separate lifetimes**: The HDR framebuffer is owned by SceneRenderer and handed to the path via `RenderPassData`. The path doesn't create or destroy shared resources.
 
 ### Resource Ownership
 
 1. **SceneRenderer owns pipeline infrastructure**: HDR framebuffer, shadow pass, post-processing pipeline, active render path.
 2. **SandboxApp owns scene data**: Meshes, textures, shaders, materials, camera, lights. SceneRenderer receives pointers.
-3. **Render paths own nothing** (for now): ForwardRenderPath has no member state. All data comes through `RenderPassData`. Future paths (Forward+, Deferred) will own path-specific resources (compute shaders, G-buffers).
+3. **ForwardRenderPath owns nothing**: It has no member state. All data comes through `RenderPassData`.
 
 ### Pass Ordering
 
@@ -2595,11 +2463,6 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 4. **Stencil after main render**: Re-renders the selected object to fill the stencil buffer, requiring existing depth.
 5. **Post-processing last**: Reads the completed HDR buffer and outputs to screen.
 6. **Never assume residual state**: Each pass explicitly sets all required GL state and shader uniforms.
-
-### Future-Proofing
-
-1. **`PrepassOutput` is in `RenderPassData` already**: The depth/normal prepass (Chapter 45) plugs in via this field.
-2. **`ProvidesGBufferDepth()`**: Lets Deferred skip a redundant prepass.
 
 ---
 
@@ -2617,16 +2480,6 @@ The log prints a warning, the engine falls back to Forward, and the scene looks 
 
 > The transparency sorting from **Chapter 33** is preserved in `ForwardRenderPath::ExecuteTransparent()`, which sorts transparent objects back-to-front and blends them over the opaque scene and the skybox.
 
-### Forward References
-
-> **Chapter 44: Light Management & SSBOs** introduces Shader Storage Buffer Objects for dynamic light counts. The `LightManager` will replace the raw pointer arrays in `RenderPassData` with SSBO-backed light data.
-
-> **Chapter 45: Depth & Normal Prepass** adds a `DepthNormalPrepass` class (same pattern as ShadowPass and Bloom) that the SceneRenderer calls when `m_ActivePath->NeedsDepthPrepass()` returns true.
-
-> **Chapter 46: Forward+ Rendering** adds `ForwardPlusRenderPath` — a new strategy that plugs into `SetRenderPath(RenderPathType::ForwardPlus)` with compute shader light culling.
-
-> **Chapter 47: Deferred Rendering** adds `DeferredRenderPath` with a G-buffer geometry pass and fullscreen lighting pass.
-
 ---
 
 ## Milestone
@@ -2637,7 +2490,7 @@ At this point, your engine has:
 
 **SceneRenderer orchestrator** that composes shadow, render path, skybox, outlines, and post-processing into a single `Render()` call.
 
-**Strategy Pattern** for swappable render paths via `RenderPath` abstract base class and `ForwardRenderPath` concrete implementation.
+**Strategy Pattern** for drawing the objects: `RenderPath` is the interface, `ForwardRenderPath` the implementation.
 
 **ShadowPass** extracted from SandboxApp with its own FBO, depth texture, and shaders. Returns `ShadowData` struct.
 
@@ -2653,7 +2506,7 @@ At this point, your engine has:
 
 **New file count**: 10 new files (RenderPassData.h, RenderPath.h, ShadowPass.h/cpp, PostProcessPipeline.h/cpp, ForwardRenderPath.h/cpp, SceneRenderer.h/cpp).
 
-This architecture is the foundation for every remaining chapter in Part XII. Each new rendering technique plugs in as either a new `RenderPath` implementation or a new pass in the SceneRenderer pipeline.
+A new pass now has a place: a class of its own, and one more step in `SceneRenderer::Render()`.
 
 ---
 

@@ -524,7 +524,9 @@ Both files lose their `ImGui::Begin()` and `ImGui::End()`. With two paths in one
 
 ```diff
  // VizEngine/src/VizEngine/Renderer/RenderPath.h
- // Chapter 43: Abstract base class for rendering strategies (Forward, Forward+, Deferred).
+ // Chapter 43: Abstract base class for rendering strategies.
+ // Chapter 46: A type for each path, the request for a prepass, and a debug UI.
+ // Chapter 47: A path can bring its own depth.
 +// Chapter 50: OnImGuiDebug() draws into the window of the caller.
  
  #pragma once
@@ -726,6 +728,7 @@ Both new parameters have a default, so a call without them still works.
 
 ```diff
  // Chapter 45: Optional depth/normal prepass before the main render path.
+ // Chapter 46: The render path can be changed while the program runs.
  // Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
  // Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
 +// Chapter 50: Can draw two render paths next to each other, and measures the passes of both.
@@ -854,7 +857,6 @@ The existing functions such as `SetRenderPath()` and `SetEnableSSR()` keep their
 -		// Default to forward rendering
 -		m_ActivePath = std::make_unique<ForwardRenderPath>();
 -		m_ActivePath->OnAttach(width, height);
--		m_CurrentPathType = RenderPathType::Forward;
 +		// Create GPU timer (Chapter 50)
 +		m_Timer = std::make_unique<GPUTimer>();
 +
@@ -1902,7 +1904,7 @@ The next block starts by deleting **OpenGL Essentials**. The four panels after i
 -		}
 -
 -		// =========================================================================
--		// Render Path Debug (Chapter 43), path selection (Chapter 46)
+-		// Render Path Panel (Chapter 46)
 -		// =========================================================================
 -		if (m_SceneRenderer)
 -		{

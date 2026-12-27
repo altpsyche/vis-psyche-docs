@@ -223,16 +223,12 @@ namespace VizEngine
 >
 > Currently, `Application::Run()` contains everything: window creation, OpenGL setup, the game loop, rendering, and cleanup. This is intentional for learning—you see the complete pipeline in one place without jumping between files.
 >
-> **Why this changes later:** As engines grow, mixing infrastructure (window, OpenGL context) with game logic (your code) creates problems:
+> **It has a price.** The infrastructure (window, OpenGL context) and the game logic (your code) are mixed. The larger the program gets, the more this hurts:
 > - Can't reuse the engine for different games
 > - Hard to test pieces independently
 > - Difficult to maintain as complexity grows
 >
-> In a later chapter, we'll refactor to separate concerns:
-> - **Engine** owns the game loop and infrastructure
-> - **Application** provides virtual hooks (`OnCreate`, `OnUpdate`, `OnRender`) that the engine calls
->
-> For now, focus on understanding the complete flow. The current design is correct for this learning stage.
+> Our program is still small, so we keep the simple design until it gets in the way.
 
 ---
 

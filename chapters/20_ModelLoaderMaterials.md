@@ -10,7 +10,7 @@ glTF stores a base color, a roughness, and a texture for each material. Our Blin
 
 ## What glTF gives us at this stage
 
-Every glTF material has a `pbrMetallicRoughness` block. That name will matter in Chapter 36 when we study physically-based rendering. For now, two values from it are immediately useful, together with one texture:
+Every glTF material has a `pbrMetallicRoughness` block. Two values from it are useful for our renderer, together with one texture:
 
 **`baseColorFactor`** — RGBA color multiplied against the base texture. A white `(1, 1, 1, 1)` means the texture is used as-is. A colored factor tints it.
 
@@ -18,7 +18,7 @@ Every glTF material has a `pbrMetallicRoughness` block. That name will matter in
 
 **`baseColorTexture`** — index into the glTF texture array. This is the albedo map our shader samples as `u_MainTex`.
 
-Those three cover everything our renderer can currently use. The rest of glTF's PBR material data — metallic factor, normal maps, occlusion, emissive — becomes relevant as later chapters add the rendering systems that consume them.
+Those three cover everything our renderer can use. A glTF material has more values, but our shader has no input for them, so the loader skips them.
 
 ---
 

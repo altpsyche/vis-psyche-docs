@@ -191,7 +191,7 @@ FragColor = vec4(result, texColor.a * u_ObjectColor.a);
 When `obj.Color.a` is `1.0` (the default), the object is fully opaque. When it is less than `1.0`, the blend stage mixes the fragment with the framebuffer background according to the blend function you configure.
 
 > [!NOTE]
-> **Why no dedicated `u_Alpha` uniform?** We already have alpha in `u_ObjectColor.w`. Adding a separate uniform would be redundant. The vec4 color carries all four channels — the shader just uses all of them.
+> **Why no uniform of its own for alpha?** We already have alpha in `u_ObjectColor.w`. Adding a separate uniform would be redundant. The vec4 color carries all four channels — the shader just uses all of them.
 
 ---
 
@@ -549,7 +549,7 @@ renderer.SetDepthMask(true);
 renderer.DisableBlending();
 ```
 
-Other rendering passes (shadows, stencil outlines, and later post-processing) depend on the default state.
+Other rendering passes (shadows, skybox, stencil outlines) depend on the default state.
 
 ### 5. Sort by Distance, Not Depth
 

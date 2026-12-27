@@ -22,11 +22,11 @@ Until now, we've rendered directly to the **default framebuffer** (the screen). 
 
 | Technique | Why Framebuffers? |
 |-----------|-------------------|
-| **Shadow Mapping** | Render depth from light's perspective to a texture (Chapter 29) |
-| **Post-Processing** | Render scene to texture, apply effects like bloom or blur (Part XI) |
+| **Shadow Mapping** | Render depth from light's perspective to a texture |
+| **Post-Processing** | Render scene to texture, apply effects like bloom or blur |
 | **Portals/Mirrors** | Render scene from different camera to texture |
-| **Deferred Rendering** | Multiple render targets for G-buffer (Part XII) |
-| **Cubemap Rendering** | 6 renders for environment maps (Chapter 30) |
+| **Deferred Rendering** | Multiple render targets, one for each property of the surface |
+| **Cubemap Rendering** | 6 renders, one for each direction |
 
 ---
 
@@ -796,7 +796,7 @@ Finally, add an **F2** toggle in `OnEvent()`. You need it to bring the panel bac
 | Format | Channels | Bits per channel | Use Case |
 |--------|----------|------------------|----------|
 | `GL_RGBA8` | RGBA | 8 | Standard LDR rendering |
-| `GL_RGBA16F` | RGBA | 16 (float) | HDR rendering (Part XI) |
+| `GL_RGBA16F` | RGBA | 16 (float) | HDR rendering |
 | `GL_RGBA32F` | RGBA | 32 (float) | High precision (compute shaders) |
 | `GL_RGB8` | RGB | 8 | No alpha needed |
 | `GL_R32F` | R | 32 (float) | Single-channel data (e.g., distance fields) |
@@ -899,7 +899,7 @@ You have:
 - Displayed rendered texture in ImGui
 - Established foundation for shadow mapping and post-processing
 
-The framebuffer abstraction is the **foundation for all advanced rendering techniques**. In the next chapter, we'll extend our Texture class with configuration methods needed for advanced techniques.
+The scene can now be drawn into a texture. In the next chapter, we'll extend our Texture class with configuration methods needed for advanced techniques.
 
 ---
 

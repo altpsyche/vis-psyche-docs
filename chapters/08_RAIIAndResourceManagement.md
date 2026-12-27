@@ -5,7 +5,7 @@
 OpenGL resources (buffers, shaders, textures) must be explicitly deleted. C++ gives us tools to automate this and prevent leaks.
 
 > [!NOTE]
-> This chapter explains C++ patterns. No new files yet—we'll apply these patterns in Chapters 9-12.
+> This chapter explains C++ patterns. No new files yet. From the next chapter on, every OpenGL object gets a class like this.
 
 ---
 

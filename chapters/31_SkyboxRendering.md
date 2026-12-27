@@ -521,7 +521,7 @@ In `OnEvent()`, add an F4 toggle to the key handler, as for F1-F3:
 | Problem | Cause | Solution |
 |---------|-------|-------------|
 | **Black/white skybox** | HDR not loaded | Use `stbi_loadf()` not `stbi_load()`, check `GL_RGB16F` format |
-| **Bright areas look flat and white** | HDR values above 1.0 are clipped on the screen | This is expected; tone mapping in Chapter 39 will fix this |
+| **Bright areas look flat and white** | HDR values above 1.0 are clipped on the screen | This is expected: the shader writes HDR values, and the window cannot show them |
 | **You can walk up to the skybox** | Translation not removed | Verify `mat4(mat3(u_View))` in shader |
 | **Skybox missing** | Depth function wrong | Use `glDepthFunc(GL_LEQUAL)` during skybox render |
 | **Seams between faces** | No filtering across the edges | Enable `GL_TEXTURE_CUBE_MAP_SEAMLESS` in `Engine::Init` (Chapter 30) |
@@ -546,11 +546,7 @@ In `OnEvent()`, add an F4 toggle to the key handler, as for F1-F3:
 
 ---
 
-## Environment Mapping Preview
-
-While this chapter focuses on skyboxes, cubemaps have another major use: **environment reflections**.
-
-### Reflection on Surfaces
+## Another Use for the Cubemap: Reflections
 
 A metallic surface mirrors its surroundings. A shader can imitate that with one more cubemap lookup (a sketch, not a step for this chapter):
 
@@ -567,16 +563,6 @@ vec3 color = mix(baseColor, reflection, metallic);
 ```
 
 This reflects the sky, but not the other objects in the scene. It is also always perfectly sharp, even on a rough surface.
-
-### Image-Based Lighting (IBL)
-
-In **Chapter 38 (Image-Based Lighting)**, we'll use the HDRI to compute:
-- **Diffuse irradiance**: Ambient lighting from environment
-- **Specular pre-filtering**: Blurry reflections based on roughness
-
-This makes objects lit by the environment itself, creating photorealistic lighting.
-
-> **For now**: Just know that the HDRI and cubemap you created will be reused in upcoming chapters. That's why we use HDR format—it preserves lighting information.
 
 ---
 

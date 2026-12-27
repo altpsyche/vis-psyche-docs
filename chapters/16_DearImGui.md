@@ -248,7 +248,7 @@ We add two panels. "Debug" shows the frame rate, and "Inspector" edits one scene
 ```
 
 > [!NOTE]
-> **Direct ImGui Access**: All game code currently runs inside the DLL's `Application::Run()`. You're calling `ImGui::` functions directly, which works fine since everything is within the same binary. When we later refactor to move game logic to the client application, direct `ImGui::` calls across the DLL boundary will cause context issues. We'll then add UIManager wrapper methods to handle this safely.
+> **Direct ImGui Access**: All game code currently runs inside the DLL's `Application::Run()`. You're calling `ImGui::` functions directly, which works fine since everything is within the same binary. It would not work from the Sandbox, which is another binary.
 
 ---
 

@@ -885,7 +885,6 @@ The recommended render order for a frame with outlines:
 3. Render skybox                      — depth func GL_LEQUAL, depth write OFF
 4. Render transparent objects         — depth test ON, depth write OFF, blending ON (Chapter 33)
 5. Render stencil outlines            — stencil test ON, depth write OFF
-6. Post-processing                    — fullscreen quad, depth test OFF (Part XI)
 ```
 
 ---
@@ -904,7 +903,7 @@ You have:
 - Implemented a **two-pass stencil outline algorithm** that highlights selected objects with a configurable colored border
 - Added **ImGui controls** for outline color, thickness, and toggle (F5)
 
-These depth and stencil operations form the foundation for many advanced techniques: transparent object sorting (Chapter 33), portal rendering, mirror reflections, shadow volumes, and decal systems.
+Other techniques use the same operations: portals, mirrors, shadow volumes, and decals.
 
 ---
 

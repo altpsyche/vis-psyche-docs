@@ -735,7 +735,7 @@ An object needs a place for its normal map, next to `TexturePtr`:
 **Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
 
 ```diff
-         float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
+         float Roughness = 0.5f;                      // 0 = smooth, 1 = rough
          std::shared_ptr<Texture> TexturePtr;        // Optional texture
 +        std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
 
@@ -1022,7 +1022,7 @@ You have:
 - Extended `Material` struct with `NormalTexture`, loaded from glTF `normalTexture.index`
 - Added `NormalTexturePtr` to `SceneObject`, and wired `u_NormalTexture` and `u_UseNormalMap` in `RenderSingleObject()`
 
-Your engine now supports **per-pixel surface detail** through normal mapping. Flat geometry can exhibit the appearance of complex surface structure -- bricks, scratches, fabric weave, pores -- all without adding a single triangle. This technique is foundational to modern real-time rendering and works in the same way with the PBR lighting that follows in later chapters.
+Your engine now supports **per-pixel surface detail** through normal mapping. Flat geometry can exhibit the appearance of complex surface structure -- bricks, scratches, fabric weave, pores -- all without adding a single triangle. The lighting code did not have to change for it: it still takes a normal and does not care where it comes from.
 
 ---
 

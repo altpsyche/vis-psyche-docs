@@ -798,7 +798,7 @@ At this point, your engine has:
 
 ## What's Next
 
-In **Chapter 43: Scene Renderer Architecture**, we'll move the render loop out of SandboxApp and into a composable SceneRenderer with swappable render paths. The maps, the alpha test and the culling move with it.
+In **Chapter 43: Scene Renderer Architecture**, we'll move the render loop out of SandboxApp and into a SceneRenderer that belongs to the engine. The maps, the alpha test and the culling move with it.
 
 > **Next:** [Chapter 43: Scene Renderer Architecture](43_SceneRendererArchitecture.md)
 

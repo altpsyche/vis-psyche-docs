@@ -33,7 +33,6 @@ m_DefaultLitShader->SetBool("u_UseAlbedoTexture", obj.TexturePtr != nullptr);
 1. Encapsulates shader and material parameters together
 2. Provides a single `Bind()` call that sets all uniforms of the surface
 3. Supports different material types (lit, unlit, transparent)
-4. Prepares for the ECS `MeshRenderer` component (Part XIII)
 
 ```cpp
 // After: One call for the whole surface
@@ -56,7 +55,7 @@ By the end of this chapter, you'll have:
 | **Sandbox Integration** | One shared material replaces the inline uniforms |
 | **Material Factory** | Presets such as gold and copper, offered as a list in the **Scene Objects** panel |
 
-**Architectural Impact**: This chapter bridges manual rendering (Chapters 1-41) to the composable SceneRenderer architecture (Chapter 43+). Materials encapsulate surface properties while renderers own transforms and lighting.
+**Architectural Impact**: Materials encapsulate surface properties, while the code that draws owns transforms and lighting.
 
 ---
 
@@ -1687,7 +1686,7 @@ The check creates its material in every frame, which is fine for a test. A real 
 The numbers are for an object with a color texture and a normal map. They are higher now, because `Bind()` also sends the environment maps, the shadow map and the ground color for every object. Before, we set these once per frame. For our small scene the cost does not matter. An engine with thousands of objects sets such shared values once per pass.
 
 > [!NOTE]
-> The Material System doesn't immediately improve GPU performance—it's an **architectural improvement** that enables future optimizations like material sorting and instancing.
+> The Material System doesn't immediately improve GPU performance—it's an **architectural improvement**: the surface of an object is described in one place.
 
 ### Common Issues
 
@@ -1715,11 +1714,11 @@ The numbers are for an object with a color texture and a normal map. They are hi
 2. **Group by frequency**: Separate per-frame, per-material, and per-object parameters
 3. **Default values**: Always set sensible defaults in material constructors
 
-### Future Considerations
+### What It Does Not Do
 
-1. **Material Instances**: Share a base material and override single parameters. This book does not build them.
-2. **Material Sorting**: Sort draw calls by material to minimize state changes (Chapter 93)
-3. **Shader Variants**: Compile-time permutations for optional features (Chapter 83)
+1. **Material Instances**: Sharing a base material and overriding single parameters.
+2. **Material Sorting**: Sorting draw calls by material to minimize state changes.
+3. **Shader Variants**: A version of the shader for each combination of features, compiled in advance.
 
 ---
 
@@ -1732,16 +1731,6 @@ The numbers are for an object with a color texture and a normal map. They are hi
 > In **Chapter 38**, we added IBL with irradiance and prefiltered maps. The `PBRMaterial` class provides `SetIrradianceMap()` and `SetPrefilteredMap()` methods that handle cubemap binding. The lower hemisphere fallback (`SetLowerHemisphereColor()`, `SetLowerHemisphereIntensity()`) prevents black reflections on flat metallic surfaces by blending in a color where the environment is darker.
 
 > The shadow mapping from **Chapter 29** is integrated via `SetShadowMap()` for the depth texture binding. The light-space matrix is set directly on the shader by the renderer, maintaining the material/renderer separation.
-
-### Forward References
-
-> **Chapter 43: Scene Renderer Architecture** extracts the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths. The PBRMaterial is used for surface properties while renderers set transforms/camera/lights directly on the shader.
-
-> **Part XII (Chapters 43-50)** builds on the Material System to create three swappable render paths (Forward, Forward+, Deferred) and screen-space effects (SSAO, SSR). The material/renderer separation established here ensures each render path can use PBRMaterial without storing inappropriate state.
-
-> In **Chapter 51: ECS with EnTT**, the objects of the scene become entities with components. **Chapter 52: Core Components** splits `SceneObject` into smaller ones. The surface values of an object go into a component `MeshRenderer`, and the renderer brings them to the shader with one shared `PBRMaterial`.
-
-> The Material System prepares for **shader variants** (Part XVII) by abstracting which shader is used from how it's configured.
 
 ---
 
@@ -1763,7 +1752,7 @@ At this point, your engine has:
 - **Before**: Shader uniforms scattered across render code
 - **After**: RenderMaterials encapsulate the surface properties and their textures
 
-The Material System is the **bridge** between manual rendering (Chapters 1-41) and the composable SceneRenderer architecture (Chapter 43+). You now have the abstraction layer needed for swappable render paths and screen-space effects.
+The code that draws an object does not need to know what its surface is made of anymore.
 
 ---
 
@@ -1771,7 +1760,7 @@ The Material System is the **bridge** between manual rendering (Chapters 1-41) a
 
 In **Chapter 42b: glTF Material Maps**, we'll load three more maps from glTF models: metallic-roughness, occlusion and emissive. `PBRMaterial` and the shader learn to use them.
 
-In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a composable SceneRenderer with swappable render paths (Strategy Pattern). This is the foundation for Forward+, Deferred, and screen-space effects in Chapters 44-50.
+In **Chapter 43: Scene Renderer Architecture**, we'll extract the monolithic render loop from SandboxApp into a SceneRenderer that belongs to the engine. Chapters 44 to 50 then make it faster and add effects.
 
 In **Chapter 51: ECS with EnTT**, we'll integrate the industry-standard EnTT library to create a proper Entity-Component System. In **Chapter 52: Core Components**, the mesh and the surface of an object become a component, and the renderer draws all entities that have one.
 

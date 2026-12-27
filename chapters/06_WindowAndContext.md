@@ -377,13 +377,13 @@ namespace VizEngine
 ```
 
 > [!NOTE]
-> `glEnable(GL_DEPTH_TEST)` tells OpenGL to keep the nearest surface where several overlap. The window is still empty, so it changes nothing yet. **Chapter 13** draws the first solid object and shows what the depth test does.
+> `glEnable(GL_DEPTH_TEST)` tells OpenGL to keep the nearest surface where several overlap. The window is still empty, so it changes nothing yet. You will see its effect with the first solid object.
 
 > [!NOTE]
 > `Application::Run` returns `int` to allow error codes. The constructor of `GLFWManager` handles all initialization—no separate `Init()` call needed. If the window cannot be created, it throws an exception. Nothing in our program catches it yet, so the program ends at once, and the log shows the reason.
 
 > [!NOTE]
-> **Game Loop Ownership**: `Application::Run()` currently owns the game loop and all engine subsystems. This works well for a single application but makes it hard to reuse the engine. Later, we'll move the game loop into an `Engine` class, and `Application` will provide hooks (`OnUpdate`, `OnRender`) for game-specific logic.
+> **Game Loop Ownership**: `Application::Run()` currently owns the game loop and all engine subsystems. This works well for a single application but makes it hard to reuse the engine for a second one.
 
 ---
 

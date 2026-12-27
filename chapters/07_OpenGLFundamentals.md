@@ -5,7 +5,7 @@
 Before we abstract OpenGL into clean C++ classes, we need to understand what's happening at the GPU level. This chapter explains the core concepts that power everything we'll build.
 
 > [!NOTE]
-> This chapter is conceptual. No new files are created—we're building understanding. Implementation starts in Chapter 9.
+> This chapter is conceptual. No new files are created—we're building understanding.
 
 ---
 
@@ -61,7 +61,7 @@ These pictures come from the program of **Chapter 2**, with small temporary chan
 
 On the left, `glDrawArrays` draws `GL_POINTS` with a large `glPointSize`, so we see only the three vertices. In the middle, `glPolygonMode(GL_FRONT_AND_BACK, GL_LINE)` shows the outline of the triangle that primitive assembly built from them. On the right is the normal result: rasterization filled the triangle with fragments, and each fragment got a mix of the three corner colors.
 
-The program [RenderDoc](https://renderdoc.org) can show the same stages with the real numbers. This is one frame of the unchanged program of Chapter 2. **Chapter 12** explains how to record a frame of your own.
+The program [RenderDoc](https://renderdoc.org) can show the same stages with the real numbers. This is one frame of the unchanged program of Chapter 2. You do not need the program yet.
 
 ![RenderDoc with the call glDrawArrays selected: tables with the three positions before and after the vertex shader, and a red preview of the triangle](../images/07-mesh-viewer.png)
 

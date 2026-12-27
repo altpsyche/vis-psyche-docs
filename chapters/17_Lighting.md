@@ -204,18 +204,27 @@ void main()
 > **Key differences from basic Phong:**
 > - Uses `vec4 aPos` for homogeneous coordinates (matches Vertex struct)
 > - Normal matrix computed **in-shader** for simplicity: `mat3(transpose(inverse(u_Model)))`
-> - Uses `u_Roughness` (0 = smooth, 1 = rough) — same field as on `SceneObject`. The shader converts it to a Blinn-Phong shininess exponent via `mix(256.0, 8.0, u_Roughness)`.
+> - Uses `u_Roughness` (0 = smooth, 1 = rough) — the field that **Step 3** adds to `SceneObject`. The shader converts it to a Blinn-Phong shininess exponent via `mix(256.0, 8.0, u_Roughness)`.
 >
-> **Chapter 37** replaces this Blinn-Phong specular calculation with Cook-Torrance PBR equations. The `u_Roughness` uniform stays — only the shader math changes.
+> Why not store the shininess itself? An exponent between 8 and 256 is hard to guess. A roughness between 0 and 1 is a property of the surface that you can imagine.
 
 > [!WARNING]
-> **Performance Note**: Computing `inverse(u_Model)` per-vertex is expensive. For learning, this in-shader approach works fine. In production, precompute the normal matrix on the CPU and pass it as a `u_NormalMatrix` uniform. **Chapter 37** implements this optimization with a `mat3 u_NormalMatrix` uniform computed as `transpose(inverse(mat3(model)))` once per object on the CPU.
+> **Performance Note**: Computing `inverse(u_Model)` per-vertex is expensive. The result is the same for all vertices of an object, so calculating it once per object on the CPU would be enough. With our few small meshes you will not notice the difference, and the shader is easier to follow this way.
 
 ---
 
 ## Step 3: Set the Per-Object Uniforms
 
-The new shader needs two more values for each object: the model matrix, for world-space positions and normals, and the roughness.
+The new shader needs two more values for each object: the model matrix, for world-space positions and normals, and the roughness. The model matrix comes from the transform, but an object has no roughness yet. We add it:
+
+**Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
+
+```diff
+         // Material
+         glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color
++        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough
+         std::shared_ptr<Texture> TexturePtr;        // Optional texture
+```
 
 **Update `VizEngine/src/VizEngine/Core/Scene.cpp`:**
 
@@ -358,10 +367,7 @@ A smooth cube has a small highlight, and a rough one has a wide highlight. Only 
 You have:
 - `DirectionalLight` with Ambient/Diffuse/Specular
 - `defaultlit.shader` with `u_Roughness`-driven specular (roughness → shininess conversion in shader)
-- In-shader normal matrix computation (optimized in Chapter 37)
-
-> [!TIP]
-> In **Chapter 37**, we'll upgrade `defaultlit.shader` to use Cook-Torrance PBR, replacing the `mix(256.0, 8.0, u_Roughness)` conversion with physically-based equations. The `u_Roughness` uniform and `SceneObject::Roughness` field stay unchanged — only the shader math changes.
+- In-shader normal matrix computation
 
 ---
 

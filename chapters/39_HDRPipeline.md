@@ -13,7 +13,7 @@ In **Chapters 37-38**, we implemented physically-based rendering with Cook-Torra
 **The problem**: Standard displays can only show colors in the [0, 1] range. Our current shader includes basic Reinhard tone mapping at the end of `defaultlit.shader`:
 
 ```glsl
-// Reinhard tone mapping (simple, will be improved in Chapter 39)
+// Reinhard tone mapping (simple)
 color = color / (color + vec3(1.0));
 ```
 
@@ -511,7 +511,7 @@ Our current `defaultlit.shader` applies tone mapping and gamma correction at the
 +    // Output HDR Color (Chapter 39: Tone mapping moved to separate pass)
      // ========================================================================
 
--    // Reinhard tone mapping (simple, will be improved in Chapter 39)
+-    // Reinhard tone mapping (simple)
 -    color = color / (color + vec3(1.0));
 -
 -    // Gamma correction (linear -> sRGB)
@@ -1426,7 +1426,7 @@ m_ToneMappingMode = 3;  // ACES
 - Requires OS and driver support
 - Different API (DXGI for Windows, Metal for macOS)
 
-**Future Work**: When HDR displays become standard, you could output HDR directly:
+When HDR displays become standard, you could output HDR directly:
 ```cpp
 // Hypothetical HDR output
 if (displaySupportsHDR)
@@ -1456,17 +1456,6 @@ else
 **Chapter 30 (HDR Environment Maps)**:
 > "Remember the HDR environment maps from Chapter 30? They're actually HDR—storing values beyond 1.0. Now our entire pipeline is HDR, from loading to rendering to display."
 
-### Forward References
-
-**Chapter 42 (Material System)**:
-> "In Chapter 42, we'll create a Material System that abstracts shader parameters and manages texture bindings. The HDR pipeline will integrate seamlessly—materials will output HDR values, and the tone mapping pass will handle display."
-
-**Chapter 40 (Bloom)**:
-> "In Chapter 40, we'll add bloom effect which enhances bright regions in the HDR buffer. Bloom works by extracting bright pixels (> 1.0) from the HDR buffer—impossible without the HDR pipeline we built here."
-
-**Future Chapters**:
-> "The HDR pipeline enables advanced post-processing like cinematic color grading, lens flares, and depth of field. All these effects benefit from the extended dynamic range."
-
 ### Architectural Notes
 
 **Two-Pass Foundation**:
@@ -1474,9 +1463,6 @@ else
 
 **Separation of Concerns**:
 > "Separating tone mapping from scene rendering provides flexibility. You can change tone mapping operators, adjust exposure, or add post-processing effects without modifying the PBR shader."
-
-**HDR as Standard**:
-> "The HDR pipeline will be reused in Chapter 40 for bloom and other effects. It's not a one-off feature—it's the new standard for how we render."
 
 ---
 

@@ -386,7 +386,7 @@ Some details to know:
 - **The camera has moved back.** It stands at (0, 6, -15) and looks along +Z, slightly down. The duck is now twice as large and stands behind the pyramid and the cube.
 - **New objects get a number that is never used again.** ImGui identifies a `Selectable` by its label, so two objects with the same name would react as one.
 - **The mesh functions return a `unique_ptr`.** `release()` takes the mesh out of it, and the `shared_ptr` becomes the new owner. The direct assignment from Chapter 22 does the same.
-- **`m_Marble`, `m_Damask` and `m_Wicker` are `Material` objects from Chapter 20.** Each one holds a single texture for now. Later chapters add more maps of the same surface.
+- **`m_Marble`, `m_Damask` and `m_Wicker` are `Material` objects from Chapter 20.** Each one holds a single texture.
 - **The name tells `OnUpdate()` which object is the ground.** Chapter 22 skipped the object at index 0. Now you can delete objects, and then the later ones move to other indices. The name stays the same.
 
 ---

@@ -20,7 +20,7 @@ A skybox needs a **cubemap**: a texture with six faces, one for each direction. 
 |---------|--------|
 | **Immersion** | Outdoor scenes feel vast; indoor scenes feel enclosed |
 | **Visual context** | Establishes time of day, weather, location |
-| **Lighting reference** | Provides ambient environment (preview of IBL in Chapter 38) |
+| **Lighting reference** | Shows where the light of the scene comes from |
 | **Fills gaps** | No empty space where geometry ends |
 | **Professionalism** | Every modern game uses skyboxes |
 
@@ -108,7 +108,7 @@ This makes cubemaps perfect for **environment mapping**—use the view direction
 - Convert to cubemap using a shader
 - Industry standard (Unreal, Unity, Blender all use this)
 - Abundant free HDR assets (polyhaven.com)
-- Preserves HDR data for PBR lighting (Part XI, Chapters 36-42)
+- Preserves HDR data: the sun stays much brighter than the sky around it
 
 ### Equirectangular Projection
 
@@ -1017,7 +1017,7 @@ You have:
 - Understood cubemap structure (6 faces, 3D sampling)
 - Learned modern HDRI workflow (industry standard)
 
-Your cubemap texture is ready to use for **skybox rendering** (Chapter 31) and **image-based lighting** with reflections (Chapter 38).
+Your cubemap texture is ready to use for **skybox rendering** (Chapter 31).
 
 ---
 

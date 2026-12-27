@@ -110,8 +110,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - EntityShapes — range of a light, view of a camera, sun and its shadow map, axes of an entity without a mesh (Ch61)
 - RenderPassData — POD struct threading all per-frame data between passes
 - ShadowData — depth texture + light-space matrix output from ShadowPass
-- PrepassOutput — depth + normal textures from DepthNormalPrepass (struct from Ch43, filled since Ch45)
-- RenderPathType — enum for runtime render path switching (Forward / ForwardPlus / Deferred)
+- PrepassOutput — depth + normal textures from DepthNormalPrepass (Ch45)
+- RenderPathType — enum for runtime render path switching: Forward, ForwardPlus (Ch46), Deferred (Ch47)
 
 ### GUI
 - UIManager — Dear ImGui integration (begin/end frame, window management), sections and an overlay (Ch50)
@@ -240,7 +240,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b) |
 | `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw into the window (Ch61) |
 | `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61) |
-| `Renderer/RenderPassData.h` | RenderPassData, ShadowData, PrepassOutput structs; RenderPathType enum (Ch43) |
+| `Renderer/RenderPassData.h` | RenderPassData, ShadowData structs (Ch43); PrepassOutput struct (Ch45); RenderPathType enum (Ch46) |
 
 ### GUI
 
@@ -561,7 +561,7 @@ VizEngine (namespace)
 │   ├── SceneRenderer
 │   │   ├── SceneRenderer(width, height)
 │   │   ├── Render(scene, camera, renderer)
-│   │   ├── SetRenderPath(type), GetRenderPathType(), GetRenderPathName()
+│   │   ├── SetRenderPath(type), GetRenderPathType() [Ch46], GetRenderPathName()
 │   │   ├── ApplyGraphics(settings), UsesGraphics(settings) [Ch55b]
 │   │   ├── OnResize(width, height), OnImGuiDebug()
 │   │   ├── Set*() — material, instanced shader, outlines
@@ -589,8 +589,8 @@ VizEngine (namespace)
 │   ├── RenderPath (abstract)
 │   │   ├── OnAttach(width, height), OnDetach()
 │   │   ├── Execute(data), ExecuteTransparent(data), OnResize(width, height)
-│   │   ├── NeedsDepthPrepass(), ProvidesGBufferDepth()
-│   │   ├── GetName(), GetType()
+│   │   ├── NeedsDepthPrepass() [Ch46], ProvidesGBufferDepth() [Ch47]
+│   │   ├── GetName()
 │   │   └── IsValid()
 │   │
 │   ├── ForwardRenderPath : RenderPath

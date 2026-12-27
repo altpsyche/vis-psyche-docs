@@ -66,7 +66,7 @@ We're implementing **bloom** because:
 2. **Foundation** for the post-processing pipeline architecture
 3. **Demonstrates** multi-pass rendering with custom framebuffers
 
-**Other effects** (depth of field, motion blur, etc.) follow the same pattern and can be added incrementally. Color grading will be covered in Chapter 41.
+**Other effects** (depth of field, motion blur, etc.) follow the same pattern and can be added incrementally.
 
 ### Why Post-Processing?
 
@@ -334,7 +334,7 @@ Final Output → Screen (default framebuffer)
 - This preserves the full dynamic range of bright values
 
 > [!NOTE]
-> Color grading (covered in Chapter 41) operates in **LDR space** (after tone mapping).
+> Not every effect belongs here. Color grading (**Chapter 41**) operates in **LDR space**, after tone mapping.
 
 ---
 

@@ -455,7 +455,7 @@ set(VIZENGINE_HEADERS
 
 ## Step 6: Create a Quad in Application.cpp
 
-Every vertex in this book has the same four attributes, in this order: position, normal, color, and texture coordinates. We use only position and color at first. Later chapters use the rest, so we describe all four from the start.
+Every vertex in this book has the same four attributes, in this order: position, normal, color, and texture coordinates. A layout is awkward to change once meshes exist, so we describe all four from the start, even though we use only position and color at first.
 
 **Update `VizEngine/src/VizEngine/Application.cpp`:**
 

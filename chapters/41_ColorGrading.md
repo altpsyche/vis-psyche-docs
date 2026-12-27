@@ -787,19 +787,6 @@ Each picture changes one slider, and the others keep their default values. Compa
 
 ---
 
-### Forward References
-
-> The post-processing architecture established in Chapters 40-41 serves as the foundation for additional effects:
-> - **Depth of Field**: Uses G-buffer depth to blur based on focus distance
-> - **Motion Blur**: Samples velocity buffer to streak along movement
-> - **Screen-Space Reflections** (Chapter 49): Ray-marches against depth buffer for reflections
-
-> **Color grading LUTs** can be extended with temporal interpolation for cinematic sequences. Imagine a character entering a dark cave—the LUT crossfades from warm (outdoor) to cool/desaturated (cave interior) over 2 seconds, creating a smooth mood transition.
-
-> In **Chapter 42b**, some materials give off their own light. Bloom works on the finished HDR image, so it makes them glow without any change, as long as they are brighter than the threshold.
-
----
-
 ## Best Practices
 
 ### Color Grading Configuration

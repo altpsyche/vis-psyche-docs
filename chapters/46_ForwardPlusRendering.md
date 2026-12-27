@@ -29,7 +29,8 @@ The culling step is not a drawing job. There are no triangles, only a grid of ti
 | **light_culling.shader** | The compute shader that writes the light lists. |
 | **defaultlit.shader** update | Loops over the lights of its tile. |
 | **ForwardPlusRenderPath** | `ForwardRenderPath` plus the culling step. |
-| **SceneRenderer** update | Creates the new path in `SetRenderPath()`. |
+| **RenderPath** update | A path can ask for the prepass, and draw a debug panel. |
+| **SceneRenderer** update | `SetRenderPath()` switches between the two paths while the program runs. |
 | **SandboxApp** update | A path selector and up to 1024 small lights. |
 
 ---
@@ -845,7 +846,93 @@ The lights come in the same order as in the plain loop. Adding floats in a diffe
 
 ---
 
-## Step 7: ForwardPlusRenderPath
+## Step 7: Two Paths Behind One Interface
+
+Until now there was one render path, so nobody had to ask which one is active. With a second one, three questions come up:
+
+- **Which one is it?** `SceneRenderer` and the UI need a name for the choice that the compiler can check: the enum `RenderPathType`.
+- **Does it need the prepass?** The culling uses the depth of the scene before the main pass. For Forward+ the prepass is not a switch anymore, it has to run. `NeedsDepthPrepass()` lets the path say so.
+- **Does it have something to show?** Forward+ has tiles that we want to look at. `OnImGuiDebug()` is the place for that. It does nothing unless a path overrides it.
+
+**Update `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:**
+
+```diff
+ 		bool Valid = false;
+ 	};
+
++	/**
++	 * Render path type enumeration for runtime switching.
++	 */
++	enum class RenderPathType
++	{
++		Forward,
++		ForwardPlus
++	};
++
+ 	/**
+ 	 * All data needed by a render path to execute its main pass.
+```
+
+**Update `VizEngine/src/VizEngine/Renderer/RenderPath.h`:**
+
+```diff
+ // VizEngine/src/VizEngine/Renderer/RenderPath.h
+ // Chapter 43: Abstract base class for rendering strategies.
++// Chapter 46: A type for each path, the request for a prepass, and a debug UI.
+
+ #pragma once
+
+...
+ 		 * Execute the main rendering pass (opaque objects).
+ 		 * For Forward: renders all opaque objects with full lighting.
++		 * For Forward+: dispatches light culling, then renders with per-tile lights.
+ 		 * @param data All data needed for rendering (scene, camera, lights, etc.)
+ 		 */
+...
+ 		virtual void ExecuteTransparent(const RenderPassData& data) = 0;
+
++		/**
++		 * Whether this path requires a depth/normal prepass.
++		 * Forward: false (it works without one)
++		 * Forward+: true (always, for tile-based light culling)
++		 */
++		virtual bool NeedsDepthPrepass() const = 0;
++
+ 		/**
+ 		 * Handle framebuffer resize.
+...
+ 		virtual void OnResize(int width, int height) = 0;
+
++		/**
++		 * Render path-specific debug UI (e.g., a tile heatmap).
++		 */
++		virtual void OnImGuiDebug() {}
++
+ 		/**
+ 		 * Get a human-readable name for this path (for UI display and logging).
+ 		 */
+ 		virtual const char* GetName() const = 0;
+
+ 		/**
+ 		 * Check if the path is properly initialized and ready for rendering.
+```
+
+The forward path answers the two questions that have no default:
+
+**Update `VizEngine/src/VizEngine/Renderer/ForwardRenderPath.h`:**
+
+```diff
+ 		void ExecuteTransparent(const RenderPassData& data) override;
++		bool NeedsDepthPrepass() const override { return false; }
+ 		void OnResize(int width, int height) override;
+ 		const char* GetName() const override { return "Forward"; }
+
+ 	private:
+```
+
+---
+
+## Step 8: ForwardPlusRenderPath
 
 The class inherits from `ForwardRenderPath` and calls it for the drawing. It only adds the culling before.
 
@@ -890,7 +977,6 @@ namespace VizEngine
 		void OnResize(int width, int height) override;
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Forward+"; }
-		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
 	private:
 		/**
@@ -1087,9 +1173,63 @@ If there is no prepass, because its shaders failed to load, `CullLights()` retur
 
 ---
 
-## Step 8: Wire SceneRenderer
+## Step 9: Wire SceneRenderer
 
-`SetRenderPath()` has had a placeholder for this path since Chapter 43. We replace it.
+`SceneRenderer` creates one path in its constructor and keeps it. Now it has to exchange it while the program runs.
+
+**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:**
+
+```diff
+ // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
+ // Chapter 45: Optional depth/normal prepass before the main render path.
++// Chapter 46: The render path can be changed while the program runs.
+
+ #pragma once
+
+...
+ 	 * SceneRenderer orchestrates the full rendering pipeline:
+ 	 *   1. Shadow pass (shared)
+-	 *   2. Depth/normal prepass (when the application asks for it)
+-	 *   3. Main render path
++	 *   2. Depth/normal prepass (when the path or the application asks for it)
++	 *   3. Main render path (Forward / Forward+)
+ 	 *   4. Skybox
+ 	 *   5. Transparent objects
+...
+ 		void Render(Scene& scene, Camera& camera, Renderer& renderer);
+
++		/**
++		 * Switch the active rendering path at runtime.
++		 */
++		void SetRenderPath(RenderPathType type);
++		RenderPathType GetRenderPathType() const { return m_CurrentPathType; }
+ 		const char* GetRenderPathName() const;
+
+ 		/**
+ 		 * Handle window resize.
+ 		 */
+ 		void OnResize(int width, int height);
+
++		/**
++		 * Render path-specific debug UI.
++		 */
++		void OnImGuiDebug();
++
+ 		// =====================================================================
+ 		// External resource setters (called by SandboxApp during OnCreate)
+...
+-		// Depth/normal prepass (Chapter 45)
++		// Depth/normal prepass (Chapter 45). It always runs for a path that needs it;
++		// this switch turns it on for the other paths too
+ 		void SetEnableDepthPrepass(bool enable) { m_EnableDepthPrepass = enable; }
+...
+ 		std::unique_ptr<PostProcessPipeline> m_PostProcess;
+
++		RenderPathType m_CurrentPathType = RenderPathType::Forward;
++
+ 		// HDR framebuffer (shared across all paths)
+ 		std::shared_ptr<Framebuffer> m_HDRFramebuffer;
+```
 
 **Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
 
@@ -1102,21 +1242,31 @@ If there is no prepass, because its shaders failed to load, `CullLights()` retur
  #include "DepthNormalPrepass.h"
  #include "PostProcessPipeline.h"
 ...
- 			m_ActivePath = std::make_unique<ForwardRenderPath>();
- 			break;
- 		case RenderPathType::ForwardPlus:
--			// TODO: Chapter 46
--			VP_CORE_WARN("Forward+ not yet implemented, falling back to Forward");
--			m_ActivePath = std::make_unique<ForwardRenderPath>();
--			type = RenderPathType::Forward;
-+			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
- 			break;
- 		case RenderPathType::Deferred:
- 			// TODO: Chapter 47
+ 		PrepassOutput prepassOutput;
+-		if (pathReady && m_EnableDepthPrepass
++		if (pathReady && (m_EnableDepthPrepass || m_ActivePath->NeedsDepthPrepass())
+ 			&& m_DepthPrepass && m_DepthPrepass->IsValid())
+ 		{
 ...
- 		}
-
- 		m_ActivePath->OnAttach(m_Width, m_Height);
++	void SceneRenderer::SetRenderPath(RenderPathType type)
++	{
++		if (m_CurrentPathType == type && m_ActivePath)
++			return;
++
++		if (m_ActivePath)
++			m_ActivePath->OnDetach();
++
++		switch (type)
++		{
++		case RenderPathType::Forward:
++			m_ActivePath = std::make_unique<ForwardRenderPath>();
++			break;
++		case RenderPathType::ForwardPlus:
++			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
++			break;
++		}
++
++		m_ActivePath->OnAttach(m_Width, m_Height);
 +
 +		// A path whose shaders failed to load would draw nothing (Chapter 46)
 +		if (!m_ActivePath->IsValid() && type != RenderPathType::Forward)
@@ -1127,16 +1277,29 @@ If there is no prepass, because its shaders failed to load, `CullLights()` retur
 +			type = RenderPathType::Forward;
 +		}
 +
- 		m_CurrentPathType = type;
- 		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
- 	}
++		m_CurrentPathType = type;
++		VP_CORE_INFO("Render path switched to: {}", m_ActivePath->GetName());
++	}
++
+ 	const char* SceneRenderer::GetRenderPathName() const
+ 	{
+...
++	void SceneRenderer::OnImGuiDebug()
++	{
++		if (m_ActivePath)
++			m_ActivePath->OnImGuiDebug();
++	}
++
+ 	void SceneRenderer::SetIBLMaps(std::shared_ptr<Texture> irradiance,
 ```
+
+`SetRenderPath()` is all that a switch takes, because a path keeps nothing that the rest of the frame needs. The old one frees its resources, the new one creates its own, and the next frame uses it.
 
 The new path is the first one that can fail to start: its shader may be missing or may not compile. `SceneRenderer` skips a path that is not valid, which would leave only the sky on the screen. So we check after `OnAttach()` and go back to Forward.
 
 ---
 
-## Step 9: Try It in SandboxApp
+## Step 10: Try It in SandboxApp
 
 Four lights are not enough to see a difference. We add up to 1024 small ones, spread over the ground, and a panel to switch the path.
 
@@ -1206,14 +1369,14 @@ Four lights are not enough to see a difference. We add up to 1024 small ones, sp
  				auto normals = prepass->GetNormalTexture();
  				float aspect = static_cast<float>(normals->GetWidth()) / static_cast<float>(normals->GetHeight());
 ...
+ 			uiManager.EndWindow();
  		}
-
- 		// =========================================================================
--		// Render Path Debug (Chapter 43)
-+		// Render Path Debug (Chapter 43), path selection (Chapter 46)
- 		// =========================================================================
- 		if (m_SceneRenderer)
- 		{
++
++		// =========================================================================
++		// Render Path Panel (Chapter 46)
++		// =========================================================================
++		if (m_SceneRenderer)
++		{
 +			uiManager.StartWindow("Render Path");
 +			const char* const paths[] = { "Forward", "Forward+" };
 +			int path = static_cast<int>(m_SceneRenderer->GetRenderPathType());
@@ -1221,9 +1384,11 @@ Four lights are not enough to see a difference. We add up to 1024 small ones, sp
 +				m_SceneRenderer->SetRenderPath(static_cast<VizEngine::RenderPathType>(path));
 +			uiManager.EndWindow();
 +
- 			m_SceneRenderer->OnImGuiDebug();
- 		}
++			m_SceneRenderer->OnImGuiDebug();
++		}
  	}
+
+ 	// Copies a preset of the factory into the surface of an object (Chapter 42)
 ...
  		glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f), glm::vec3(3.0f)
  	};
@@ -1239,7 +1404,7 @@ The small lights set `Range` themselves. This is the normal way to use many ligh
 
 ---
 
-## Step 10: Update Build Files
+## Step 11: Update Build Files
 
 **Update `VizEngine/CMakeLists.txt`:**
 
@@ -1333,7 +1498,7 @@ At this point, your engine has:
 
 **ForwardPlusRenderPath**, which culls the lights for each tile and shows the same image as Forward.
 
-**Two real render paths**, which you can switch while the program runs.
+**Two render paths**, which you can switch while the program runs with `SetRenderPath()`.
 
 ---
 

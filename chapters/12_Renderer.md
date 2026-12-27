@@ -194,7 +194,7 @@ The **Event Browser** on the left lists the frame. `glClear` comes from `Clear()
 | `Renderer::Draw()` | Centralized, easy to extend | Extra abstraction |
 
 Benefits of centralized Draw:
-- Easy to add instanced drawing later
+- One place to change when we want to draw in another way
 - Statistics tracking (draw call count)
 - Debug rendering hooks
 

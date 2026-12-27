@@ -34,15 +34,14 @@ In **Chapter 36**, we explored the mathematical foundation of Physically Based R
 
 ## Step 0: Update SceneObject
 
-Add `Metallic` to `SceneObject`. `Roughness` was already introduced in Chapter 15 — no change needed there:
+Add `Metallic` to `SceneObject`. `Roughness` is there since Chapter 17:
 
 **Update `VizEngine/src/VizEngine/Core/SceneObject.h`:**
 
 ```diff
          // Material
          glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color
--        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
-+        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough
+         float Roughness = 0.5f;                      // 0 = smooth, 1 = rough
 +        float Metallic = 0.0f;                       // 0 = dielectric (plastic/wood), 1 = metal
          std::shared_ptr<Texture> TexturePtr;        // Optional texture
          std::shared_ptr<Texture> NormalTexturePtr;  // Optional normal map (Chapter 34)
@@ -63,7 +62,7 @@ Give the `Material` struct from Chapter 20 a metallic value too:
 ```
 
 > [!NOTE]
-> glTF models already store PBR properties. Until now the shader converted `roughness → shininess`. From now on it uses roughness directly. The loader reads the metallic value and the other PBR maps in **Chapter 42b**.
+> glTF models already store PBR properties. Until now the shader converted `roughness → shininess`. From now on it uses roughness directly. The loader does not read the metallic value of a model, so models stay non-metals.
 
 ---
 
@@ -464,7 +463,7 @@ void main()
     // Tone Mapping and Gamma Correction
     // ========================================================================
 
-    // Reinhard tone mapping (simple, will be improved in Chapter 39)
+    // Reinhard tone mapping (simple)
     color = color / (color + vec3(1.0));
 
     // Gamma correction (linear -> sRGB)
@@ -476,7 +475,7 @@ void main()
 ```
 
 > [!NOTE]
-> **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. Chapter 39 (HDR Pipeline) will move these to a post-processing pass for more control. Until then, the skybox and the instanced cubes write their colors directly, so they do not match the other objects exactly.
+> **Tone Mapping**: We include basic Reinhard tone mapping and gamma correction in this shader. The skybox and the instanced cubes have shaders of their own, which write their colors directly, so they do not match the other objects exactly.
 
 > [!NOTE]
 > **Two gamma steps**: The shader decodes the color texture at the start and encodes the finished color at the end. Everything between the two is linear. Step 2 explains why both are needed.
@@ -994,8 +993,8 @@ FragColor = vec4(F, 1.0);
 ### Future Optimization Opportunities
 
 1. **Early Out**: Skip back-facing fragments
-2. **Light Culling**: Skip lights with zero contribution (future chapter)
-3. **Deferred Rendering**: Compute lighting once per pixel regardless of mesh complexity (future chapter)
+2. **Light Culling**: Skip lights with zero contribution
+3. **Deferred Rendering**: Compute lighting once per pixel regardless of mesh complexity
 
 Performance is now optimized for learning while remaining production-ready.
 
@@ -1014,29 +1013,17 @@ Validate your results against known-good PBR renderers:
 - **Test**: Load a PBR model and compare
 
 ### Common Differences
-- **Ambient**: Our simple `0.03 * albedo * AO` differs from IBL (Chapter 38)
+- **Ambient**: Our simple `0.03 * albedo * AO` differs from renderers that use the light of the environment
 - **Tone mapping**: Reinhard vs ACES vs other operators
 - **Gamma**: Ensure both you and reference use sRGB output
 
 ---
 
-## Integration Notes
+## Current Limitations
 
-### Current Limitations
-
-| Limitation | Solution (Future Chapter) |
-|------------|---------------------------|
-| No metallic, roughness or occlusion maps | Chapter 42b: glTF Material Maps |
-| Simple ambient | Chapter 38: Image-Based Lighting |
-| Basic tone mapping | Chapter 39: HDR Pipeline |
-
-### Preparing for IBL (Chapter 38)
-
-The skybox cubemap from Chapter 30-31 will be used for:
-- **Diffuse irradiance**: Replace ambient term with environment lighting
-- **Specular prefiltering**: Blurred environment reflections based on roughness
-
-Our shader structure is ready—we'll add these as additional terms.
+- **No metallic, roughness or occlusion maps.** Each object has one value for its whole surface.
+- **Constant ambient light.** It ignores the sky around the scene, so smooth metals look almost black.
+- **Basic tone mapping.** Reinhard makes bright colors pale, and it sits inside one shader.
 
 ---
 

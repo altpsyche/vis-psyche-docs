@@ -780,6 +780,7 @@ The G-buffer has the roughness too, so this path could skip the ray for rough pi
 ```diff
  // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
  // Chapter 45: Optional depth/normal prepass before the main render path.
+ // Chapter 46: The render path can be changed while the program runs.
  // Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
 +// Chapter 49: Owns the SSR effect too, and stores the lit scene for its next frame.
  
@@ -988,7 +989,7 @@ The G-buffer has the roughness too, so this path could skip the ray for rough pi
 +		}
 +
  		// =========================================================================
- 		// Render Path Debug (Chapter 43), path selection (Chapter 46)
+ 		// Render Path Panel (Chapter 46)
  		// =========================================================================
 ```
 

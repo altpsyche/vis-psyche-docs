@@ -685,7 +685,7 @@ cmake --build build
 cd ../VizPsyche
 ```
 
-| Chapter 55, 78 lines | Now, 35 lines |
+| Chapter 55 (78 lines) | Now (35 lines) |
 |---|---|
 | ![A yellow duck with a black shadow on a gray ground, in front of a dark background](../images/55-my-game.png) | ![A yellow duck on a green ground under a blue sky](../images/65b-my-game.png) |
 

@@ -14,7 +14,7 @@ In **Chapter 46**, Forward+ reduced the lights per fragment. To do that, it draw
 
 This is **deferred rendering**, because the lighting is put off until later.
 
-It has two advantages. Hidden surfaces cost almost nothing, because only cheap fragments are overdrawn. And after the geometry pass, the depth, the normal and the material of every pixel are there for other effects, such as the reflections in Chapter 49.
+It has two advantages. Hidden surfaces cost almost nothing, because only cheap fragments are overdrawn. And after the geometry pass, the depth, the normal and the material of every pixel are there, so an effect that needs them does not have to draw the scene again.
 
 It also has a limit. The G-buffer has room for one surface per pixel, so it cannot store a glass *and* the wall behind it. Transparent objects still need a forward pass. Luckily, we have one.
 
@@ -1560,7 +1560,6 @@ The light tiles work without any change: `ComputeLighting()` finds the tile with
 
 ...
  		const char* GetName() const override { return "Forward"; }
- 		RenderPathType GetType() const override { return RenderPathType::Forward; }
 
 -	private:
 +	protected:
@@ -1739,7 +1738,6 @@ In the Forward+ path, `CullLights()` gets the depth texture as a parameter:
 
 ...
  		const char* GetName() const override { return "Forward+"; }
- 		RenderPathType GetType() const override { return RenderPathType::ForwardPlus; }
 
 -	private:
 +	protected:
@@ -1847,7 +1845,7 @@ In the Forward+ path, `CullLights()` gets the depth texture as a parameter:
 
 ## Step 6: Hand Over the HDR Textures
 
-The new path builds framebuffers around the HDR textures. `Framebuffer` does not give its attachments away, so `SceneRenderer` passes them along.
+The new path builds framebuffers around the HDR textures. `Framebuffer` does not give its attachments away, so `SceneRenderer` passes them along. The lighting pass also needs a `FullscreenQuad`, which `SceneRenderer` will own. And the enum gets its third path.
 
 **Update `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:**
 
@@ -1860,6 +1858,16 @@ The new path builds framebuffers around the HDR textures. `Framebuffer` does not
  #pragma once
 
 ...
+ 	class Skybox;
++	class FullscreenQuad;
+ 	class LightManager;
+...
+ 		Forward,
+-		ForwardPlus
++		ForwardPlus,
++		Deferred
+ 	};
+...
 
  		// Target framebuffer for HDR output
  		std::shared_ptr<Framebuffer> TargetFramebuffer;
@@ -1868,6 +1876,48 @@ The new path builds framebuffers around the HDR textures. `Framebuffer` does not
 
  		// Shared rendering resources
  		std::shared_ptr<PBRMaterial> Material;
+ 		std::shared_ptr<Shader> InstancedShader;      // For instanced objects (Chapter 35)
++		std::shared_ptr<FullscreenQuad> Quad;
+```
+
+`RenderPath` needs one more question. The G-buffer contains depth and normals, the same things that the prepass writes. So a path with a G-buffer never needs a prepass, not even when the application turned it on.
+
+**Update `VizEngine/src/VizEngine/Renderer/RenderPath.h`:**
+
+```diff
+ // Chapter 43: Abstract base class for rendering strategies.
+ // Chapter 46: A type for each path, the request for a prepass, and a debug UI.
++// Chapter 47: A path can bring its own depth.
+
+ #pragma once
+
+...
+ 		 * For Forward: renders all opaque objects with full lighting.
+ 		 * For Forward+: dispatches light culling, then renders with per-tile lights.
++		 * For Deferred: fills G-buffer, then runs lighting pass.
+ 		 * @param data All data needed for rendering (scene, camera, lights, etc.)
+ 		 */
+...
+ 		 * Forward: false (it works without one)
+ 		 * Forward+: true (always, for tile-based light culling)
++		 * Deferred: false (G-buffer provides depth/normals)
+ 		 */
+ 		virtual bool NeedsDepthPrepass() const = 0;
+
++		/**
++		 * Whether this path provides G-buffer depth (avoiding redundant prepass).
++		 * Only Deferred returns true.
++		 */
++		virtual bool ProvidesGBufferDepth() const { return false; }
++
+ 		/**
+ 		 * Handle framebuffer resize.
+...
+ 		/**
+-		 * Render path-specific debug UI (e.g., a tile heatmap).
++		 * Render path-specific debug UI (e.g., G-buffer visualization, tile heatmap).
+ 		 */
+ 		virtual void OnImGuiDebug() {}
 ```
 
 ---
@@ -1959,7 +2009,6 @@ namespace VizEngine
 		bool ProvidesGBufferDepth() const override { return true; }
 		void OnImGuiDebug() override;
 		const char* GetName() const override { return "Deferred"; }
-		RenderPathType GetType() const override { return RenderPathType::Deferred; }
 
 	private:
 		/**
@@ -2285,6 +2334,23 @@ namespace VizEngine
 
 ## Step 8: Wire SceneRenderer
 
+**Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:**
+
+```diff
+ 	class Texture;
+ 	class Framebuffer;
++	class FullscreenQuad;
+ 	class PBRMaterial;
+...
+-	 *   3. Main render path (Forward / Forward+)
++	 *   3. Main render path (Forward / Forward+ / Deferred)
+ 	 *   4. Skybox
+...
+ 		// Shared rendering resources (set externally)
+ 		std::shared_ptr<PBRMaterial> m_PBRMaterial;
++		std::shared_ptr<FullscreenQuad> m_FullscreenQuad;
+```
+
 **Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
 
 ```diff
@@ -2295,6 +2361,17 @@ namespace VizEngine
  #include "ShadowPass.h"
  #include "DepthNormalPrepass.h"
  #include "PostProcessPipeline.h"
+...
+ #include "VizEngine/OpenGL/Framebuffer.h"
++#include "VizEngine/OpenGL/FullscreenQuad.h"
+ #include "VizEngine/Core/Scene.h"
+...
+ 		CreateHDRFramebuffer(width, height);
+
++		// Create shared fullscreen quad
++		m_FullscreenQuad = std::make_shared<FullscreenQuad>();
++
+ 		// Create shadow pass
 ...
  		// =====================================================================
  		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
@@ -2315,21 +2392,18 @@ namespace VizEngine
 +			passData.TargetDepthStencil = m_HDRDepthTexture;
  			passData.Material = m_PBRMaterial;
  			passData.InstancedShader = m_InstancedShader;
++			passData.Quad = m_FullscreenQuad;
 ...
  			m_ActivePath = std::make_unique<ForwardPlusRenderPath>();
  			break;
- 		case RenderPathType::Deferred:
--			// TODO: Chapter 47
--			VP_CORE_WARN("Deferred not yet implemented, falling back to Forward");
--			m_ActivePath = std::make_unique<ForwardRenderPath>();
--			type = RenderPathType::Forward;
++		case RenderPathType::Deferred:
 +			m_ActivePath = std::make_unique<DeferredRenderPath>();
- 			break;
++			break;
  		}
 
 ```
 
-The second change keeps the prepass off. If the prepass switch is on and the path has a G-buffer, drawing the depth twice would be wasted work. `ProvidesGBufferDepth()` has been in `RenderPath` since Chapter 43 for this purpose.
+The new condition keeps the prepass off. If the prepass switch is on and the path has a G-buffer, drawing the depth twice would be wasted work. That is why the path says so with `ProvidesGBufferDepth()`.
 
 ---
 

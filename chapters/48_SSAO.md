@@ -831,6 +831,7 @@ One line is enough. The lighting pass calls `UploadLighting()`, which passes the
  // Composes shadow pass, render path, and post-processing into a single Render() call.
  // Chapter 44: Light ownership moved to LightManager (SSBO-backed, no fixed light cap).
  // Chapter 45: Optional depth/normal prepass before the main render path.
+ // Chapter 46: The render path can be changed while the program runs.
 +// Chapter 48: Owns the SSAO effect. The render paths run it when their depth and normals are ready.
  
  #pragma once
@@ -1003,7 +1004,7 @@ With SSAO on, the Forward path now gets a prepass even if its switch is off. If 
 +		}
 +
  		// =========================================================================
- 		// Render Path Debug (Chapter 43), path selection (Chapter 46)
+ 		// Render Path Panel (Chapter 46)
  		// =========================================================================
 ```
 

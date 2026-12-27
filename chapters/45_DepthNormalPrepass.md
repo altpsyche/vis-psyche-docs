@@ -16,18 +16,7 @@ The GPU can already avoid some of it. When a fragment is behind the depth in the
 
 **This chapter's solution**: draw the scene twice. The first pass, the **prepass**, uses a shader that does almost nothing and fills the depth buffer. When the second pass starts, the depth of the nearest surface is known for every pixel, so early-Z rejects everything behind it, whatever the draw order.
 
-While we draw the geometry anyway, we also store its normals. Chapter 43 already reserved a place for both in `RenderPassData`:
-
-```cpp
-struct PrepassOutput
-{
-	std::shared_ptr<Texture> DepthTexture;
-	std::shared_ptr<Texture> NormalTexture;
-	bool Valid = false;
-};
-```
-
-It also gave every `RenderPath` a `NeedsDepthPrepass()` method. So far nothing calls it. We change that now.
+While we draw the geometry anyway, we also store its normals. The depth says where a surface is, the normal says which way it faces. Together they are a simple picture of the geometry, without any material or light.
 
 ---
 
@@ -302,6 +291,37 @@ Add the same declaration to the two shaders of the main pass. Nothing else chang
 
 The class follows `ShadowPass`: create the resources in the constructor, do the work in `Process()`, return a small struct. The difference is the depth texture, which comes in as a parameter.
 
+The struct goes next to `ShadowData`. `RenderPassData` gets a pointer to it, so that the render path can see the result. It is a pointer because the prepass is optional:
+
+**Update `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:**
+
+```diff
+ 		bool Valid = false;
+ 	};
+
++	/**
++	 * Output from the depth/normal prepass (Chapter 45).
++	 * DepthTexture is also the depth attachment of TargetFramebuffer.
++	 */
++	struct PrepassOutput
++	{
++		std::shared_ptr<Texture> DepthTexture;
++		std::shared_ptr<Texture> NormalTexture;
++		bool Valid = false;
++	};
++
+ 	/**
+ 	 * All data needed by a render path to execute its main pass.
+...
+
+ 		// Shared resources
+ 		ShadowData Shadow;
++		PrepassOutput* Prepass = nullptr;  // Null when no prepass ran this frame (Chapter 45)
+
+ 		// Target framebuffer for HDR output
+ 		std::shared_ptr<Framebuffer> TargetFramebuffer;
+```
+
 **Create `VizEngine/src/VizEngine/Renderer/DepthNormalPrepass.h`:**
 
 ```cpp
@@ -561,29 +581,6 @@ Three details:
 
 ## Step 6: Use the Depth in ForwardRenderPath
 
-`PrepassOutput` is already in `RenderPassData`. Only the comments change, to say what the fields promise:
-
-**Update `VizEngine/src/VizEngine/Renderer/RenderPassData.h`:**
-
-```diff
-
- 	/**
- 	 * Output from the depth/normal prepass (used by Forward+ and screen-space effects).
-+	 * DepthTexture is also the depth attachment of TargetFramebuffer (Chapter 45).
- 	 */
- 	struct PrepassOutput
- 	{
-...
-
- 		// Shared resources
- 		ShadowData Shadow;
--		PrepassOutput* Prepass = nullptr;
-+		PrepassOutput* Prepass = nullptr;  // Null when no prepass ran this frame (Chapter 45)
-
- 		// Target framebuffer for HDR output
- 		std::shared_ptr<Framebuffer> TargetFramebuffer;
-```
-
 **Update `VizEngine/src/VizEngine/Renderer/ForwardRenderPath.h`:**
 
 ```diff
@@ -640,7 +637,7 @@ Three details:
 
 ## Step 7: Wire SceneRenderer
 
-The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. The forward path does not need one, so it returns `false`. We add a switch, `SetEnableDepthPrepass()`, to turn it on anyway. It is off by default.
+The forward path works with and without a prepass, and only a measurement can say which is faster. So we add a switch, `SetEnableDepthPrepass()`. It is off by default.
 
 **Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.h`:**
 
@@ -664,12 +661,12 @@ The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. Th
  	/**
  	 * SceneRenderer orchestrates the full rendering pipeline:
  	 *   1. Shadow pass (shared)
--	 *   2. Main render path (Forward / Forward+ / Deferred)
+-	 *   2. Main render path
 -	 *   3. Skybox
 -	 *   4. Stencil outlines
 -	 *   5. Post-processing (Bloom -> Tone Mapping -> Color Grading)
-+	 *   2. Depth/normal prepass (when the path or the application asks for it)
-+	 *   3. Main render path (Forward / Forward+ / Deferred)
++	 *   2. Depth/normal prepass (when the application asks for it)
++	 *   3. Main render path
 +	 *   4. Skybox
 +	 *   5. Transparent objects
 +	 *   6. Stencil outlines
@@ -681,8 +678,7 @@ The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. Th
  		// Shadow pass access
  		ShadowPass* GetShadowPass() { return m_ShadowPass.get(); }
 
-+		// Depth/normal prepass (Chapter 45). It always runs for a path that needs it;
-+		// this switch turns it on for the other paths too
++		// Depth/normal prepass (Chapter 45)
 +		void SetEnableDepthPrepass(bool enable) { m_EnableDepthPrepass = enable; }
 +		bool GetEnableDepthPrepass() const { return m_EnableDepthPrepass; }
 +		DepthNormalPrepass* GetDepthPrepass() { return m_DepthPrepass.get(); }
@@ -697,8 +693,6 @@ The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. Th
 +		std::unique_ptr<DepthNormalPrepass> m_DepthPrepass;  // Chapter 45
 +		bool m_EnableDepthPrepass = false;
  		std::unique_ptr<PostProcessPipeline> m_PostProcess;
-
- 		RenderPathType m_CurrentPathType = RenderPathType::Forward;
 ```
 
 **Update `VizEngine/src/VizEngine/Renderer/SceneRenderer.cpp`:**
@@ -743,7 +737,7 @@ The prepass runs when the active path asks for it with `NeedsDepthPrepass()`. Th
 -		RenderPassData passData;
  		const bool pathReady = m_ActivePath && m_ActivePath->IsValid();
 +		PrepassOutput prepassOutput;
-+		if (pathReady && (m_EnableDepthPrepass || m_ActivePath->NeedsDepthPrepass())
++		if (pathReady && m_EnableDepthPrepass
 +			&& m_DepthPrepass && m_DepthPrepass->IsValid())
 +		{
 +			prepassOutput = m_DepthPrepass->Process(scene, camera, renderer, drawInstanced);
@@ -832,7 +826,7 @@ On a resize, `CreateHDRFramebuffer()` creates a new depth texture. The prepass m
 ...
 
  		uiManager.EndWindow();
-
++
 +		// =========================================================================
 +		// Depth & Normal Prepass Panel (Chapter 45)
 +		// =========================================================================
@@ -856,10 +850,9 @@ On a resize, `CreateHDRFramebuffer()` creates a new depth texture. The prepass m
 +			}
 +			uiManager.EndWindow();
 +		}
-+
- 		// =========================================================================
- 		// Render Path Debug (Chapter 43)
- 		// =========================================================================
+ 	}
+
+ 	// Copies a preset of the factory into the surface of an object (Chapter 42)
 ```
 
 ---
@@ -964,7 +957,7 @@ At this point, your engine has:
 
 **Invariant positions** in the main shaders and the prepass shaders.
 
-**A prepass that render paths can request** with `NeedsDepthPrepass()`, and that the application can turn on with `SetEnableDepthPrepass()`.
+**A switch for the prepass**, `SetEnableDepthPrepass()`, because it does not pay off in every scene.
 
 ---
 

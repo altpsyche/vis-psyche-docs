@@ -319,10 +319,10 @@ Movement needs **delta time**, the seconds since the last frame. Multiplying the
 ```
 
 > [!NOTE]
-> **Raw GLFW here, Input system later**: This code polls GLFW directly. Chapter 21 builds an `Input` abstraction (`Input::IsKeyHeld`, `Input::GetMouseDelta`) that replaces these calls.
+> **Raw GLFW**: This code asks GLFW directly for the state of a key. For four keys that is good enough.
 
 > [!NOTE]
-> The aspect ratio is set once. If you resize the window, the picture is stretched. Chapter 25 adds the resize event that fixes this.
+> The aspect ratio is set once. If you resize the window, the picture is stretched. That is expected for now: nothing tells the camera about the new size.
 
 ---
 

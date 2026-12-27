@@ -47,7 +47,6 @@ namespace VizEngine
 
         // Material
         glm::vec4 Color = glm::vec4(1.0f);          // Per-object tint color
-        float Roughness = 0.5f;                      // 0 = smooth, 1 = rough (used by the lighting in Chapter 17)
         std::shared_ptr<Texture> TexturePtr;        // Optional texture
 
         // State
@@ -357,9 +356,6 @@ Now build the scene. `Scene::Render()` replaces the uniform and draw calls in th
 
 > [!WARNING]
 > The reference returned by `scene.Add()` is valid only until the next `Add()` or `Remove()`, because the vector may move its objects in memory. Configure an object right after you add it, as above.
-
-> [!NOTE]
-> **Scene Setup Location**: Scene creation and management currently happens in `Application::Run()`. When we later separate game logic from engine infrastructure, scene setup will move to an `OnCreate()` lifecycle method, keeping Application focused on game-specific code.
 
 ---
 

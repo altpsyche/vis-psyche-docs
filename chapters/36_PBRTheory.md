@@ -38,7 +38,7 @@ This is the gold leaf sphere at the end of **Chapter 35**, with two values of th
 | **Consistency** | Same material looks correct in any scene |
 | **Industry standard** | Unreal Engine, Unity, Blender, glTF all use PBR |
 
-> **What we'll learn**: This chapter establishes the mathematical foundation. In **Chapter 37**, we'll implement it in GLSL. In **Chapter 38**, we'll add Image-Based Lighting using the cubemap from Chapter 30.
+> **What we'll learn**: This chapter establishes the mathematical foundation. In **Chapter 37**, we'll implement it in GLSL.
 
 ---
 
@@ -300,7 +300,7 @@ The $k$ parameter differs for direct lighting vs. IBL:
 | **Direct lighting** | $k = \frac{(\text{roughness} + 1)^2}{8}$ |
 | **IBL** | $k = \frac{\text{roughness}^2}{2}$ |
 
-> **Note**: We use the direct lighting formula in this chapter. Chapter 38 (IBL) uses the IBL formula.
+> **Note**: Our light comes from lamps, which is direct lighting, so we use the first formula. The second one is for light that arrives from the whole environment at once (IBL, image-based lighting).
 
 ### GLSL Implementation
 
@@ -411,7 +411,7 @@ Let's visualize how these parameters affect appearance. Our Blinn-Phong shader c
 
 ![Three rows of five spheres: red plastic and gold with growing roughness, and a pale orange row that changes from plastic to metal](../images/37-materials.png)
 
-The rows are the three tables below: a red dielectric and gold with **Roughness** from 0.05 to 1.0, and a row with **Metallic** from 0.0 to 1.0. Several lamps shine on the spheres, and each lamp makes one highlight. The spheres do not reflect the sky yet, so the smooth gold sphere is almost black between its highlights. The words "mirror" and "environment" in the tables need **Chapter 38**.
+The rows are the three tables below: a red dielectric and gold with **Roughness** from 0.05 to 1.0, and a row with **Metallic** from 0.0 to 1.0. Several lamps shine on the spheres, and each lamp makes one highlight. The spheres do not reflect the sky yet, so the smooth gold sphere is almost black between its highlights. The words "mirror" and "environment" in the tables describe the real material, not yet our picture.
 
 ### Roughness Progression (Dielectric, metallic=0)
 

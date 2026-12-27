@@ -1245,7 +1245,7 @@ Set the IBL uniforms in `SetupDefaultLitShader()`. The texture units change here
 |------|---------|
 | 0 | Albedo |
 | 1 | Normal map |
-| 2-4 | Free, for material maps in later chapters |
+| 2-4 | Free |
 | 5 | Irradiance map |
 | 6 | Prefiltered environment |
 | 7 | BRDF LUT |
@@ -1609,9 +1609,6 @@ Store the parameters as members, pass them to the shader in `SetupDefaultLitShad
  	bool m_EnableOutlines = true;
 ```
 
-> [!NOTE]
-> **Chapter 42** introduces `PBRMaterial`, which wraps the uniforms of this shader. For now, direct uniform calls keep this chapter focused on the IBL math.
-
 Build and run again. With the default **Ground Color** the picture does not change. Our HDRI is a dusk sky that is brighter than this color everywhere, even below the horizon, so there is nothing to fix. The default is a safety net for darker environments.
 
 To see the fallback work, select **Sphere**, set **Metallic** to 1.0 and **Roughness** to 0.05, and set **Ground Color** to white. Then move **Ground Intensity** between 0 and 1. The lower half of the sphere reflects what is below the horizon, and it gets brighter.
@@ -1649,10 +1646,10 @@ In an environment with dark areas:
 | **Physically accurate?** | No - this is an approximation |
 | **Why do it anyway?** | Pure black metals look wrong to human eyes |
 | **Production engines?** | Use the same technique as a fallback layer |
-| **Better alternatives?** | SSR (Chapter 49: Screen-Space Reflections) |
+| **Better alternatives?** | Reflections calculated from the scene itself, at a much higher cost |
 
 > [!NOTE]
-> This is a common real-time rendering approximation. The "minimum metallic reflection floor" bypasses the BRDF to guarantee visibility. For production quality, layer this with Screen Space Reflections (SSR), covered in **Chapter 49 (Screen-Space Reflections)**.
+> This is a common real-time rendering approximation. The "minimum metallic reflection floor" bypasses the BRDF to guarantee visibility. It only knows the environment, not the objects next to the surface.
 
 ---
 
@@ -1672,9 +1669,6 @@ You have implemented:
 - **Full PBR pipeline** - Direct + ambient lighting with physically-based materials
 
 Your engine now renders materials that respond correctly to **both** direct lighting and environment lighting—the same approach used by AAA game engines.
-
-> [!TIP]
-> The reflection fallback is an approximation technique common in real-time rendering. For production-quality reflections, see **Chapter 49**, which covers Screen-Space Reflections (SSR).
 
 ---
 
