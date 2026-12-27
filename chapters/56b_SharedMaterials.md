@@ -2005,7 +2005,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **A way back.** Before **Save** overwrites a material, copy the old file to a second one with the ending `.bak`. Also hide **Save** for a pink material whose file is broken. *Check:* break a material file with a text editor and start the program. Nobody can destroy the file with a click.
-2. **One material, many colors.** Give `MeshRenderer` a color that multiplies the one of its material. Now two objects can share a material and differ in their color. *Check:* start with one render path, and compare the picture with the other two. When all three agree, you have found every place that sends a material to a shader.
+2. **One material, many colors.** Give `MeshRenderer` a color that multiplies the one of its material. Now two objects can share a material and differ in their color. *Check:* start with one render path, and compare the picture with the other two. If they differ, you have missed a place that sends a material to a shader. If they agree, look at the instanced cubes too: all three paths draw them with the same function.
 
 ---
 

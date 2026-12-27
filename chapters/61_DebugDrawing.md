@@ -1144,7 +1144,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Lines that stay.** Something that happens in a single frame is too short to see. Give `DebugDraw` a second kind of line that stays for a number of seconds. `Clear()` then has to know how much time has passed. *Check:* write a test, because this class works without OpenGL: a line for one second is there after half a second, and gone after one and a half.
-2. **A grid.** Write a function that draws a grid on the ground, with one line per meter and a stronger one every ten meters. *Check:* use it to measure the pyramid. Fly close to the ground, and find out from where on the lines get gaps.
+2. **A grid.** Write a function that draws a grid on the ground, with one line per meter and a stronger one every ten meters. *Check:* use it to measure the pyramid. Then set **Hidden Parts** to 0, and fly close to the ground. Find out from where on the lines get gaps, at a height of 1 m and of 5 m.
 
 ---
 

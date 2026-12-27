@@ -1652,7 +1652,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Too small to see.** Leave out objects that cover less than two pixels. The box, the distance and the angle of the camera are enough for an estimate. *Check:* the picture must not change where you can see it. Count the objects that you save in a scene with many small ones. Then think about shadows: may you use the same test for the sun?
-2. **The instanced cubes.** Put one box around the whole group when its matrices are made, and test this box. *Check:* look away from the cubes, and watch the times on the GPU. What happens if you see a single cube at the edge?
+2. **The instanced cubes.** Put one box around the whole group when its matrices are made, and test this box. *Check:* 100 cubes are too few to measure, so set `gridSize` to 300 and `spacing` to 0.1. Look away from the cubes, and watch the times on the GPU. What happens if you see a single cube at the edge, and why does the time of the shadow stay?
 
 ---
 

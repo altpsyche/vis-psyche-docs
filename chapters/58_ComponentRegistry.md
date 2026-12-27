@@ -1691,7 +1691,7 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **Ranges that count.** A file with `"NearPlane": 0` breaks the picture. Move numbers into the range of their field when they are loaded, and log a warning. A range where both ends are 0 has no limits. *Check:* write a test with a value that is too small, one that is too large, and one without limits.
+1. **Ranges that count.** A file with `"NearPlane": 0` breaks the picture. Move numbers into the range of their field when they are loaded, and log a warning. A range where both ends are 0 has no limits. *Check:* write a test with a value that is too small, one that is too large, and one without limits. A test of this chapter now fails: decide whether the test or your change is wrong. Then load a `Scale` of -1, which mirrors an object, and decide what its range must be.
 2. **New name, old files.** Let a field have a former name that is used if the current one is missing in the file. *Check:* write a test: rename a field, and load a text with the old name. The value arrives. The next text that you write has only the new name.
 
 ---

@@ -2124,7 +2124,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Take it back.** Before **Apply to Prefab** writes the file, keep its old text in memory, and add a button that writes it back. *Check:* make all lamps ten times brighter with one click, and undo it. All copies in the open scene must follow.
-2. **Warn me first.** Applying one lamp throws away the changes in the others. Before that happens, count the copies that have changed parts, and show the number next to the button. *Check:* change two lamps. Each of them must say that one other copy would lose something.
+2. **Warn me first.** Applying one lamp throws away the changes in the others. Before that happens, count the copies that have changed parts, and show the number next to the button. A new copy in an empty `Scene` shows what an unchanged one looks like. *Check:* the lamps hover, and this changes them too. So set **Animation Speed** to 0 and click **Load Scene**. Then change two lamps. Each of them must say that one other copy would lose something.
 
 ---
 

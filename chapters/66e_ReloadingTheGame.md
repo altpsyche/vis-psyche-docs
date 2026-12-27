@@ -1184,7 +1184,7 @@ This is also the end of **Part XIV**. When it began, the scene was made in C++ c
 
 ## Exercises
 
-1. **Predict, then try.** While the player runs, make these four changes one after the other: another speed in a behaviour, an exception in `VP_GAME()`, a new field in a component, and a new function in a header of the engine. Write down before each build what the player will do. *Check:* compare with the log. Explain each wrong guess.
+1. **Predict, then try.** While the player runs, make these changes one after the other: another `Speed` in `Spin`, another `Height` in `Hop`, an exception in `VP_GAME()`, a new field in a component, and a new function in a header of the engine. Write down before each build what the player will do. *Check:* compare with the window and the log. Explain each wrong guess.
 2. **The silent case.** If you change a `.cpp` file of the engine, the program goes on with the old engine and does not say so. Let the build write a stamp for the engine too, as it does for the game, and log a warning when it changes. *Check:* change a text in the engine and build: a warning. Change only the game: no warning.
 
 ---

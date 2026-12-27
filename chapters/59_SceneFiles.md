@@ -2640,7 +2640,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **A scene without the program.** Write a scene file in a text editor: a ground, two cubes, a sun, an environment and a camera. Use only the names that you find in `sandbox.scene`. *Check:* load it, save it under another name, and compare the two files. Explain each difference.
-2. **Unsaved changes.** Show whether the scene has changed since it was saved. The simplest way is to compare the text that **Save Scene** would write with the one that it wrote last. *Check:* change a value and change it back. Then watch the spinning objects: why does the scene never stay unchanged, and what would you leave out of the comparison?
+2. **Unsaved changes.** Show whether the scene has changed since it was saved. The simplest way is to compare the text that **Save Scene** would write with the one that it wrote last. *Check:* set **Animation Speed** to 0 and save. Change a value and change it back. Then let the objects spin again: why does the scene never stay unchanged, and what would you leave out of the comparison?
 
 ---
 

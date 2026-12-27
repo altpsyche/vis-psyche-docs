@@ -1747,8 +1747,8 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **A test for a limit.** Chapter 53 says that an object changes its shape if you detach it from a parent that is larger in one direction and turned. Write a test that proves it, and a second one that shows that nothing changes with an even scale. *Check:* break `FromMatrix()` on purpose. At least one of your tests must fail.
-2. **The log in the program.** spdlog can write to several places at once. Add a sink that keeps the last 100 lines in memory, and show them in a panel, with warnings in yellow and errors in red. *Check:* start the program without one of its models, and find the error in the panel.
+1. **A test for a limit.** Chapter 53 says that a turned object changes its shape if you detach it from a parent that is larger in one direction. Write a test that proves it, and a second one that shows that nothing changes with an even scale. *Check:* break `FromMatrix()` on purpose. At least one of your tests must fail.
+2. **The log in the program.** spdlog can write to several places at once. Add a sink that keeps the last 1000 lines in memory, and show them in a panel, with warnings in yellow and errors in red. *Check:* start the program without one of its models, and find the error in the panel.
 
 ---
 

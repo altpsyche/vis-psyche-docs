@@ -1240,7 +1240,7 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **How much memory?** Show an estimate of the memory next to each texture in the list of the assets, and the sum below. The size and the number of channels are enough, and the mipmaps add a third. *Check:* add a second copy of a model. The sum must not change.
+1. **How much memory?** Show an estimate of the memory next to each texture and each model in the list of the assets, and the sum below. The memory of a model is the sum of its textures. Width times height times 4 bytes is enough, and the mipmaps add a third. *Check:* add a second copy of a model. The sum must not change.
 2. **Did you mean ...?** If a file is missing, look for a file in the same folder whose name differs only in upper and lower case, and write it into the log. *Check:* ask for the duck as `duck.glb` instead of `Duck.glb`. On Windows the file is found anyway, so there you need another test.
 
 ---

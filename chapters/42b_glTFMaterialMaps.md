@@ -898,7 +898,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Read the two missing numbers.** glTF stores a `scale` in `normalTexture` and a `strength` in `occlusionTexture`, and tinygltf has already read them. Bring both to the shader. The scale multiplies x and y of the normal before you normalize it. The strength mixes between 1.0 and the value of the texture. *Check:* a scale of 0 looks the same as no normal map, and a strength of 0 the same as no occlusion map.
-2. **Brighter emissive surfaces.** Read `emissiveStrength` from the extension `KHR_materials_emissive_strength`. tinygltf keeps it in `extensions` of the material. *Check:* add the extension with the value 10 to a copy of a `.gltf` model with an emissive map. It must glow through the bloom without a change in the panel.
+2. **Brighter emissive surfaces.** Read `emissiveStrength` from the extension `KHR_materials_emissive_strength`. tinygltf keeps it in `extensions` of the material. *Check:* get the folder `Models/WaterBottle/glTF` from the sample repository, and add the extension with the value 10 to its `.gltf` file. Load this file instead of the `.glb`. The display must glow through the bloom without a change in the panel.
 
 ---
 

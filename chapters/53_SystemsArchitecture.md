@@ -1822,7 +1822,7 @@ The comparison saves about two thirds of the time when a scene stands still. Wha
 
 ## Limits of the Method
 
-- **A `Transform` cannot store every matrix.** If a parent is larger in one direction and also turned, a turned child below it becomes slanted. The passes draw this correctly, because they use the matrix. But if you attach an object to such a parent, or detach it from one, `FromMatrix()` has to leave the slant out, and the object changes its shape. Use the same scale for all three axes of a parent.
+- **A `Transform` cannot store every matrix.** If a parent is larger in one direction, a turned child below it becomes slanted. The passes draw this correctly, because they use the matrix. But if you attach an object to such a parent, or detach it from one, `FromMatrix()` has to leave the slant out, and the object changes its shape. Use the same scale for all three axes of a parent.
 - **The result is as old as the last call.** If you change a `Transform` after `UpdateWorldTransforms()`, you see it in the next frame. This is the case for everything in the panel. An entity that is created there also appears one frame later.
 - **Nothing checks the order of the systems.** It is written down once, in `OnUpdate()`, and a wrong order gives no message.
 - **The sun and the instanced cubes cannot have a parent.** They have no `Transform`.

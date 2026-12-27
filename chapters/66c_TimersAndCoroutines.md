@@ -1492,7 +1492,7 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **Close early.** While the barrier is open, a second message should close it at once. While it closes, a message opens it again. Change only `Barrier`. *Check:* press **F** at every point of the story. The arm must never jump, and it must not close on the camera.
+1. **Close early.** While the barrier is open, a second message should close it at once. While it closes, a message opens it again. Change only `Barrier`. *Check:* press **F** at every point of the story. The arm must never jump, and it must not close on the camera. Also decide what happens if somebody walks under the arm while it comes down.
 2. **A traffic light.** Tell the story of a traffic light in one coroutine: red, red and yellow, green, yellow, and again. Then add a pedestrian: a message makes the green end sooner, but not before it has lasted two seconds. *Check:* pause the game during yellow. Save and load during green: what does your `OnStart()` have to do?
 
 ---

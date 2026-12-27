@@ -2257,8 +2257,8 @@ This is also the end of Part XII. The renderer has three paths, two screen-space
 
 ## Exercises
 
-1. **Where do the lines cross?** Compare Forward with Forward+, and write down the time of the pass **Lighting** for 0, 16, 64, 256 and 1024 small lights. From which number on is Forward+ faster on your GPU? Do it again with a smaller window, and explain the difference.
-2. **The bad frames.** An average hides a single slow frame. Let `GPUTimer` also keep the longest time of each pass since the last update, and show it in a column of its own. *Check:* in a quiet scene, both columns are close. Then move the camera quickly, and see which pass jumps.
+1. **Where do the lines cross?** Compare Forward with Forward+ for 0, 16, 64, 256 and 1024 small lights. Write down the time of **Lighting** and add **Light culling** to it, because only Forward+ needs it. From which number on is Forward+ faster on your GPU? Do it again with a much smaller window, and explain the difference.
+2. **The bad frames.** An average hides a single slow frame. Let `GPUTimer` also keep the longest time of each pass since the last update, and show it in a column of its own. *Check:* in a quiet scene, both columns are close, except for a jump in a different pass now and then. That is probably another program that uses the GPU. Then move the camera quickly, and see which pass gets slower again and again.
 
 ---
 

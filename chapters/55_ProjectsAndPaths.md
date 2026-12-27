@@ -1188,11 +1188,11 @@ cmake --build build
 
 ## Limits of the Method
 
-- **The build folder works only on your computer.** The paths file contains absolute paths. To give the program to somebody, you would have to put the resources and the assets next to it and write a paths file with relative paths.
+- **The build folder works only on your computer.** The paths file contains absolute paths. To give the program to somebody, you would have to put the resources and the assets next to it and write a paths file with relative paths. On Linux, the program also remembers where the library of the engine was built, and does not look for it in its own folder.
 - **Two projects with the same name share one folder of the user.** So do the debug and the release build of one project, and their logs replace each other.
 - **Every project builds the whole engine again.**
 - **A shader is read once, at the start.** You see a change without a build, but not without a new start.
-- **Windows and special characters.** We wrote the code for names such as `Jörg` by the documentation of the libraries, and we tested it on Linux only.
+- **Windows and special characters.** We wrote the code for names such as `Jörg` by the documentation of the libraries, and we tried it on Linux, and with programs for Windows in Wine. We have not tried a real Windows.
 
 ---
 
@@ -1232,7 +1232,7 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **Give it to somebody.** Do by hand what the first limit describes: a folder with the program, the library of the engine, `resources`, the assets and a paths file with relative paths. *Check:* rename the folder of the repository for a moment, and start your copy. Write down each file that you forgot. It is the list for a script.
+1. **Give it to somebody.** Do by hand what the first limit describes: a folder with the program, the library of the engine, `resources`, the project file with its assets, and a paths file with relative paths. On Linux, start it with `LD_LIBRARY_PATH=. ./Sandbox`. *Check:* rename the folder of the repository for a moment, and start your copy. Write down each file that you forgot. It is the list for a script.
 2. **Two builds, two logs.** Let the debug build and the release build of a project keep separate files in the folder of the user. *Check:* start both at the same time. Each one has a log of its own, and the places of the windows do not influence each other.
 
 ---

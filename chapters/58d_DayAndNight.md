@@ -1349,7 +1349,7 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **A moon that changes.** Let **MoonPhase** go from new moon to full moon and back within eight days. You have to notice when a new day begins, and also when somebody drags the hour over midnight. *Check:* let the days last a few seconds, and count them.
+1. **A moon that changes.** Let **MoonPhase** go from new moon to full moon and back within eight days. You have to notice when a new day begins. *Check:* let the days last a few seconds, and count them. Then drag the hour to 24 while the days run, and hold it there: only one new day may begin. Which hour is better than midnight for changing the moon?
 2. **Summer and winter.** Let **NoonHeight** follow the day of the year, high in summer and low in winter. Then look at the length of the day: it is still 12 hours. *Check:* describe what has to change in the path of the sun so that summer days get longer. Implement it if you like to work with angles.
 
 ---

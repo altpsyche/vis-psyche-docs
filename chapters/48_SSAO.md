@@ -1126,8 +1126,8 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **Occlusion for mirrors.** In `pbr_lighting.glsl`, `ao` darkens `specularIBL` as much as the diffuse part. Use it for the diffuse part only, and then try something in between: the smoother the surface, the weaker the effect. *Check:* smooth metal changes, and the ground stays nearly as it was. Decide which picture you believe, and why.
-2. **Half the size.** Let `SSAOEffect` work with half the width and half the height. A pixel of the small image is no longer a pixel of the depth buffer, so every `texelFetch()` with `gl_FragCoord` needs a second look, in the two SSAO shaders and in `pbr_lighting.glsl`. *Check:* the dark areas stay at the same places. Look at the edges of objects: what got worse?
+1. **Occlusion for mirrors.** In `pbr_lighting.glsl`, `ao` darkens `specularIBL` as much as the diffuse part. Use it for the diffuse part only, and then try something in between: the smoother the surface, the weaker the effect. *Check:* smooth metal loses its dark areas completely. The ground keeps most of them, but gets a little lighter as well. Decide which picture you believe, and why.
+2. **Half the size.** Let `SSAOEffect` work with half the width and half the height. A pixel of the small image is no longer a pixel of the depth buffer, so every `texelFetch()` with `gl_FragCoord` needs a second look, in the two SSAO shaders, in `pbr_lighting.glsl` and in `instanced.shader`. *Check:* the dark areas stay at the same places, also with the instancing demo on. Look at the edges of objects: what got worse?
 
 ---
 

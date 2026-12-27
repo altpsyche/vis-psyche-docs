@@ -1554,8 +1554,8 @@ At this point, your engine has:
 
 ## Exercises
 
-1. **A second game.** Create another game with one scene and one behaviour of your own, and start it with the same player. *Check:* the player was not built again. Start each of the two games with the paths file of the other build folder, and read what the engine says.
-2. **A title and a size.** Let the project file set the title and the size of the window. *Check:* without the entries, everything is as before. Decide what wins if the settings of the user contain another size, and look at how Chapter 55b answers this question.
+1. **A second game.** Create another game with one scene and one behaviour of your own. Add it to the `CMakeLists.txt` of MyGame with a second `vizpsyche_add_game()`, and start it with the same player. *Check:* the build does not compile the player again. Then build both games once more in a second folder, with `-DCMAKE_BUILD_TYPE=Release`. Give the paths file of one folder to the player of the other, and read what the engine says.
+2. **A title and a size.** Let the project file set the title and the size of the window. *Check:* without the entries, everything is as before. Delete `Player.settings.json` before you try it, or you only see the size of the last time. Decide what wins if the settings of the user contain another size, and look at how Chapter 55b answers this question.
 
 ---
 

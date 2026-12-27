@@ -744,7 +744,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **A clock for one object.** Write a component with a speed that `Spin` and `Hover` multiply with their time. *Check:* one object runs in slow motion, the others at normal speed. In a pause, all of them stand still.
-2. **A picture of the last frames.** Draw the lengths of the last 200 frames as a curve, with `ImGui::PlotLines()` behind a function of `UIManager`. Show the measured time and the game time. *Check:* drag the window. You must see where the limit cuts off the peak.
+2. **A picture of the last frames.** Draw the lengths of the last 200 frames as a curve, with `ImGui::PlotLines()` behind a function of `UIManager`. Show the measured time and the game time, both with the same scale up to 200 ms. *Check:* click **Freeze for 1 Second**. You must see where the limit cuts off the peak.
 
 ---
 

@@ -1357,7 +1357,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Three times, then once.** Write a behaviour that counts the messages that it receives, and passes every third one on to its own target. Put it between a switch and a barrier. *Check:* neither the switch nor the barrier has to change.
-2. **Lights out.** Write a message `Nightfall`, and a behaviour that sends it once to each lamp when the hour passes 18. The lamps switch themselves on. *Check:* let the days run quickly. Add a lamp that is switched off, and predict whether it gets the message.
+2. **Lights out.** Write a message `Nightfall`, and a behaviour that sends it once to each lamp when the hour passes 18. The lamps switch themselves on. *Check:* turn all lamps off and let the days run quickly. Turn one lamp off with **IsOn** and another one with **Enabled**, and predict which of them gets the message.
 
 ---
 

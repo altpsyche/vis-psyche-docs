@@ -1267,7 +1267,7 @@ At this point, your engine has:
 ## Exercises
 
 1. **Do not lose my changes.** The file wins over the panel without a word. Remember that somebody has changed a material in the panel and has not saved it, and log a warning if the file replaces it. *Check:* change it in the panel and then in the file: a warning. Save first, then change the file: no warning.
-2. **A shader that shows its age.** Add a line to `Shader` that remembers when it was compiled last, and list all shaders with this time in a panel. *Check:* save a file that several shaders include, such as `pbr_lighting.glsl`. Predict which rows change before you look.
+2. **A shader that shows its age.** Add a line to `Shader` that remembers when it was compiled last, and list all shaders with this time in a panel. *Check:* save a file that several shaders include, such as `alpha_test.glsl`. Predict which rows change before you look. Then do the same with `pbr_lighting.glsl`, once in the **Forward+** path and once in **Deferred**.
 
 ---
 
