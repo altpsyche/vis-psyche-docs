@@ -34,6 +34,7 @@ Each release is for Windows and Linux. Before it goes out:
 
 - CI has built it with MSVC and GCC and run the tests. A workflow for this is in the repository of the engine (`check.yml`), but it has not run through yet. It matters most for the game library (Ch 66d, 66e): its parts for Windows have been compiled with Clang and run in Wine, but not with MSVC and not on a real Windows.
 - A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
+- For 0.1, a reader who has not worked on the book has followed at least three chapters: one from the beginning, one about rendering and one from Part XIV. The scripts prove that the code fits. Only a person can say whether the explanations teach.
 
 Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine finds many Windows errors on Linux. Its first run found two: a function with the name of a macro in `windows.h`, and a test that deleted a library which was still loaded. It does not replace MSVC or real Windows drivers.
 
@@ -274,9 +275,9 @@ Running a game (Ch 61 to 66g):
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
-| 67 | Editor Architecture | EditorApp, docking, play mode on a copy of the scene | Planned
+| 67 | Editor Architecture | A view for `SceneRenderer` (camera, target, last frame), EditorApp, docking, play mode on a copy of the scene | Planned
 | 68 | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building and loading its game code | Planned
-| 68b | Installed Engine | Install rules, CMake package, headers of the dependencies, resource folder, a test project that uses only the installed copy | Planned
+| 68b | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
 | 69 | Scene Hierarchy | Entity tree, selection, parenting | Planned
 | 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities | Planned
 | 71 | Viewport | Framebuffer viewport, camera of the editor, grid, picking an object by its bounds (Ch 62) | Planned
@@ -288,6 +289,7 @@ Running a game (Ch 61 to 66g):
 
 **What the planned chapters still need**
 
+- **Ch 67**: `SceneRenderer` is made for one window. One size, one HDR target, one last frame for SSR and one list of visible objects are members of it. The chapter begins with a view that owns what belongs to one picture: the camera, the target with its size, and everything that is kept until the next frame. Shaders, materials and the sky stay shared. The picture of the window must not change. Only then come the panels, and Ch 71 uses such a view. If this is too much for one chapter, it becomes a chapter of its own before the editor.
 - **Ch 67**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
 - **Ch 67**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Either the engine exports ImGui, or the UI of the editor belongs to the engine library. ImGuizmo goes to the same side.
 - **Ch 67**: `capture.py` starts the Sandbox, or a project outside the repository, with the player if the project is a library (Ch 66d). It needs a way to take pictures of the editor.
@@ -301,6 +303,8 @@ Running a game (Ch 61 to 66g):
 - **Ch 68**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
 - **Ch 68b**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
 - **Ch 68b**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
+- **Ch 68b**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
+- **Ch 68b**: `VP_GAME_BUILD` (Ch 66d) contains the full version of the compiler, so a game fits only an engine from exactly the same one. Nobody can use a finished engine like that. The check has to ask for what really matters: the kind of compiler, its standard library, Debug or Release, and a minimum version. Which versions fit together has to be tried, not assumed. The hash of the engine's headers (Ch 66e) stays exact.
 - **Ch 68b**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
 - **Ch 68b**: `replay.py` never runs `cmake --install`.
 - **Ch 73b**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. A game cannot choose the size or the icon of its window yet, and an exported game should start without an argument, from a paths file with the name of the player.
@@ -323,7 +327,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
 - **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handle of Ch 71b too.
 - **Ch 71b**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
-- **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own. The engine owns one renderer, for the window (Ch 65b).
+- **Ch 71**: `SSREffect` keeps the last frame of one camera, so each viewport needs its own. It is part of the view from Ch 67.
 - **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 73).
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 73**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
@@ -377,6 +381,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
+- **Before Ch 80**: a decision about the three render paths. Each new kind of light costs work in all of them, and again on Vulkan (Ch 101, 102, 108). Measure them with the comparison from Ch 50: a room with few lights, a street with many, objects behind each other, glass, in a release build and on more than one GPU. Then decide which ones get new features. The others keep working as they are, because no chapter takes code away without a reason. The rows of Ch 80, 101, 102 and 108 follow the decision.
 - **Ch 80**: `DebugDraw::Frustum()` can show the cone of a spot light as the view of its shadow map (Ch 61). It is one more view, so it needs one more list from `SceneRenderer::CollectVisible()` (Ch 62).
 - **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`. `ShadowPass::ComputeLightSpaceMatrix()` is public since Ch 62, and the list of shadow casters follows it.
 - **Ch 83**: instanced objects are always drawn (Ch 62), because their matrices are only on the GPU.
@@ -468,6 +473,7 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **Ch 97**: OpenGL has separate numbers for textures and storage buffers, a set in Vulkan has not. Today `u_AlbedoTexture` and the buffer of the lights both have binding 0. `set` and `push_constant` do not compile for OpenGL, and `gl_VertexID` and `gl_InstanceID` have other names in Vulkan. Macros can hide these differences. Combined samplers work in both.
+- **Ch 97**: 35 direct OpenGL calls are outside of `OpenGL/`: `SkyAtmosphere` 10, `Bloom` 6, `Engine` 5, `Skybox` 5, `SSREffect` 4, `SSAOEffect` 2, `DebugLinePass` 2, `DeferredRenderPath` 1. Most bind textures, set states or make mipmaps. No new ones until then, and each one moves behind the layer together with its pass (Ch 101 to 103). The five in `Engine` belong to the choice of the API (Ch 104).
 - **Ch 97**: the raw classes `Shader`, `Texture` and `Framebuffer` stay public, but they work only when the program starts with OpenGL. The types of the layer get other names. A game made with 1.0 starts with OpenGL.
 - **Ch 98**: many GPUs cannot use textures with three channels in Vulkan, and some have no 24 bit depth. The engine uses RGB16F, RGB8 and D24S8. They become RGBA16F, RGBA8 and a 32 bit depth. New OpenGL pictures for the comparison are taken after this step.
 - **Ch 98**: `glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)` gives OpenGL the depth range of Vulkan and keeps the direction of rendered textures. Only the presented picture is flipped, and front faces change sides in the Vulkan backend. The new depth range changes `view_position.glsl`, `ssr.shader`, `deferred_lighting.shader`, `light_culling.shader`, `pbr_lighting.glsl`, the near plane in `Bounds.cpp`, `DebugDraw.cpp` and every projection matrix.
