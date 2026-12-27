@@ -133,6 +133,22 @@ blockquote p:last-child {
     margin-bottom: 0;
 }
 
+/* Notes: > [!NOTE] and the others */
+.note, .tip, .important, .warning, .caution {
+    background: var(--bg-elevated);
+    border-left: 4px solid var(--ok);
+    padding: 1rem 1.5rem;
+    margin: 1.5rem 0;
+}
+
+.important, .warning { border-left-color: var(--warn); }
+.caution { border-left-color: var(--danger); }
+
+.note > .title p, .tip > .title p, .important > .title p, .warning > .title p, .caution > .title p {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
 /* Tables */
 table {
     width: 100%;

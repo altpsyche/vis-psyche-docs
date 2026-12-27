@@ -119,7 +119,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ---
 
-## Third-Party Libraries {#libraries}
+## Third-Party Libraries
 
 | Library | Purpose | Added |
 |---------|---------|-------|
@@ -288,7 +288,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 ---
 
-## Class Diagram {#class-diagram}
+## Class Diagram
 
 ```
 VizEngine (namespace)
@@ -733,7 +733,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 
 ---
 
-## Memory Management {#memory}
+## Memory Management
 
 ### Ownership Rules
 
@@ -833,7 +833,7 @@ VP_INFO("Float: {:.2f}", 3.14159);
 
 ---
 
-## Debugging Tips {#debugging}
+## Debugging Tips
 
 ### OpenGL Errors
 Debug output is enabled by default. Check the console for lines with the source, the type and the id of the message:

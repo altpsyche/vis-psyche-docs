@@ -3,11 +3,11 @@
 
 # Book info
 title: "VizPsyche Engine"
-subtitle: "Building a 3D Rendering Engine from Scratch"
+subtitle: "Building a 3D Game Engine from Scratch"
 author: "Siva Vadlamani"
-date: "2025"
+date: "2026"
 lang: en
-rights: "(c) 2025 Siva Vadlamani"
+rights: "(c) 2025-2026 Siva Vadlamani"
 
 # Title page (Eisvogel template)
 titlepage: true
@@ -30,9 +30,8 @@ fontsize: 11pt
 linestretch: 1.15
 book: true
 
-# Section numbering
-numbersections: true
-secnumdepth: 3
+# The headings have their numbers in the text, such as "Chapter 42b"
+numbersections: false
 
 # Chapter layout
 classoption:
@@ -45,4 +44,3 @@ listings-no-page-break: true
 
 # Headers and footers (Eisvogel)
 header-left: "VizPsyche Engine"
-footer-center: "\\thepage"

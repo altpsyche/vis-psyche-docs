@@ -18,6 +18,7 @@ This repository includes a build system that generates the book in multiple form
 | Python 3.8+ | [python.org](https://python.org) | Build script |
 | Pandoc 3.8+ | Windows: `scoop install pandoc`<br>Linux: package manager or [pandoc.org](https://pandoc.org/installing.html) | Document conversion |
 | LaTeX | Windows: `scoop install miktex`<br>Linux: TeX Live from the package manager | PDF generation |
+| Mermaid CLI 12.2+ (optional) | [Node.js](https://nodejs.org), then `npm install -g @mermaid-js/mermaid-cli` | Draws the diagrams. Without it, they stay code |
 
 ### Quick Start
 
