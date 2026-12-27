@@ -32,10 +32,10 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 Each release is for Windows and Linux. Before it goes out:
 
-- CI has built it with MSVC and GCC and run the tests. CI for the engine does not exist yet. The first need for it is the game library (Ch 66d, 66e): its parts for Windows are written by the documentation, and nobody has compiled or run them yet.
+- CI has built it with MSVC and GCC and run the tests. A workflow for this is in the repository of the engine (`check.yml`), but it has not run through yet. It matters most for the game library (Ch 66d, 66e): its parts for Windows have been compiled with Clang and run in Wine, but not with MSVC and not on a real Windows.
 - A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
 
-Between releases, a build with `clang-cl` that runs in Wine can find many Windows errors on Linux. It does not replace MSVC or real Windows drivers. This way is not tried yet.
+Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine finds many Windows errors on Linux. Its first run found two: a function with the name of a macro in `windows.h`, and a test that deleted a library which was still loaded. It does not replace MSVC or real Windows drivers.
 
 ---
 

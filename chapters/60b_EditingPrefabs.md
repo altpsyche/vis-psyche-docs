@@ -375,7 +375,7 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
  	bool ReadRoot(const std::filesystem::path& file, json& root);
  	void ReadMaterials(const json& root, const std::string& file, FileContext& context);
  	std::optional<UUID> ReadID(const json& object, const char* key);
-+	const json& GetObject(const json& entry, const char* key);  // Empty if there is none (Chapter 60b)
++	const json& FindObject(const json& entry, const char* key);  // Empty if there is none (Chapter 60b)
  	entt::entity CreateCopy(Scene& scene, const std::shared_ptr<const Prefab>& prefab, const UUID& id);
 
  	json WriteMaterial(const Material& material);
@@ -387,7 +387,7 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
  		return entry != object.end() && entry->is_string() ? UUID::FromText(entry->get<std::string>()) : std::nullopt;
  	}
 
-+	const json& GetObject(const json& entry, const char* key)
++	const json& FindObject(const json& entry, const char* key)
 +	{
 +		static const json s_Empty = json::object();
 +		const auto object = entry.find(key);
@@ -398,6 +398,8 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
  	{
  		const std::string name = Paths::ToUtf8(file);
 ```
+
+**`FindObject()`**: `GetObject` would be the obvious name, next to `ReadID()` and the others. But `windows.h` has a macro with this name, and spdlog includes `windows.h`. On Windows, some of our files would then look for a function `GetObjectW()`, which does not exist.
 
 **`Nested`** holds the contents of the inner prefabs, not only their paths. So the contents of a desk always describe one exact state: this desk, with this version of the lamp.
 
@@ -508,7 +510,7 @@ Until now, a part found its root by going up. That is no longer enough. Somebody
 +		// Not the text in the file: an angle can come back with another last digit (Chapter 58),
 +		// and what the file leaves out has a default
 +		const entt::entity first = context.Entities[prefab.RootID];
-+		ReadComponents(GetObject(prefab.Entities[0], "Components"), registry, first, context);
++		ReadComponents(FindObject(prefab.Entities[0], "Components"), registry, first, context);
 +		prefab.Root = WriteComponents(registry, first, context);
 +		return true;
 +	}
@@ -695,7 +697,7 @@ Now a copy. The code for one level goes into a function that can call itself:
 +			if (i > 0 && registry.all_of<PrefabCopy>(entities[i]))
 +				ReadDifferences(entry, registry, entities[i], context);
 +			else
-+				ReadComponents(GetObject(entry, "Components"), registry, entities[i], context);
++				ReadComponents(FindObject(entry, "Components"), registry, entities[i], context);
 +		}
 +
 +		for (size_t i = 1; i < entities.size(); i++)
@@ -1025,7 +1027,7 @@ If you unpack the desk, the lamp on it stays a lamp. But it belongs to the scene
 +			registry.emplace_or_replace<PrefabPart>(entity, part);
 
  			const auto nested = GetNested(*prefab, entry);
-+			RemoveOthers(registry, entity, nested ? nested->Root : GetObject(entry, "Components"), GetObject(entry, "Added"));
++			RemoveOthers(registry, entity, nested ? nested->Root : FindObject(entry, "Components"), FindObject(entry, "Added"));
 +			registry.remove<PrefabCopy>(entity);
  			if (!nested) continue;
 -			for (const auto& [inside, each] : FillCopy(scene, entity, nested))
@@ -1040,12 +1042,12 @@ If you unpack the desk, the lamp on it stays a lamp. But it belongs to the scene
 +			{
  				ReadDifferences(entry, registry, entities[i], context);
 -			else
--				ReadComponents(GetObject(entry, "Components"), registry, entities[i], context);
+-				ReadComponents(FindObject(entry, "Components"), registry, entities[i], context);
 +				continue;
 +			}
 +
 +			// What the file leaves out has its default, also at an entity that exists already
-+			const json& components = GetObject(entry, "Components");
++			const json& components = FindObject(entry, "Components");
 +			for (const auto& [name, object] : components.items())
 +			{
 +				const ComponentType* type = ComponentRegistry::Find(name);
@@ -1418,7 +1420,7 @@ First we need a writer that writes the inside of a copy. `WriteEntities()` leave
 +		for (const char* group : { "Components", "Added" })
 +		{
 +			json filtered = json::object();
-+			for (const auto& [name, object] : GetObject(own, group).items())
++			for (const auto& [name, object] : FindObject(own, group).items())
 +			{
 +				const ComponentType* type = ComponentRegistry::Find(name);
 +				if (!type || IsPersonal(name))

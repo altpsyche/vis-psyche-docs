@@ -542,7 +542,7 @@ namespace VizEngine
 		std::map<std::string, InputAction> actions;
 		for (const auto& [name, entry] : root.items())
 		{
-			const auto type = std::find(std::begin(s_TypeNames), std::end(s_TypeNames), GetObject(root, name.c_str()).value("type", json()));
+			const auto type = std::find(std::begin(s_TypeNames), std::end(s_TypeNames), FindObject(root, name.c_str()).value("type", json()));
 			if (type == std::end(s_TypeNames))
 			{
 				VP_CORE_WARN("Input: the \"type\" of \"{}\" must be button, axis, vector or motion", name);

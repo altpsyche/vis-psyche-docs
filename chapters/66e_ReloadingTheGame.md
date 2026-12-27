@@ -1039,12 +1039,12 @@ The tests cannot start a compiler. But a build is, seen from the player, only th
 
 ```bash
 # Windows
-curl.exe -L -o Tests\src\GameLibraryTests.cpp https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/src/GameLibraryTests.cpp
+curl.exe -L -o Tests\src\GameLibraryTests.cpp https://github.com/altpsyche/vis-psyche/raw/15a9a8c8ddb4830cac218c744579f8b3fac43f8c/Tests/src/GameLibraryTests.cpp
 curl.exe -L -o Tests\game\TestGame.cpp https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/game/TestGame.cpp
 curl.exe -L -o Tests\game\TestGame.h https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/game/TestGame.h
 
 # Linux
-curl -L -o Tests/src/GameLibraryTests.cpp https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/src/GameLibraryTests.cpp
+curl -L -o Tests/src/GameLibraryTests.cpp https://github.com/altpsyche/vis-psyche/raw/15a9a8c8ddb4830cac218c744579f8b3fac43f8c/Tests/src/GameLibraryTests.cpp
 curl -L -o Tests/game/TestGame.cpp https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/game/TestGame.cpp
 curl -L -o Tests/game/TestGame.h https://github.com/altpsyche/vis-psyche/raw/3801425aadf2eced5ee68f64ffea7e535b361624/Tests/game/TestGame.h
 ```
@@ -1145,7 +1145,7 @@ A reload does not leave anything behind. A game with a sky of its own used 198 M
 - **A game with a `thread_local` variable** can be reloaded, but each old version stays in memory (**Chapter 66d**).
 - **A game in another folder needs its stamp.** If you copy the library to another place, copy `libMyGame.so.stamp` as well, or set `HotReload` to `false`.
 - **A folder of the user that does not allow programs** (`noexec` on Linux) would stop the copy from loading. `HotReload = false` should help. We have not tried it.
-- **Windows.** We tested this chapter on Linux only. `GetCurrentProcessId()`, the two commands in Visual Studio, and deleting a copy there are written by the documentation. Two things are to be expected: while the player runs, Windows locks the library of the *engine*, so after a change of the engine the linker should report an error. And a debugger can lock the `.pdb` file of the game, so the next build can fail until you stop debugging.
+- **Windows.** We have built the programs for Windows with Clang and run them on Linux, in Wine. The tests pass, and the player replaces MyGame after a build. We have not tried Visual Studio with its two commands, or a real Windows. Two things are to be expected there: while the player runs, Windows locks the library of the *engine*, so after a change of the engine the linker should report an error. And a debugger can lock the `.pdb` file of the game, so the next build can fail until you stop debugging.
 
 ---
 

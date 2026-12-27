@@ -163,13 +163,15 @@ The contribution is the share of the color that goes into the bloom. Above the k
 **Formula** (quadratic soft knee):
 
 $$
-soft = luminance - threshold + knee \\
-soft = clamp(soft, 0, 2 \times knee) \\
-soft = \frac{soft^2}{4 \times knee + \epsilon}
+\begin{aligned}
+s_1 &= \text{luminance} - \text{threshold} + \text{knee} \\
+s_2 &= \text{clamp}(s_1,\ 0,\ 2 \cdot \text{knee}) \\
+\text{soft} &= \frac{s_2^2}{4 \cdot \text{knee} + \epsilon}
+\end{aligned}
 $$
 
 $$
-contribution = \frac{max(soft, luminance - threshold)}{luminance + \epsilon}
+\text{contribution} = \frac{\max(\text{soft},\ \text{luminance} - \text{threshold})}{\text{luminance} + \epsilon}
 $$
 
 **Visualization**:

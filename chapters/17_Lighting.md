@@ -368,7 +368,7 @@ A smooth cube has a small highlight, and a rough one has a wide highlight. Only 
 ## Check it
 
 1. **Light from above.** Set `light.Direction` to `glm::vec3(0.0f, -1.0f, 0.0f)` for a moment. All four sides of the cube are equally dark now, and they stay so while it turns. The light runs along them, so the diffuse part is 0, and only the ambient part is left. The sides of the pyramid still get some light, because they lean back.
-2. **What depends on the camera?** Fly around the cube from above. The highlight on its top moves with you, but the brightness of the rest does not change. The diffuse part contains only N and L. The view direction V is only in the specular part.
+2. **What depends on the camera?** Fly over the cube, turn around, and look back down at it. There is a bright highlight on its top, or next to it on the floor. It moves with you, but the brightness of the rest does not change. The diffuse part contains only N and L. The view direction V is only in the specular part.
 3. **Without `normalize`.** Replace `normalize(v_Normal)` with `v_Normal` in the fragment shader for a moment:
 
    | With `normalize` | Without |

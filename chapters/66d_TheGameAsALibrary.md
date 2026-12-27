@@ -1515,7 +1515,7 @@ While the game runs, it costs nothing that we could notice. A call into a librar
 - **Every game compiles an engine of its own**, and needs the player from the same build folder.
 - **Two games with the same project name share one folder of the user**, and now also the names of the files in it.
 - **The Sandbox can take a paths file too**, but it is no good player. It has a `Spin` of its own, so the one of MyGame is refused.
-- **Windows.** We wrote the parts with `LoadLibraryW()`, `wmain()` and `VS_DEBUGGER_COMMAND` by the documentation, and we tested this chapter on Linux only.
+- **Windows.** We have built the programs for Windows with Clang and run them on Linux, in Wine. The tests pass, and the player starts MyGame, also from a folder with special characters. We have not tried Visual Studio with its `VS_DEBUGGER_COMMAND`, or a real Windows.
 
 ---
 
