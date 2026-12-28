@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 69c, the engine contains:
+At the end of Chapter 69d, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -53,10 +53,10 @@ At the end of Chapter 69c, the engine contains:
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
 | **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, the hierarchy of the editor, and editing entities (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities. The program: menu commands with keys that can be changed, hierarchy, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy. It cannot change components yet |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities. The program: menu commands with keys that can be changed, hierarchy, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy, add new parts to a prefab, and use another file for a missing one. A scene with missing prefabs can be saved. It cannot change components yet |
 | **Package** | `cmake --install` makes a folder that can be moved: library, player, editor, resources, the headers for games, and `find_package(VizPsyche)` |
 | **Assets** | glTF loader (tinygltf), stb_image |
-| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
+| **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, KeptEntry, KeptReferences, KeptParent, MissingCube, SmoothMotion, and every class that inherits from Behaviour |
 
 ---
 
@@ -287,7 +287,7 @@ Running a game (Ch 61 to 66g):
 | 69 | Scene Hierarchy | Entity tree as a list of lines, search, sorting, icons from a font, selection of one or several entities as IDs, order and parents by dragging, switching on and off | Complete
 | 69b | Editing Entities | Creating, deleting, renaming, duplicating, cut, copy and paste through the clipboard of the system, a branch of the scene as JSON text | Complete
 | 69c | Changes in Copies | Every part of a prefab copy keeps its own values, or is gone, in scene files and in prefab files with others inside. Marks in the hierarchy, a menu with Revert, Apply and Unpack | Complete
-| 69d | Missing Prefabs | A copy whose prefab is missing keeps its entry, and references to its parts stay, so that each scene can be saved. When the file comes back, the copy repairs itself | Planned
+| 69d | Missing Prefabs | A copy whose prefab is missing keeps its entry, and references to its parts stay, so that each scene can be saved. When the file comes back, the copy repairs itself. In the editor, Use Another File for a renamed one, and Add to Prefab, which writes the file at once | Complete
 | 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities, start and end of a change, controls for prefabs, assets and lists as field types | Planned
 | 70b | Undo System | Command pattern, history, macros, shortcuts | Planned
 | 71 | Viewport Tools | Picking with a picture of entity IDs, focus on the selection, grid, icons for lights and cameras, outline of a whole branch, statistics, drawing of a component in the viewport | Planned
@@ -304,9 +304,7 @@ Running a game (Ch 61 to 66g):
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
 - **Ch 71c**: `capture.py` starts the programs of a project from its own build folder. From Ch 68 on, they are in the package beside it.
-- **Ch 69d**: a copy whose prefab file is missing loses its own values when it is loaded, because `ReadDifferences()` only changes components that the prefab has. It has to keep its entry as text, like unknown components (Ch 59). New parts from `AddToPrefab()` need a place too.
-- **Ch 69d**: until then, a new build of the game loses the changes of a scene with a missing prefab, because its text is not complete (Ch 67f). Afterwards, `KeepScene()` needs no exception, and the copy for a crash neither.
-- **Ch 70**: Revert, Apply and Unpack are in the menu Prefab (Ch 69c), for a part or a whole copy. The inspector adds single values, Save as Prefab and Add to Prefab. Directly after Save as Prefab, about one of 1000 parts with a random angle counts as changed, because the angle in the file has another last digit.
+- **Ch 70**: Revert, Apply and Unpack are in the menu Prefab (Ch 69c), for a part or a whole copy, and so is Add to (Ch 69d). The inspector adds single values and Save as Prefab. Directly after Save as Prefab, about one of 1000 parts with a random angle counts as changed, because the angle in the file has another last digit.
 - **Ch 70**: `FieldValue` (Ch 58) has no reference to a texture, a prefab or any other asset, no color with alpha, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them.
 - **Ch 70**: the inspector (Ch 58) writes straight into the component. For undo (Ch 70b), it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
 - **Ch 70b**: a part of a prefab copy has no entry of its own in the scene (Ch 69c). To undo that it was deleted, the command has to bring back the entry of the whole copy.

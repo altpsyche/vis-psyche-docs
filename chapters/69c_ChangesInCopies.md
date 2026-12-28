@@ -1974,7 +1974,7 @@ One case is still open. If the file of a prefab is missing, there is no untouche
 
 **Chapter 69d: Missing Prefabs** keeps everything until the file comes back.
 
-> **Next:** Chapter 69d: Missing Prefabs *(planned)*
+> **Next:** [Chapter 69d: Missing Prefabs](69d_MissingPrefabs.md)
 
 > **Previous:** [Chapter 69b: Editing Entities](69b_EditingEntities.md)
 
