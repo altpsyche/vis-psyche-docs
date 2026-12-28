@@ -133,6 +133,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 68: Installed Engine](68_InstalledEngine.md)
 - [Chapter 69: Scene Hierarchy](69_SceneHierarchy.md)
 - [Chapter 69b: Editing Entities](69b_EditingEntities.md)
+- [Chapter 69c: Changes in Copies](69c_ChangesInCopies.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

@@ -95,6 +95,7 @@ chapters:
   - chapters/68_InstalledEngine.md
   - chapters/69_SceneHierarchy.md
   - chapters/69b_EditingEntities.md
+  - chapters/69c_ChangesInCopies.md
 
 appendices:
   - chapters/A_Reference.md

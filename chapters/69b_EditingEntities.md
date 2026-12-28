@@ -2169,7 +2169,7 @@ You can build a scene from copies of prefabs now. But each copy looks like the o
 
 **Chapter 69c: Changes in Copies** gives the parts of a copy their own values.
 
-> **Next:** Chapter 69c: Changes in Copies *(planned)*
+> **Next:** [Chapter 69c: Changes in Copies](69c_ChangesInCopies.md)
 
 > **Previous:** [Chapter 69: Scene Hierarchy](69_SceneHierarchy.md)
 
