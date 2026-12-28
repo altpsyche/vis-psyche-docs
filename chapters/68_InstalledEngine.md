@@ -948,9 +948,9 @@ At this point, your engine has:
 
 Somebody can write a game now without our source code. The editor is in the package too, but it is not of much help yet. It shows a scene, and saves it. But you cannot click on the duck, and you cannot even see a list of what is in the room.
 
-**Chapter 69: Scene Hierarchy** changes that: a tree with all entities, in which you select, create, rename, move and delete them.
+**Chapter 69: Scene Hierarchy** changes that: a tree with all entities, in which you find them, select them, and put them in order.
 
-> **Next:** Chapter 69: Scene Hierarchy *(planned)*
+> **Next:** [Chapter 69: Scene Hierarchy](69_SceneHierarchy.md)
 
 > **Previous:** [Chapter 67f: Never Losing Work](67f_NeverLosingWork.md)
 

@@ -93,6 +93,7 @@ chapters:
   - chapters/67e_SceneDocuments.md
   - chapters/67f_NeverLosingWork.md
   - chapters/68_InstalledEngine.md
+  - chapters/69_SceneHierarchy.md
 
 appendices:
   - chapters/A_Reference.md

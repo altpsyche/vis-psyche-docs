@@ -637,6 +637,8 @@ class Replay:
                               Path(OFFLINE_REPOS[github[1]]) / source)
             elif url.startswith("https://dl.polyhaven.org/"):
                 self.take(at, path, "Sandbox/" + DECORATION + url.rsplit("/", 1)[1])
+            elif url.startswith("https://github.com/FortAwesome/"):  # Chapter 69: the engine has the same files
+                self.take(at, path, path)
             else:
                 self.report(at, path, "failed", f"no offline copy of {url}")
         elif name not in ("mkdir", "cd", "cmake", "ctest", "git", "sudo", "cl") and not name.startswith("."):
