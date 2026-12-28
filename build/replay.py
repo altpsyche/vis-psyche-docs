@@ -586,8 +586,14 @@ class Replay:
             if rest[0] in self.tree:
                 self.tree[target] = self.tree[rest[0]]
                 self.report(at, target, "exact")
-            else:
-                self.report(at, rest[0], "failed", "cp: the file does not exist")
+                return
+            # A file inside of a library, which the tree has as one folder (Chapter 67d)
+            for folder, value in self.tree.items():
+                if isinstance(value, Path) and rest[0].startswith(folder + "/") and (value / rest[0][len(folder) + 1:]).is_file():
+                    self.tree[target] = value / rest[0][len(folder) + 1:]
+                    self.report(at, target, "exact")
+                    return
+            self.report(at, rest[0], "failed", "cp: the file does not exist")
         elif name == "rm":
             for path in rest:
                 # A missing path is fine: the chapters say which folders only Windows has

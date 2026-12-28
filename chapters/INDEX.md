@@ -127,6 +127,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 67: Views](67_Views.md)
 - [Chapter 67b: The Editor Program](67b_TheEditorProgram.md)
 - [Chapter 67c: Preferences](67c_Preferences.md)
+- [Chapter 67d: Themes and Layouts](67d_ThemesAndLayouts.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

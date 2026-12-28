@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 67c, the engine contains:
+At the end of Chapter 67d, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -51,9 +51,9 @@ At the end of Chapter 67c, the engine contains:
 | **Renderer** | SceneRenderer, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, and options in a file (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, and themes and layouts (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library without UI: camera, log history, rendering options, idle timer. The program: menu commands with keys that can be changed, viewport, console, preferences. It shows the scene of any project, and cannot change it yet |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout. The program: menu commands with keys that can be changed, viewport, console, preferences, themes, layouts. It shows the scene of any project, and cannot change it yet |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -279,7 +279,7 @@ Running a game (Ch 61 to 66g):
 | 67 | Views | What belongs to one picture moves out of `SceneRenderer` into a view: camera, target, size, last frame. The engine owns the views, shadows and sky are made once for all. A second view in the Sandbox replaces the split screen of Ch 50 | Complete
 | 67b | The Editor Program | ImGui with docking, exported by the engine, a program of its own, menu bar, viewport panel with the camera of the editor, console with the log, folder for the layout | Complete
 | 67c | Preferences | A file for any object with fields, a window with search and reset, options for camera, viewport, rendering, console and power, keys that can be changed, a smooth camera that remembers its place, waiting while nothing happens | Complete
-| 67d | Themes and Layouts | Themes as files with hot reload and color pickers, accent color, corners and spacing, a font that scales with the display, layouts with names | Planned
+| 67d | Themes and Layouts | Themes as files with eleven colors, from which all others are calculated, hot reload and color pickers, an accent of the user, corners and spacing, fonts that scale with the display, layouts with names | Complete
 | 67e | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, automatic saving and recovery, a scene as JSON text in memory | Planned
 | 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
 | 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it, a new build without losing changes | Planned
@@ -297,9 +297,7 @@ Running a game (Ch 61 to 66g):
 
 **What the planned chapters still need**
 
-- **Ch 67d**: the preferences are in the folder `VizPsyche/Editor` (Ch 67c). Which panels are open is one of them, so a layout with a name has to store it too. The colors of the console are fixed in `ConsolePanel.cpp`, and belong to the theme.
-- **Ch 67d**: a layout has to be loaded between two frames of ImGui, but `OnUpdate()` runs after `BeginFrame()`. A hook of ImGui for the start of a frame would do it without a change in the engine.
-- **Ch 67d**: on Windows and X11, ImGui counts in real pixels, so text is small on a display with 200 %. The viewport follows `DisplayFramebufferScale` already (Ch 67b).
+- **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
 - **Ch 67e**: saving refuses a scene with a missing prefab or with new parts in a copy, and changed parts of a copy are not written (Ch 60, 60b). The text in memory needs a mode that keeps all of this. It also keeps the IDs of the entities (Ch 59).
 - **Ch 67e**: the application cannot refuse to close its window yet. `Engine` needs a function that asks it. A save that is refused is only in the log today, and has to be visible.
 - **Ch 67e**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
@@ -353,6 +351,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
 - **Ch 73b**: the assets of the Sandbox are in `Sandbox/assets` since Ch 55. A repository of their own changes the links to new versions of scenes and prefabs, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The sky image in `VizEngine/src/resources` is used only by the Sandbox too. Moving it changes its ID, and Ch 30 downloads it from `main`, so that link needs a fixed commit first.
 - **Ch 73b**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
+- **Ch 73b**: an exported game leaves out `resources/editor`, the themes and fonts of the editor (Ch 67d). The installed engine (Ch 68) contains it.
 - **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 73c**: 0.1 is made after Ch 73b, but published only when Ch 73c has been built with it. The first real use shows what is missing.
 

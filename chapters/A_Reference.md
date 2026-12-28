@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 67c, VizPsyche has:
+As of Chapter 67d, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -35,14 +35,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
-- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c)
+- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d)
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -181,7 +181,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Messages.h` | Messages::Send(): calls the behaviours of an entity that receive a message; MessageName, a message that the inspector chooses (Ch66b); KeepFirst() (Ch66d) |
 | `Core/ComponentRegistry.h` | ComponentRegistry, ComponentType, ComponentField, FieldValue: what each component is called and which fields it has (Ch58); Color(), Choice() (Ch58b); FindBehaviour and the functions that a behaviour has (Ch66); Receives() (Ch66b); KeepFirst() (Ch66d); Help() (Ch67c) |
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
-| `Core/FieldFile.h` | FieldFile, FieldGroup: options of any object in a JSON file, with limits, defaults and reset (Ch67c) |
+| `Core/FieldFile.h` | FieldFile, FieldGroup: options of any object in a JSON file, with limits, defaults and reset (Ch67c); Read(), for a file that somebody is still editing (Ch67d) |
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
 | `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c) |
@@ -262,20 +262,29 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d) |
+| `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d) |
+| `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
 | `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c) |
 | `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c) |
 | `Core/IdleTimer.h` | Decides when the editor draws fewer pictures (Ch67c) |
 | `Core/RenderingOptions.h` | The graphics settings of the engine as fields, for the preferences (Ch67c) |
+| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d) |
+| `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
+| `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d) |
+| `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
 | `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c) |
-| `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c) |
-| `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c) |
+| `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d) |
+| `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d) |
+| `Panels/NamePopup.h` | Asks for the name of a new file (Ch67d) |
 
-### Resources (shaders)
+### Resources (shaders, themes and fonts)
 
 | File | Purpose |
 |------|---------|
+| `resources/editor/themes/*.theme.json` | The supplied themes: dark, light, high contrast (Ch67d) |
+| `resources/editor/fonts/*.ttf` | Roboto Medium and Cousine, for the editor (Ch67d) |
 | `resources/shaders/unlit.shader` | Flat color / texture, no lighting |
 | `resources/shaders/defaultlit.shader` | PBR material inputs for the forward paths; includes pbr_lighting.glsl (Ch47) |
 | `resources/shaders/alpha_test.glsl` | Opacity and cutoff, included by every shader that draws the shape of a normal object (Ch47) |
@@ -1069,6 +1078,7 @@ ctest --test-dir build --output-on-failure
 | Views, what is shared, per scene, per view or history, a picture in a texture, two cameras in one frame, removing a texture that the UI still shows | [67 Views](67_Views.md) |
 | An editor outside of the engine, one ImGui for two programs, docking and a first layout, menus and shortcuts from one table, a camera that is not in the scene, a sink for the log | [67b The Editor Program](67b_TheEditorProgram.md) |
 | Options described once, a file that keeps what it does not know, movement that does not depend on the frame rate, keys that can be changed, waiting instead of drawing | [67c Preferences](67c_Preferences.md) |
+| Colors by what they mean, shades by mixing, contrast as a number, a style made new in each frame, display scale, names that work on each system, layouts | [67d Themes and Layouts](67d_ThemesAndLayouts.md) |
 
 ---
 

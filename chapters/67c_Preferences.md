@@ -3154,7 +3154,7 @@ The editor does what you want now, but it still looks the way ImGui looks at its
 
 **Chapter 67d: Themes and Layouts** gives it colors that you can choose, a font that fits your display, and layouts with names.
 
-> **Next:** Chapter 67d: Themes and Layouts *(planned)*
+> **Next:** [Chapter 67d: Themes and Layouts](67d_ThemesAndLayouts.md)
 
 > **Previous:** [Chapter 67b: The Editor Program](67b_TheEditorProgram.md)
 
