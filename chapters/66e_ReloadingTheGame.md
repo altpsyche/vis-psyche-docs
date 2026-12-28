@@ -94,8 +94,8 @@ CMake can run a command after it has linked something. This is where our sign co
 **Update `VizEngine/CMakeLists.txt`:**
 
 ```diff
-     # Without this, GCC marks some static variables in a way that keeps the library in memory forever
-     target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
+         target_compile_options(${target} PRIVATE /EHc-)
+     endif()
 
 +    # The player looks at this file, and not at the library, which can take seconds to write (Chapter 66e).
 +    # While it exists, the library is complete

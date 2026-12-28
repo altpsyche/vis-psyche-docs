@@ -4,14 +4,14 @@
 
 ## What We've Built
 
-As of Chapter 67f, VizPsyche has:
+As of Chapter 68, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
 This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** shows the scene in a second view (Ch67), **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
 
 ### Core Systems
-- CMake build system (cross-platform ready), a debug and a release build (Ch54)
+- CMake build system (cross-platform ready), a debug and a release build (Ch54); a package that games find with `find_package(VizPsyche)`, with the library, the player, the editor and the headers for games (Ch68)
 - DLL architecture with proper exports
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
@@ -21,7 +21,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
-- Projects — a project file, and a CMake function for programs in other folders (Ch55), and one for games that are libraries (Ch66d)
+- Projects — a project file, and a CMake function for programs in other folders (Ch55), and one for games that are libraries (Ch66d); the same functions for the installed engine (Ch68)
 - CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
 - GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63); hands out fixed steps (Ch63b)
 - SmoothMotion — draws an object between its last two fixed steps (Ch63b)
@@ -146,7 +146,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 
 | File | Purpose |
 |------|---------|
-| `VizEngine.h` | Single include for users |
+| `VizEngine.h` | Single include for programs |
+| `Game.h` | Single include for games; it and the headers behind it are in the package (Ch68) |
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
 | `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e); KeepScene() (Ch67f) |
@@ -185,7 +186,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59); WriteSceneText(), ReadSceneText(): the same without a file; CheckScene(): why it cannot be saved (Ch67e) |
 | `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c); RestoreScene(), SetScenePath() (Ch67e) |
-| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e), and says when the old game goes (Ch67f) |
+| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e), and says when the old game goes (Ch67f); compares the kind of compiler, not its version (Ch68) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
 
@@ -281,6 +282,15 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d) |
 | `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d) |
 | `Panels/NamePopup.h` | Asks for the name of a new file (Ch67d) |
+
+### Package (`VizEngine/cmake`, `Tests/installed`)
+
+| File | Purpose |
+|------|---------|
+| `cmake/HashHeaders.cmake` | Writes the hash of the headers (Ch66e) |
+| `cmake/VizPsycheGame.cmake` | `vizpsyche_add_game()`, `vizpsyche_add_project()`, for the source tree and the package (Ch68) |
+| `cmake/VizPsycheConfig.cmake.in` | What `find_package(VizPsyche)` reads: compiler, build type, runtime library, resources (Ch68) |
+| `Tests/installed/RunTest.cmake` | Installs the engine, moves it, and builds a game with it (Ch68) |
 
 ### Resources (shaders, themes and fonts)
 
@@ -1088,6 +1098,7 @@ ctest --test-dir build --output-on-failure
 | Colors by what they mean, shades by mixing, contrast as a number, a style made new in each frame, display scale, names that work on each system, layouts | [67d Themes and Layouts](67d_ThemesAndLayouts.md) |
 | Comparing instead of recording changes, a scene as text in memory, an application that may refuse to quit, one function in front of everything that throws a scene away | [67e Scene Documents](67e_SceneDocuments.md) |
 | Automatic saving that asks, a file whose existence says that the program crashed, going on after a new build, two versions of one file | [67f Never Losing Work](67f_NeverLosingWork.md) |
+| Install rules, imported targets, a folder that can be moved, a small public API, which compilers fit together, Debug games in a Release engine | [68 Installed Engine](68_InstalledEngine.md) |
 
 ---
 

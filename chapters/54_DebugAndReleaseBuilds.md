@@ -1384,6 +1384,7 @@ target_link_libraries(VizEngineTests PRIVATE VizEngine)
 
 # doctest is a single header. We do not need its own CMake file
 target_include_directories(VizEngineTests PRIVATE ${CMAKE_SOURCE_DIR}/VizEngine/vendor/doctest/doctest)
+target_compile_definitions(VizEngineTests PRIVATE DOCTEST_CONFIG_USE_STD_HEADERS)  # Or CHECK(pointer) fails in Visual Studio
 
 if(MSVC)
     target_compile_options(VizEngineTests PRIVATE /W4 /utf-8 /Zc:preprocessor)
@@ -1396,6 +1397,8 @@ add_test(NAME VizEngineTests COMMAND VizEngineTests)
 ```
 
 The tests are a program that uses the engine, exactly like the Sandbox. `add_test()` tells CMake how to start it. **CTest** is a program that comes with CMake. It starts all tests, and looks only at the exit code: 0 is passed, everything else is failed. This is the same rule as in Step 2.
+
+`DOCTEST_CONFIG_USE_STD_HEADERS` lets doctest include the headers of the standard library. Without it, doctest only announces their classes, to compile faster. With the library of Microsoft, this is not enough to print a `shared_ptr` when a check with one fails.
 
 **Update `CMakeLists.txt`:**
 

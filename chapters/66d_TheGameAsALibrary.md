@@ -822,6 +822,11 @@ It is above the `if`. So a project outside of the repository, such as MyGame, ge
 +    # Without this, GCC marks some static variables in a way that keeps the library in memory forever
 +    target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
 +
++    # Without this, Visual Studio believes that an extern "C" function such as VP_GAME() never throws
++    if(MSVC)
++        target_compile_options(${target} PRIVATE /EHc-)
++    endif()
++
 +    set(paths_file "$<TARGET_FILE_DIR:Player>/${target}.paths.json")
 +    vizpsyche_write_paths("${paths_file}" "${project_file}" "$<TARGET_FILE:${target}>")
 +
@@ -844,6 +849,8 @@ The part that writes the file is now a function of its own, because two others n
 **`VS_DEBUGGER_COMMAND`** tells Visual Studio what to start for this library. Without it, it would try to start the library.
 
 **`-fno-gnu-unique`** is only for GCC, and it is important. Some variables exist once in the whole program, such as `inline` variables, and static variables in templates. EnTT has many of them. In MyGame, there are about 50. GCC marks them in a special way, so that there is really only one, even if several libraries contain it. But a library with such a mark is never unloaded. `dlclose()` says that all is well, and does nothing. You will see in the next step why that would be bad.
+
+**`/EHc-`** is only for Visual Studio. CMake compiles with `/EHsc` there, and the `c` stands for a promise: functions with `extern "C"` never throw. `VP_GAME()` is such a function, and it may throw, because the engine catches the exception. So we take the promise back.
 
 Build the engine. There is a `Player` next to the Sandbox now. It has nothing to play yet.
 

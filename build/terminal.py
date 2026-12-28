@@ -441,6 +441,41 @@ def ch66e_log(desk, project):
     terminal.wait()
 
 
+def ch68_package(desk, project):
+    terminal = Terminal(desk, 90, 34, READER.parent)
+    terminal.run("ls VizPsycheEngine", "cd VizPsycheEngine", "ls bin lib share/vizpsyche/resources lib/cmake/VizPsyche",
+                 "ls include include/VizEngine")
+    terminal.save("68-package")
+
+
+def ch68_refused(desk, project):
+    terminal = Terminal(desk, 112, 34, READER.with_name("DuckDuckRun"))
+    terminal.run("cmake -B build-clang -DCMAKE_PREFIX_PATH=../VizPsycheEngine -DCMAKE_CXX_COMPILER=clang++")
+    terminal.save("68-refused", first="CMake Error", last="Choose another one")
+
+
+def ch68_editor(desk, project):
+    folder = READER.with_name("DuckDuckRun")
+    paths = replay.outside(project) / "DuckDuckRun/build/DuckDuckRun.paths.json"
+    terminal = Terminal(desk, 112, 34, folder)
+    settings = Path("/home/reader/.local/share/VizPsyche/Editor/Editor.settings.json")
+    shutil.rmtree(settings.parent, ignore_errors=True)  # the editor remembers its last view
+    settings.parent.mkdir(parents=True)
+    for picture in (False, True):  # the first run makes the cache of the driver
+        settings.write_text('{ "window": { "width": 1180, "height": 720, "maximized": false } }', encoding="utf-8")
+        terminal.type(f"{READER.with_name(replay.PACKAGE)}/bin/Editor {paths}")
+        window = desk.find("level1 - DuckDuckRun - VizPsyche Editor")
+        time.sleep(4)
+        if picture:
+            for _ in range(13):  # the wheel, away from the floor
+                desk.click(800, 400, 5)
+            time.sleep(3)
+            desk.save(window, "68-editor")
+        window.send_event(desk.close_message(window))
+        desk.display.sync()
+        terminal.wait()
+
+
 # Pictures, chapter of the code (or a State, for a heading inside of it), temporary changes, function
 SESSIONS = [
     (["01-versions"], "1", (), ch01),
@@ -489,6 +524,9 @@ SESSIONS = [
     (["66d-crash"], State("66d", "## Step 6"), (), ch66d_crash),
     (["66d-usage"], "66d", (), ch66d_usage),
     (["66e-log"], "66e", (), ch66e_log),
+    (["68-package"], "68", (), ch68_package),
+    (["68-refused"], "68", (), ch68_refused),
+    (["68-editor"], "68", (), ch68_editor),
 ]
 
 
@@ -652,6 +690,8 @@ def main():
                 binds += ("--bind", str(other), str(READER.with_name(other.name)))
         if chapter == "66e":  # the game is built in there, and CMake looks for the libraries behind our links
             binds += ("--ro-bind", str(engine / "VizEngine"), str(engine / "VizEngine"))
+        if chapter == "68":  # the models and textures of the game are links too
+            binds += ("--ro-bind", str(engine / "Sandbox/assets"), str(engine / "Sandbox/assets"))
         open_desktop(names, home, out, project, engine, binds=binds)
         for name in names:
             size = (out / "images" / f"{name}.png").stat().st_size / 1024

@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 67f, the engine contains:
+At the end of Chapter 68, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -54,6 +54,7 @@ At the end of Chapter 67f, the engine contains:
 | **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, and scenes as text (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
 | **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash. The program: menu commands with keys that can be changed, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. The only thing that it can change in them is the place of the camera |
+| **Package** | `cmake --install` makes a folder that can be moved: library, player, editor, resources, the headers for games, and `find_package(VizPsyche)` |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -282,7 +283,7 @@ Running a game (Ch 61 to 66g):
 | 67d | Themes and Layouts | Themes as files with eleven colors, from which all others are calculated, hot reload and color pickers, an accent of the user, corners and spacing, fonts that scale with the display, layouts with names | Complete
 | 67e | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, a scene as JSON text in memory, a new scene with camera, sun and sky | Complete
 | 67f | Never Losing Work | A copy of what is not saved in the folder of the user, recovery after a crash, a new build of the game without losing changes, scene files that others change | Complete
-| 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
+| 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that asks for the kind of compiler and not for its version, Debug games in a Release engine, a test project that uses only the installed copy | Complete
 | 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it | Planned
 | 68c | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
 | 69 | Scene Hierarchy | Entity tree, selection of one or several entities, creating, deleting, renaming, duplicating, copy and paste, parenting | Planned
@@ -300,16 +301,12 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 68**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
-- **Ch 68**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
-- **Ch 68**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
-- **Ch 68**: `VP_GAME_BUILD` (Ch 66d) contains the full version of the compiler, so a game fits only an engine from exactly the same one. Nobody can use a finished engine like that. The check has to ask for what really matters: the kind of compiler, its standard library, Debug or Release, and a minimum version. Which versions fit together has to be tried, not assumed. The hash of the engine's headers (Ch 66e) stays exact.
-- **Ch 68**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
-- **Ch 68**: `replay.py` never runs `cmake --install`.
-- **Ch 68**: Debug and Release cannot be mixed (Ch 66d), so the build of the editor decides that of the game. Decided: Release with debug information is the default for the editor and the template. Debug is a second download.
 - **Ch 68b**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
 - **Ch 68b**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
-- **Ch 68b**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code with `GameLibrary` (Ch 66d) has to share one engine library with it, built with the same compiler and the same settings. The engine refuses a library that says something else.
+- **Ch 68b**: the installed editor (Ch 68) needs a paths file as its argument, and shows an error without one. The start screen replaces that. To open a project without a paths file, the editor has to find the resources of the engine relative to itself: `../share/vizpsyche/resources`.
+- **Ch 68b**: the paths file of a game is in the build folder of the game if the engine is installed (Ch 68), with Visual Studio in the folder of the configuration. The template uses `find_package`. The editor gives `CMAKE_PREFIX_PATH` itself, because it is in the package.
+- **Ch 68b**: `capture.py` starts the programs of a project from its own build folder. From Ch 68 on, they are in the package beside it.
+- **Ch 68b**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. It uses the package of Ch 68, which stops CMake with a reason if the kind or the version of the compiler does not fit. The editor shows this reason.
 - **Ch 68b**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
 - **Ch 68b**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
 - **Ch 68b**: the engine cannot start another program and has no threads. The build must not block the window, and its output is read piece by piece.
@@ -354,6 +351,9 @@ Running a game (Ch 61 to 66g):
 - **Ch 73b**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
 - **Ch 73b**: the assets of the Sandbox are in `Sandbox/assets` since Ch 55. A repository of their own changes the links to new versions of scenes and prefabs, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The sky image in `VizEngine/src/resources` is used only by the Sandbox too. Moving it changes its ID, and Ch 30 downloads it from `main`, so that link needs a fixed commit first.
 - **Ch 73b**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
+- **Ch 73b**: the package (Ch 68) has 217 MB with debug information, and the engine library 6.4 MB without it. The release has to decide if the debug information is a download of its own. One download with a Release engine is enough for both build types, on Windows too.
+- **Ch 73b**: the package contains glm, EnTT, spdlog, glad, GLFW, ImGui, stb_image and tinygltf, without their license texts (Ch 68).
+- **Ch 73b**: `build.bat` and the package have not been tried with Visual Studio. `clang-cl` with the libraries of Microsoft (`xwin`), in Wine, passes all tests (Ch 68).
 - **Ch 73b**: an exported game leaves out `resources/editor`, the themes and fonts of the editor (Ch 67d). The installed engine (Ch 68) contains it.
 - **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 73c**: 0.1 is made after Ch 73b, but published only when Ch 73c has been built with it. The first real use shows what is missing.

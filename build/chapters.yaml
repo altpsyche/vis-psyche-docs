@@ -92,6 +92,7 @@ chapters:
   - chapters/67d_ThemesAndLayouts.md
   - chapters/67e_SceneDocuments.md
   - chapters/67f_NeverLosingWork.md
+  - chapters/68_InstalledEngine.md
 
 appendices:
   - chapters/A_Reference.md

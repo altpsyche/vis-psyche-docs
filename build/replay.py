@@ -19,6 +19,7 @@ What it understands:
 
 A path such as `../MyGame/src/MyGame.cpp` is outside the reader's repository (Chapter 55).
 It is written to <out>/chNN-outside/MyGame, and that project is built after the engine.
+If it uses the installed engine (Chapter 68), the engine is installed beside it first.
 
 Every instruction gets one of these results:
   exact          The file has the lines the book shows.
@@ -755,6 +756,9 @@ def compare(replay):
 # Build
 # =============================================================================
 
+PACKAGE = "VizPsycheEngine"  # where Chapter 68 installs the engine, beside the repository
+
+
 def outside(folder):
     """Where the projects are that the reader makes beside the repository."""
     return folder.with_name(folder.name + "-outside")
@@ -778,9 +782,15 @@ def build(chapter, folder, log, jobs, discard, build_type="Debug"):
     if (folder / "Tests/CMakeLists.txt").exists():  # from Chapter 54 on
         steps.append(("tests", ["ctest", "--test-dir", str(folder / "build"), "--output-on-failure",
                                 "--no-tests=error"]))
+    package = outside(folder) / PACKAGE
     for project in sorted(p.parent for p in outside(folder).glob("*/CMakeLists.txt")):  # from Chapter 55 on
+        engine = f"-DVIZPSYCHE_DIR={folder}"
+        if "find_package(VizPsyche" in (project / "CMakeLists.txt").read_text(encoding="utf-8"):  # from Chapter 68 on
+            shutil.rmtree(package, ignore_errors=True)
+            steps.append(("install", ["cmake", "--install", str(folder / "build"), "--prefix", str(package)]))
+            engine = f"-DCMAKE_PREFIX_PATH={package}"
         steps.append((f"configure {project.name}", ["cmake", "-S", str(project), "-B", str(project / "build"),
-                                                    f"-DVIZPSYCHE_DIR={folder}", *options]))
+                                                    engine, *options]))
         steps.append((f"build {project.name}", ["cmake", "--build", str(project / "build"),
                                                 "--parallel", str(jobs)]))
     started = time.monotonic()

@@ -1324,7 +1324,7 @@ You can now work on a scene without fear. But a game still needs the whole sourc
 
 **Chapter 68: Installed Engine** makes a package of it: a folder with the library, the programs and the headers, which a game only has to find.
 
-> **Next:** Chapter 68: Installed Engine *(planned)*
+> **Next:** [Chapter 68: Installed Engine](68_InstalledEngine.md)
 
 > **Previous:** [Chapter 67e: Scene Documents](67e_SceneDocuments.md)
 
