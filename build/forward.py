@@ -29,6 +29,7 @@ ALLOWED = {
     "8": {"VertexBuffer"},                                   # An example class, built there
     "10": {"SetMat4"},                                       # A name that we do not use
     "42b": {"m_Duck"},                                       # Stands for m_DuckColor and others
+    "66c": {"GetSpeed"},                                     # An invented function in an example
 }
 
 CHAPTER = re.compile(r"\b(?:Chapters?|Ch\.?)\s*(\d+[a-z]?)\b(?:\s*(?:-|–|to|and|,)\s*(\d+[a-z]?)\b)?")
@@ -152,7 +153,7 @@ def main():
                 first.setdefault(word, position)
             if options.unused and not path.startswith("VizEngine/tests"):
                 declared, using = declared_and_used(path, source)
-                if path.startswith("VizEngine/src"):
+                if path.startswith(("VizEngine/src", "Editor/src")):
                     for word in declared:
                         born.setdefault(word, (position, path.rsplit("/", 1)[-1]))
                 for word in using:

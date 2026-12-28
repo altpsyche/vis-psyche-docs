@@ -16,7 +16,8 @@ after it, `m_CameraEntity` from Chapter 52 on, and the active camera of the scen
 up exactly, so use that for a before and after pair. A Shot belongs to a State:
 the reader's code at the end of a chapter, or at a heading inside it, with a
 temporary change if the chapter has no such state. Say so in the caption then.
-Use None as the View where the reader has no camera.
+Use None as the View where the reader has no camera. A State can also take the pictures from the
+editor (Chapter 67b).
 """
 import argparse
 import importlib
@@ -34,7 +35,7 @@ from pathlib import Path
 from PIL import Image
 
 import replay
-from shots.common import APPLICATION, ENGINE, FRAME, GUI, HEIGHT, MAIN, MAX_KB, SANDBOX, WIDTH, WINDOW
+from shots.common import APPLICATION, EDITOR, ENGINE, FRAME, GUI, HEIGHT, MAIN, MAX_KB, SANDBOX, WIDTH, WINDOW
 
 
 def load_shots(chapters):
@@ -116,6 +117,7 @@ PANELS_CPP = """
             {
                 std::string owner = list->_OwnerName ? list->_OwnerName : "";
                 owner = "|" + owner.substr(0, owner.find('/')) + "|";
+                if (wanted && std::string(wanted) == "*") break;
                 if (!wanted || std::string(wanted).find(owner) == std::string::npos)
                     list->CmdBuffer.resize(0);
             }
@@ -180,7 +182,11 @@ def shot_code(state, shots, camera):
             x, y, z = (t - p for t, p in zip(view.target, view.position))
             pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
             position = f'glm::vec3({", ".join(map(cpp, view.position))})'
-            if camera != "m_Camera" and camera != "camera":  # An entity since Chapter 52. Its pitch has the opposite sign
+            if camera == "Editor":
+                code += [f'm_Viewport.m_Camera.m_Position = {position};',
+                         f'm_Viewport.m_Camera.m_Pitch = {cpp(pitch)};', f'm_Viewport.m_Camera.m_Yaw = {cpp(yaw)};',
+                         f'm_Viewport.m_Camera.m_FOV = {cpp(view.fov)};']
+            elif camera != "m_Camera" and camera != "camera":  # An entity since Chapter 52. Its pitch has the opposite sign
                 code += [f'auto& captureView = m_Scene.GetRegistry().get<VizEngine::Transform>({camera});',
                          f'captureView.Position = {position};',
                          f'captureView.Rotation = glm::vec3({cpp(-pitch)}, {cpp(yaw)}, 0.0f);',
@@ -231,7 +237,15 @@ def add_capture_code(tree, state, shots):
     # The size, a fixed time step, and the settings of each picture
     declare = ("#include <cstdlib>\n#include <string>\n"
                "namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n")
-    if SANDBOX in tree and ("void OnRender() override" in tree[SANDBOX] or "GetSceneRenderer()" in tree[SANDBOX]):
+    if state.program == "Editor":
+        copy.after(EDITOR, '#include "EditorApp.h"\n', declare)
+        copy.before(EDITOR, "m_Viewport.Update();", shot_code(state, shots, "Editor"))
+        for name in ("Core/EditorCamera.h", "Panels/ViewportPanel.h", "Panels/ConsolePanel.h"):
+            if f"Editor/src/{name}" in tree:
+                copy.change(f"Editor/src/{name}", "private:", "public:")
+        for name, size in zip(("Width", "Height"), state.size):
+            copy.change("Editor/src/Main.cpp", rf"config\.{name} = \d+;", f"config.{name} = {size};", regex=True)
+    elif SANDBOX in tree and ("void OnRender() override" in tree[SANDBOX] or "GetSceneRenderer()" in tree[SANDBOX]):
         copy.after(SANDBOX, "#include <VizEngine.h>\n", declare)
         if "config.Width" not in tree[SANDBOX]:  # Chapter 23 has no size of its own and no camera
             copy.before(SANDBOX, "config.Title =", "config.Width = 0;\n\tconfig.Height = 0;\n\t")
@@ -313,7 +327,7 @@ def prepare(shot, command, target):
     paths = command[1] if len(command) > 1 else program.with_name(program.name + ".paths.json")
     if paths.exists():  # since Chapter 55
         project = json.loads(Path(json.loads(paths.read_text(encoding="utf-8"))["project"]).read_text(encoding="utf-8"))
-        user = data / "VizPsyche" / project["name"]
+        user = data / "VizPsyche" / ("Editor" if program.name == "Editor" else project["name"])
         user.mkdir(parents=True, exist_ok=True)
         (user / f"{program.name}.imgui.ini").write_text(ini, encoding="utf-8")
     else:
@@ -321,7 +335,7 @@ def prepare(shot, command, target):
     raw = target.with_suffix(".ppm")
     raw.unlink(missing_ok=True)
     env = dict(os.environ, CAPTURE_SHOT=shot.name, CAPTURE_FILE=str(raw), XDG_DATA_HOME=str(data),
-               CAPTURE_PANELS="|" + "|".join(shot.panels) + "|")
+               CAPTURE_PANELS="*" if program.name == "Editor" else "|" + "|".join(shot.panels) + "|")
     if shot.frame != FRAME:
         env["CAPTURE_FRAME"] = str(shot.frame)
     if shot.step != 1.0 / 60.0:
@@ -415,9 +429,11 @@ def build_program(number, state, shots, out, engine, jobs):
     if state.project:
         program = replay.outside(folder) / state.project / "build/bin" / state.project
         paths = program.with_name(f"{state.project}.paths.json")
+        if state.program:
+            return [program.with_name(state.program), paths]
         is_library = json.loads(paths.read_text(encoding="utf-8")).get("library")  # since Chapter 66d
         return [program.with_name("Player"), paths] if is_library else [program]
-    return [folder / "build" / "bin" / ("HelloTriangle" if MAIN in tree else "Sandbox")]
+    return [folder / "build" / "bin" / (state.program or ("HelloTriangle" if MAIN in tree else "Sandbox"))]
 
 
 def main():

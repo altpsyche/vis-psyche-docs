@@ -37,6 +37,7 @@ them everything is built, but pictures and programs show pink instead.
 """
 import argparse
 import concurrent.futures
+import functools
 import os
 import re
 import shlex
@@ -264,6 +265,15 @@ class Result:
     def __init__(self, chapter, line, target, status, text, missing=()):
         self.chapter, self.line, self.target = chapter, line, target
         self.status, self.text, self.missing = status, text, list(missing)
+
+
+@functools.cache
+def last_checkout(path):
+    """The version of a submodule after the last chapter that names one."""
+    index = (BOOK / "chapters/INDEX.md").read_text(encoding="utf-8")
+    text = "\n".join((BOOK / "chapters" / name).read_text(encoding="utf-8")
+                     for name in dict.fromkeys(re.findall(r"\((\d\w*\.md)\)", index)))
+    return re.findall(rf"^git -C {re.escape(path)} checkout (\S+)", text, re.M)[-1]
 
 
 class Replay:
@@ -652,6 +662,8 @@ class Replay:
     def checkout(self, at, path, version):
         want = self.git("-C", path, "rev-parse", "--verify", "-q", version + "^{commit}")
         have = self.git("-C", path, "rev-parse", "HEAD")
+        if want and version != last_checkout(path):
+            return  # a later chapter takes another version, and that is the one of the engine
         if not want or want != have:
             self.report(at, path, "worked around", f"the chapter uses {version} ({want[:9] or '?'}), "
                                                    f"the engine's copy is at {have[:9]}")
@@ -703,7 +715,7 @@ class Replay:
 # Comparison with the engine
 # =============================================================================
 
-COMPARED = ("CMakeLists.txt", "VizEngine", "Sandbox", "Player", "Tests")
+COMPARED = ("CMakeLists.txt", "VizEngine", "Sandbox", "Player", "Editor", "Tests")
 NOT_COMPARED = ("VizEngine/vendor/", "VizEngine/docs/")
 
 

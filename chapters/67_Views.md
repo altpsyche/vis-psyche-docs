@@ -4514,7 +4514,7 @@ The panel in the Sandbox is a real picture of the scene, next to the settings, i
 
 **Chapter 67b: The Editor Program** starts a new one, with panels that you can dock, and a viewport with a camera of its own.
 
-> **Next:** Chapter 67b: The Editor Program *(planned)*
+> **Next:** [Chapter 67b: The Editor Program](67b_TheEditorProgram.md)
 
 > **Previous:** [Chapter 66g: Bringing It to Life](66g_BringingItToLife.md)
 

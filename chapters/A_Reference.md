@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 67, VizPsyche has:
+As of Chapter 67b, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -35,12 +35,13 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
+- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -118,6 +119,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 ### GUI
 - UIManager — Dear ImGui integration (begin/end frame, window management), sections and an overlay (Ch50)
 - Inspector — shows, adds and removes every registered component of an entity (Ch58)
+- ImGui for other programs — the version with docking, exported by the engine library; a program links `VizEngineImGui` (Ch67b)
 
 ---
 
@@ -147,8 +149,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
 | `Application.h` | Base class with lifecycle methods |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e) |
-| `Log.h` | Logging macros and assertions, log file (Ch54) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b) |
+| `Log.h` | Logging macros and assertions, log file (Ch54); more sinks from the program (Ch67b) |
 
 ### Core
 
@@ -168,7 +170,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
 | `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection; gamepad with dead zone, SetCursorCaptured() (Ch64) |
 | `Core/InputActions.h` | Actions with names and types, and their keys from `assets/input.json` (Ch64) |
-| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56); GetGameLibrary() (Ch66d) |
+| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56); GetGameLibrary() (Ch66d); SetUserFolder() (Ch67b) |
 | `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b) |
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b) |
@@ -242,15 +244,28 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); takes a PostProcessing (Ch58b); writes to the window or a texture (Ch67) |
 | `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b) |
 | `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw on top of a picture (Ch61) |
-| `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61) |
+| `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61); also for the active camera (Ch67b) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData structs (Ch43); PrepassOutput struct (Ch45); RenderPathType enum (Ch46); the view (Ch67) |
 
 ### GUI
 
 | File | Purpose |
 |------|---------|
-| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50); ErrorText() (Ch57); DragFloat(), DragInt(), InputText(), InputID() (Ch58) |
+| `GUI/UIManager.h` | Dear ImGui integration; window places, sections, overlay (Ch50); ErrorText() (Ch57); DragFloat(), DragInt(), InputText(), InputID() (Ch58); ignores the mouse while the cursor is captured (Ch67b) |
 | `GUI/Inspector.h` | DrawInspector() for an entity, DrawField() for one value (Ch58) |
+| `GUI/ImGuiConfig.h` | Settings for ImGui: its functions are visible outside of the library, and its complaints go to the log (Ch67b) |
+
+### Editor (`Editor/src`)
+
+| File | Purpose |
+|------|---------|
+| `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b) |
+| `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b) |
+| `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b) |
+| `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b) |
+| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b) |
+| `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b) |
 
 ### Resources (shaders)
 
@@ -648,7 +663,7 @@ VizEngine (namespace)
 │   │   ├── GetLines(), Clear() — once per frame, by the Engine
 │   │   └── BeginStep(), EndSteps() — by the Engine, around the fixed steps [Ch63b]
 │   │
-│   ├── DrawEntityShapes(scene, selected, all, aspectRatio, renderer) [Ch61]
+│   ├── DrawEntityShapes(scene, selected, all, aspectRatio, renderer, activeCameraToo) [Ch61, last one Ch67b]
 │   │
 │   ├── DebugLinePass [Ch61]
 │   │   ├── Upload() — once per frame [Ch67]
@@ -759,6 +774,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | Material (glTF or file) | Model or Assets, MeshRenderer | `shared_ptr` (Ch56b) | Until last reference gone |
 | RenderMaterial / PBRMaterial | SandboxApp / Scene | `shared_ptr` | Until last reference gone |
 | RenderPath | SceneRenderer | `unique_ptr`, one per type (Ch67) | Until SceneRenderer destroyed |
+| LogHistory | Log and ConsolePanel | `shared_ptr` (Ch67b) | Until both are gone |
 | RenderView | Engine | `unique_ptr` (Ch67) | The one of the window until the program ends, others until one frame after `RemoveView()` |
 | Textures and framebuffers of a picture | RenderView | `shared_ptr` (Ch67) | Until the view has another size, or is gone |
 | GPUTimer | SceneRenderer, RenderView (Ch67) | `unique_ptr`, value | Until its owner is destroyed |
@@ -910,6 +926,7 @@ VERTEX Shader Error:
 | A crash when a game ends | Something from its library is still in use outside of the scene (Ch66d) |
 | A new build of the game has no effect | The scene file has a value for this field, or only a `.cpp` file of the engine has changed (Ch66e) |
 | `There is no complete game` | The stamp file is missing: the build is running, has failed, or the library was copied without it (Ch66e) |
+| The editor finds no function of ImGui | The engine is compiled without `IMGUI_USER_CONFIG` (Ch67b) |
 | `The engine has changed` | A header of the engine is different. Start the program again (Ch66e) |
 | Something moves although the game is paused | It uses `Engine::GetDeltaTime()` or a clock of its own instead of the parameter of `OnUpdate()` (Ch63) |
 | All objects are gone, instanced cubes appear | Nobody calls `Scene::UpdateWorldTransforms()` (Ch53). Since Ch65, the engine does it, but only for its own scene |
@@ -1044,6 +1061,7 @@ ctest --test-dir build --output-on-failure
 | Rules of a game in one place, cells, a hit, starting again from the file, levels without code, light for a room, what the engine lacks | [66f A Tiny Complete Game](66f_ATinyCompleteGame.md) |
 | Squash and stretch, two waves, looks that do not touch the rules, shadows of things outside the picture, a camera that follows | [66g Bringing It to Life](66g_BringingItToLife.md) |
 | Views, what is shared, per scene, per view or history, a picture in a texture, two cameras in one frame, removing a texture that the UI still shows | [67 Views](67_Views.md) |
+| An editor outside of the engine, one ImGui for two programs, docking and a first layout, menus and shortcuts from one table, a camera that is not in the scene, a sink for the log | [67b The Editor Program](67b_TheEditorProgram.md) |
 
 ---
 

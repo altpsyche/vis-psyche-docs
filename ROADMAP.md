@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 67, the engine contains:
+At the end of Chapter 67b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -50,9 +50,10 @@ At the end of Chapter 67, the engine contains:
 | **OpenGL** | Buffers, ShaderStorageBuffer, Shader, Texture, Texture3D, Renderer, Framebuffer, CubemapUtils, FullscreenQuad, GPUTimer, GLFWManager |
 | **Renderer** | SceneRenderer, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
-| **GUI** | UIManager (Dear ImGui), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, and its replacement by a new build (doctest, CTest) |
+| **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, and the core of the editor (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
+| **Editor** | A program of its own. EditorCore, a library without UI: camera, log history. The program: menu commands, viewport, console. It shows the scene of any project, and cannot change it yet |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -276,8 +277,9 @@ Running a game (Ch 61 to 66g):
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
 | 67 | Views | What belongs to one picture moves out of `SceneRenderer` into a view: camera, target, size, last frame. The engine owns the views, shadows and sky are made once for all. A second view in the Sandbox replaces the split screen of Ch 50 | Complete
-| 67b | The Editor Program | ImGui with docking, exported by the engine, a program of its own, menu bar, viewport panel with the camera of the editor, console with the log, folder for the layout and preferences, font and scaling for high DPI | Planned
-| 67c | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, automatic saving and recovery, a scene as JSON text in memory | Planned
+| 67b | The Editor Program | ImGui with docking, exported by the engine, a program of its own, menu bar, viewport panel with the camera of the editor, console with the log, folder for the layout | Complete
+| 67c | Preferences | A window with options for appearance, camera, viewport and console. Themes as files with hot reload, a font that scales with the display, layouts with names | Planned
+| 67d | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, automatic saving and recovery, a scene as JSON text in memory | Planned
 | 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
 | 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it, a new build without losing changes | Planned
 | 68c | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
@@ -294,16 +296,12 @@ Running a game (Ch 61 to 66g):
 
 **What the planned chapters still need**
 
-- **Ch 67b**: the ImGui submodule is on the standard branch, which has no docking. The chapter must move it to a commit of ImGui's `docking` branch, turn on `ImGuiConfigFlags_DockingEnable` in `UIManager`, and add a dock space to it.
-- **Ch 67b**: ImGui is inside the engine library and exports nothing, and a second copy would have a context of its own. Decided: the engine exports ImGui, and the editor is a program of its own, so an exported game contains no code of the editor. ImGuizmo has to use the same context.
-- **Ch 67b**: `capture.py` starts the Sandbox, or a project outside the repository, with the player if the project is a library (Ch 66d). It needs a way to take pictures of the editor.
-- **Ch 67b**: the engine draws into the window (Ch 65b). The editor has to switch that off, because its picture belongs into a panel.
-- **Ch 67b**: a program without a project has no user folder (`Paths::GetUserFile()`), so no log, layout or settings. The editor needs a folder of its own.
-- **Ch 67b**: the logic of the editor (documents, undo, projects, export) goes into a library without UI, so that its tests run without a window. Panels only call it.
-- **Ch 67b**: only docking inside the window. Panels as windows of their own come later, because Wayland does not let a program place them.
-- **Ch 67c**: saving refuses a scene with a missing prefab or with new parts in a copy, and changed parts of a copy are not written (Ch 60, 60b). The text in memory needs a mode that keeps all of this. It also keeps the IDs of the entities (Ch 59).
-- **Ch 67c**: the application cannot refuse to close its window yet. `Engine` needs a function that asks it. A save that is refused is only in the log today, and has to be visible.
-- **Ch 67c**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
+- **Ch 67c**: a panel that was closed is open again after a restart, and the camera forgets its place and speed, because only the layout of ImGui is stored (Ch 67b). Preferences belong to the user, and are in the folder `VizPsyche/Editor`.
+- **Ch 67c**: on Windows and X11, ImGui counts in real pixels, so text is small on a display with 200 %. The viewport follows `DisplayFramebufferScale` already (Ch 67b).
+- **Ch 67c**: the keys of the editor are in one table (Ch 67b). Making them editable needs only this table.
+- **Ch 67d**: saving refuses a scene with a missing prefab or with new parts in a copy, and changed parts of a copy are not written (Ch 60, 60b). The text in memory needs a mode that keeps all of this. It also keeps the IDs of the entities (Ch 59).
+- **Ch 67d**: the application cannot refuse to close its window yet. `Engine` needs a function that asks it. A save that is refused is only in the log today, and has to be visible.
+- **Ch 67d**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
 - **Ch 68**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
 - **Ch 68**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
 - **Ch 68**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
@@ -320,9 +318,9 @@ Running a game (Ch 61 to 66g):
 - **Ch 68b**: the engine cannot start another program and has no threads. The build must not block the window, and its output is read piece by piece.
 - **Ch 68b**: on Windows, a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build needs another name for it. This has not been tried.
 - **Ch 68b**: `assets/input.json` and the layout of ImGui are read once in `Engine::Init()`, before a project is open.
-- **Ch 68c**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67c) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
+- **Ch 68c**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67d) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
 - **Ch 68c**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
-- **Ch 68c**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and those of the editor off, and to free the cursor at its end. Shortcuts such as Ctrl+S need combinations of keys. `assets/input.json` belongs to the game, so the editor needs a file of its own.
+- **Ch 68c**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and to free the cursor at its end. The editor does not use actions: its keys come from ImGui (Ch 67b).
 - **Ch 68c**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay.
 - **Ch 68c**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Going back empties this object and fills it from the text. `Clear()` calls `OnDestroy()` (Ch 66), and play mode begins with `OnStart()`. The handles of the entities are new afterwards, so the selection is kept as IDs.
 - **Ch 68c**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
@@ -330,7 +328,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 68c**: `UIManager::StartOverlay()` places text in a corner of the window. In the editor, it belongs into the game view.
 - **Ch 68c**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
 - **Ch 68c**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
-- **Ch 68c**: each viewport is a view of its own (Ch 67), with its own last frame for SSR.
+- **Ch 68c**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. All views show the debug lines, and the game view must not show those of the editor, so a view needs a switch for them.
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
 - **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
 - **Ch 70**: `FieldValue` (Ch 58) has no reference to a texture, a prefab or any other asset, no color with alpha, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them.
@@ -396,7 +394,7 @@ Running a game (Ch 61 to 66g):
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
 - **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65). It comes after the behaviours (Ch 66), so a force from `OnFixedUpdate()` acts in the same step. Its place among the other systems must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
-- **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). ImGui does not know that, so the invisible cursor would point at panels. While `Input::IsCursorCaptured()` is true, `UIManager` has to set `ImGuiConfigFlags_NoMouse`.
+- **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). `UIManager` keeps ImGui from using the invisible cursor since Ch 67b.
 - **Ch 78**: ends with release 0.5.
 - **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
 - **Ch 75**: a trigger calls `Messages::Send(scene, receiver, message, sender)` (Ch 66b). The message is a struct with data, so it has no name for the inspector. The entity that has entered is a field of it, or the sender. Jolt reports contacts from its own threads, and `Send()` works only on the main thread, so they wait in a list until the step is over. An entity in the list can be gone by then, `Send()` accepts that and returns 0. A message goes to one entity only, so a trigger at a child does not reach the behaviour at the root by itself.
@@ -550,7 +548,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 68b, 68c, 70b, 71b, 72b, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 68b, 68c, 70b, 71b, 72b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 

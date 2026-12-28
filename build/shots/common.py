@@ -12,6 +12,7 @@ WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
 WINDOW_HEADER = "VizEngine/src/VizEngine/OpenGL/GLFWManager.h"
 GUI = "VizEngine/src/VizEngine/GUI/UIManager.cpp"
 ENGINE = "VizEngine/src/VizEngine/Engine.cpp"
+EDITOR = "Editor/src/EditorApp.cpp"                      # since Chapter 67b
 PLAYER = "Player/src/Player.cpp"                         # starts a game that is a library (Chapter 66d)
 LIT_SHADER = "VizEngine/src/resources/shaders/defaultlit.shader"
 
@@ -26,6 +27,8 @@ class State:
     build_type: str = "Debug"
     size: tuple = (WIDTH, HEIGHT)  # of the window, only with a project. Set it in `changes` too
     project: str = ""   # take the pictures from this project beside the repository, such as "MyGame"
+    program: str = ""   # "Editor": the editor, since Chapter 67b. With a project, it opens that one. All its panels
+    # are visible, the View is the camera of its viewport, and `setup` runs in EditorApp::OnUpdate()
 
 
 @dataclass(frozen=True)
