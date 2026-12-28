@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 69, the engine contains:
+At the end of Chapter 69b, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -51,9 +51,9 @@ At the end of Chapter 69, the engine contains:
 | **Renderer** | SceneRenderer, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, and the hierarchy of the editor (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, the hierarchy of the editor, and editing entities (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities. The program: menu commands with keys that can be changed, hierarchy, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can change the order and the parents of entities, switch them on and off, and move the camera of the scene. It cannot create or delete entities yet |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities. The program: menu commands with keys that can be changed, hierarchy, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. It cannot change components yet |
 | **Package** | `cmake --install` makes a folder that can be moved: library, player, editor, resources, the headers for games, and `find_package(VizPsyche)` |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
@@ -285,7 +285,7 @@ Running a game (Ch 61 to 66g):
 | 67f | Never Losing Work | A copy of what is not saved in the folder of the user, recovery after a crash, a new build of the game without losing changes, scene files that others change | Complete
 | 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that asks for the kind of compiler and not for its version, Debug games in a Release engine, a test project that uses only the installed copy | Complete
 | 69 | Scene Hierarchy | Entity tree as a list of lines, search, sorting, icons from a font, selection of one or several entities as IDs, order and parents by dragging, switching on and off | Complete
-| 69b | Editing Entities | Creating, deleting, renaming, duplicating, cut, copy and paste through the clipboard of the system, a branch of the scene as JSON text | Planned
+| 69b | Editing Entities | Creating, deleting, renaming, duplicating, cut, copy and paste through the clipboard of the system, a branch of the scene as JSON text | Complete
 | 69c | Changes in Copies | Every part of a prefab copy keeps its own values, in the scene file and in the text in memory. A copy whose prefab is missing keeps its entry, so that each scene can be saved | Planned
 | 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities, start and end of a change, controls for prefabs, assets and lists as field types | Planned
 | 70b | Undo System | Command pattern, history, macros, shortcuts | Planned
@@ -303,8 +303,6 @@ Running a game (Ch 61 to 66g):
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
 - **Ch 71c**: `capture.py` starts the programs of a project from its own build folder. From Ch 68 on, they are in the package beside it.
-- **Ch 69b**: the text of a branch needs new IDs for the copies, and references inside the branch have to follow, also those to parts of a prefab copy. `Duplicate()` keeps references to entities outside of the branch, and shares materials without a file. A text loses both today.
-- **Ch 69b**: there is no undo before Ch 70b, so deleting asks first, and a preference switches the question off. Until Ch 69c, parts of a copy cannot be renamed or deleted.
 - **Ch 69c**: comes before the inspector, because it could otherwise change the parts of a copy, and saving would lose these changes.
 - **Ch 69c**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root. `UpdatePrefabs()` has to keep them too, when the prefab file changes. The command that moves the camera of the scene (Ch 67e) refuses a camera inside a copy until then.
 - **Ch 69c**: a copy whose prefab file is missing loses its own values when it is loaded, because `ReadDifferences()` only changes components that the prefab has. It has to keep its entry as text, like unknown components (Ch 59). New parts from `AddToPrefab()` need a place too.

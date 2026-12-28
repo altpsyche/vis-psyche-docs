@@ -94,6 +94,7 @@ chapters:
   - chapters/67f_NeverLosingWork.md
   - chapters/68_InstalledEngine.md
   - chapters/69_SceneHierarchy.md
+  - chapters/69b_EditingEntities.md
 
 appendices:
   - chapters/A_Reference.md

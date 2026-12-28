@@ -2153,7 +2153,7 @@ You can see everything now, and put it in order. But the scene still contains on
 
 **Chapter 69b: Editing Entities** lets you create, rename, duplicate and delete entities, and copy them from one scene into another one.
 
-> **Next:** Chapter 69b: Editing Entities *(planned)*
+> **Next:** [Chapter 69b: Editing Entities](69b_EditingEntities.md)
 
 > **Previous:** [Chapter 68: Installed Engine](68_InstalledEngine.md)
 

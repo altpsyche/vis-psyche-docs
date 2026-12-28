@@ -243,7 +243,8 @@ def add_capture_code(tree, state, shots):
         copy.change(EDITOR, r"m_Viewport\.Update\(.*\);", lambda m: shot_code(state, shots, "Editor") + m[0], regex=True)
         for name in ("Core/EditorCamera.h", "Panels/ViewportPanel.h", "Panels/ConsolePanel.h",
                      "Panels/PreferencesPanel.h", "Appearance.h", "Layouts.h", "SceneFiles.h",
-                     "Core/Recovery.h", "Core/Selection.h", "Panels/HierarchyPanel.h"):
+                     "Core/Recovery.h", "Core/Selection.h", "Panels/HierarchyPanel.h",
+                     "EntityCommands.h"):
             if f"Editor/src/{name}" in tree:
                 copy.change(f"Editor/src/{name}", "private:", "public:")
         for name, size in zip(("Width", "Height"), state.size):
