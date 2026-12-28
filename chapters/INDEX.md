@@ -129,6 +129,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 67c: Preferences](67c_Preferences.md)
 - [Chapter 67d: Themes and Layouts](67d_ThemesAndLayouts.md)
 - [Chapter 67e: Scene Documents](67e_SceneDocuments.md)
+- [Chapter 67f: Never Losing Work](67f_NeverLosingWork.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

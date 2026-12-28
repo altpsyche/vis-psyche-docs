@@ -1249,7 +1249,10 @@ namespace Editor
 
 	static VizEngine::SceneRuntime& GetRuntime() { return Engine::Get().GetSceneRuntime(); }
 
-	SceneFiles::SceneFiles() : m_Document(GetRuntime()) {}
+	SceneFiles::SceneFiles() : m_Document(GetRuntime())
+	{
+		m_Document.MarkSaved();  // A project without a first scene starts with an empty one
+	}
 
 	void SceneFiles::AddCommands(std::vector<Command>& commands)
 	{
@@ -1826,9 +1829,9 @@ At this point, your engine has:
 
 The editor asks before you lose your work. But a crash does not ask, and neither does a new build of the game.
 
-**Chapter 67f: Never Losing Work** uses the text of the scene once more: it is saved automatically, comes back after a crash, and survives a new build.
+**Chapter 67f: Never Losing Work** uses the text of the scene once more: a copy of it comes back after a crash, and it survives a new build.
 
-> **Next:** Chapter 67f: Never Losing Work *(planned)*
+> **Next:** [Chapter 67f: Never Losing Work](67f_NeverLosingWork.md)
 
 > **Previous:** [Chapter 67d: Themes and Layouts](67d_ThemesAndLayouts.md)
 
