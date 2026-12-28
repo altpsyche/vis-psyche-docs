@@ -2954,7 +2954,7 @@ If you change the light of one street lamp, the hierarchy marks it, because it i
 
 **Chapter 70b: Values of Copies** answers that in the inspector.
 
-> **Next:** Chapter 70b: Values of Copies *(planned)*
+> **Next:** [Chapter 70b: Values of Copies](70b_ValuesOfCopies.md)
 
 > **Previous:** [Chapter 69d: Missing Prefabs](69d_MissingPrefabs.md)
 

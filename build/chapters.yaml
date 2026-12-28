@@ -98,6 +98,7 @@ chapters:
   - chapters/69c_ChangesInCopies.md
   - chapters/69d_MissingPrefabs.md
   - chapters/70_InspectorAndProperties.md
+  - chapters/70b_ValuesOfCopies.md
 
 appendices:
   - chapters/A_Reference.md
