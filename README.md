@@ -6,6 +6,7 @@ The book of the VizPsyche engine - a hands-on guide to building a 3D game engine
 
 The book chapters are in the `chapters/` folder. Start with:
 - **[Chapter Index](chapters/INDEX.md)** - Table of contents and reading order
+- **[Roadmap](ROADMAP.md)** - What is written, and what comes next
 
 ## Building the Book
 
@@ -75,6 +76,18 @@ The output folder must be outside both repositories. Each boundary gets its own 
 
 The exit code is 1 if an instruction failed or a build failed. "Worked around" means that the file does not have the lines the book shows, but the tool found the place anyway. A reader has the same problem, so fix the chapter. `--strict` makes these count as errors too.
 
+After the last chapter, the reader's code must be the engine. `--compare` lists every file that is different:
+
+```bash
+python build/replay.py --out /tmp/replay --compare
+```
+
+`build/forward.py` finds places where a chapter uses or promises something that only a later chapter brings. It must find nothing:
+
+```bash
+python build/forward.py
+```
+
 ## Taking the Pictures
 
 `build/capture.py` takes the pictures in `images/` from the reader's own program. It rebuilds the code of a chapter with `replay.py`, adds capture code to that copy, and runs it once per picture in a hidden window. It needs a desktop session with OpenGL 4.6, and Pillow (`pip install pillow`) in addition to what `replay.py` needs.
@@ -121,7 +134,12 @@ vis-psyche-docs/
 ├── build/                 # Build system
 │   ├── build.py           # Main build script
 │   ├── replay.py          # Rebuilds the reader's code from the chapters
-│   ├── capture.py         # Takes the pictures in images/
+│   ├── forward.py         # Finds references to later chapters
+│   ├── capture.py         # Takes the pictures of the reader's program
+│   ├── shots/             # What capture.py takes, one file per chapter
+│   ├── terminal.py        # Takes the pictures of terminals and windows
+│   ├── frames.py          # Takes the RenderDoc pictures
+│   ├── renderdoc_ui.py    # The views for frames.py, runs inside RenderDoc
 │   ├── chapters.yaml      # Chapter order manifest
 │   ├── metadata.yaml      # Book metadata (title, author, styling)
 │   ├── requirements.txt   # Python dependencies
@@ -129,6 +147,7 @@ vis-psyche-docs/
 │       ├── style.css      # Dark theme for HTML/EPUB
 │       └── pandoc-latex-template/  # Eisvogel template (submodule)
 ├── dist/                  # Generated output (gitignored)
+├── ROADMAP.md             # Written and planned chapters
 └── README.md              # This file
 ```
 
