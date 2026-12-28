@@ -183,8 +183,9 @@ def shot_code(state, shots, camera):
             pitch, yaw = math.atan2(y, math.hypot(x, z)), math.atan2(x, z)
             position = f'glm::vec3({", ".join(map(cpp, view.position))})'
             if camera == "Editor":
-                code += [f'm_Viewport.m_Camera.m_Position = {position};',
-                         f'm_Viewport.m_Camera.m_Pitch = {cpp(pitch)};', f'm_Viewport.m_Camera.m_Yaw = {cpp(yaw)};',
+                place = "m_" if state.chapter == "67b" else "Place."  # a struct since Chapter 67c
+                code += [f'm_Viewport.m_Camera.{place}Position = {position};',
+                         f'm_Viewport.m_Camera.{place}Pitch = {cpp(pitch)};', f'm_Viewport.m_Camera.{place}Yaw = {cpp(yaw)};',
                          f'm_Viewport.m_Camera.m_FOV = {cpp(view.fov)};']
             elif camera != "m_Camera" and camera != "camera":  # An entity since Chapter 52. Its pitch has the opposite sign
                 code += [f'auto& captureView = m_Scene.GetRegistry().get<VizEngine::Transform>({camera});',
@@ -240,7 +241,8 @@ def add_capture_code(tree, state, shots):
     if state.program == "Editor":
         copy.after(EDITOR, '#include "EditorApp.h"\n', declare)
         copy.before(EDITOR, "m_Viewport.Update();", shot_code(state, shots, "Editor"))
-        for name in ("Core/EditorCamera.h", "Panels/ViewportPanel.h", "Panels/ConsolePanel.h"):
+        for name in ("Core/EditorCamera.h", "Panels/ViewportPanel.h", "Panels/ConsolePanel.h",
+                     "Panels/PreferencesPanel.h"):
             if f"Editor/src/{name}" in tree:
                 copy.change(f"Editor/src/{name}", "private:", "public:")
         for name, size in zip(("Width", "Height"), state.size):

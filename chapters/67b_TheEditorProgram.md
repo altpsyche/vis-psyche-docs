@@ -2137,11 +2137,11 @@ At this point, your engine has:
 
 ## What's Next
 
-The editor works, and it looks like a tool from ImGui's own examples: blue, with a small pixel font. It has one speed for flying at the start, one color for each kind of message, and one layout. A program that you use for hours should fit you.
+The editor works, but it does everything in one way. It has one speed for flying at the start, one resolution, and fixed keys, and after a restart it has forgotten where you were. A program that you use for hours should fit you.
 
-**Chapter 67c: Preferences** gives it a window for that, with themes, fonts and layouts that you can save.
+**Chapter 67c: Preferences** gives it a window with options for all of its parts, and remembers them.
 
-> **Next:** Chapter 67c: Preferences *(planned)*
+> **Next:** [Chapter 67c: Preferences](67c_Preferences.md)
 
 > **Previous:** [Chapter 67: Views](67_Views.md)
 
