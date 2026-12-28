@@ -90,6 +90,7 @@ chapters:
   - chapters/67b_TheEditorProgram.md
   - chapters/67c_Preferences.md
   - chapters/67d_ThemesAndLayouts.md
+  - chapters/67e_SceneDocuments.md
 
 appendices:
   - chapters/A_Reference.md

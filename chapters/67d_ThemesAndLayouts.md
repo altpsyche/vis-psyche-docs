@@ -2268,9 +2268,9 @@ At this point, your engine has:
 
 The editor knows how you like to work. But it still cannot do any work: it opens the start scene of a project, and cannot save it.
 
-**Chapter 67e: Scene Documents** gives it New, Open and Save, a mark for changes that are not saved, and a second chance after a crash.
+**Chapter 67e: Scene Documents** gives it New, Open and Save, a mark for changes that are not saved, and a question before they are lost.
 
-> **Next:** Chapter 67e: Scene Documents *(planned)*
+> **Next:** [Chapter 67e: Scene Documents](67e_SceneDocuments.md)
 
 > **Previous:** [Chapter 67c: Preferences](67c_Preferences.md)
 

@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 67d, VizPsyche has:
+As of Chapter 67e, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -35,14 +35,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
-- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d)
+- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e)
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d); scenes as text, and what the editor knows about them (Ch67e)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -149,7 +149,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `VizEngine.h` | Single include for users |
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
-| `Application.h` | Base class with lifecycle methods |
+| `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e) |
 | `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c) |
 | `Log.h` | Logging macros and assertions, log file (Ch54); more sinks from the program (Ch67b) |
 
@@ -183,8 +183,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/ComponentFile.h` | ToJson(), FromJson(): the components of one entity as text (Ch58) |
 | `Core/FieldFile.h` | FieldFile, FieldGroup: options of any object in a JSON file, with limits, defaults and reset (Ch67c); Read(), for a file that somebody is still editing (Ch67d) |
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
-| `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59) |
-| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c) |
+| `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59); WriteSceneText(), ReadSceneText(): the same without a file; CheckScene(): why it cannot be saved (Ch67e) |
+| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c); RestoreScene(), SetScenePath() (Ch67e) |
 | `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60) |
@@ -213,7 +213,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
 | `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54); averages in TimeAverages (Ch62) |
-| `OpenGL/GLFWManager.h` | Window, context, event routing; WaitEvents() (Ch67c) |
+| `OpenGL/GLFWManager.h` | Window, context, event routing; WaitEvents() (Ch67c); KeepOpen(), SetTitle() (Ch67e) |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback; SetLabel() (Ch54) |
 | `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
 | `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch30); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
@@ -262,16 +262,18 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() on (Ch67e) |
+| `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
 | `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c) |
-| `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c) |
+| `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c); MoveSceneCamera() (Ch67e) |
 | `Core/IdleTimer.h` | Decides when the editor draws fewer pictures (Ch67c) |
 | `Core/RenderingOptions.h` | The graphics settings of the engine as fields, for the preferences (Ch67c) |
 | `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d) |
 | `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d) |
+| `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e) |
 | `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
 | `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c) |
@@ -328,7 +330,7 @@ VizEngine (namespace)
 ├── Engine (singleton)
 │   ├── Get() → singleton access
 │   ├── Run() → main game loop, false after a failure [Ch54]
-│   ├── Quit() → request shutdown
+│   ├── Quit() → request shutdown, which Application::CanQuit() may refuse [Ch67e]
 │   ├── GetWindow(), GetRenderer(), GetUIManager()
 │   ├── GetCPUTimer() → CPUTimer& [Ch62]
 │   ├── GetClock() → GameClock& [Ch63] — GetStepFraction() for UpdateWorldTransforms() [Ch63b]
@@ -340,6 +342,7 @@ VizEngine (namespace)
 │   ├── HasDebugContext() [Ch54]
 │   ├── GetSettings(), GetGraphicsSettings(), SetVSync(), ResetSettings() [Ch55b]
 │   ├── SetIdleWait(seconds) [Ch67c]
+│   ├── SetTitle(title) [Ch67e]
 │   └── OnEvent() → routes to Application
 │
 ├── Application (base class)
@@ -350,6 +353,7 @@ VizEngine (namespace)
 │   ├── OnRender() → drawing on top, after the engine has drawn the scene [Ch65b]
 │   ├── OnImGuiRender() → UI
 │   ├── OnEvent() → event handling
+│   ├── CanQuit() → false: the program goes on [Ch67e]
 │   └── OnDestroy() → cleanup
 │
 ├── Input (static)
@@ -477,6 +481,7 @@ VizEngine (namespace)
 │   ├── GetID(entity) → UUID, Find(id), CreateWithID(id), GetRoots() [Ch59]
 │   ├── GetActiveCamera(), SetActiveCamera(entity) [Ch59]
 │   ├── SaveScene(file, scene), LoadScene(file, scene) — free functions in SceneFile.h [Ch59]
+│   ├── WriteSceneText(scene), ReadSceneText(text, name, scene), CheckScene(scene) — also there [Ch67e]
 │   ├── GetPrefabRoot(entity) → root of its copy, or entt::null [Ch60]
 │   ├── SaveAsPrefab(scene, entity, path), AddPrefab(scene, path), UnpackPrefab(scene, root) — in Prefab.h [Ch60]
 │   ├── UpdatePrefabs(scene) once per frame, before UpdateWorldTransforms() [Ch60b]
@@ -1079,6 +1084,7 @@ ctest --test-dir build --output-on-failure
 | An editor outside of the engine, one ImGui for two programs, docking and a first layout, menus and shortcuts from one table, a camera that is not in the scene, a sink for the log | [67b The Editor Program](67b_TheEditorProgram.md) |
 | Options described once, a file that keeps what it does not know, movement that does not depend on the frame rate, keys that can be changed, waiting instead of drawing | [67c Preferences](67c_Preferences.md) |
 | Colors by what they mean, shades by mixing, contrast as a number, a style made new in each frame, display scale, names that work on each system, layouts | [67d Themes and Layouts](67d_ThemesAndLayouts.md) |
+| Comparing instead of recording changes, a scene as text in memory, an application that may refuse to quit, one function in front of everything that throws a scene away | [67e Scene Documents](67e_SceneDocuments.md) |
 
 ---
 

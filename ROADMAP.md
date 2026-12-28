@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 67d, the engine contains:
+At the end of Chapter 67e, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -51,9 +51,9 @@ At the end of Chapter 67d, the engine contains:
 | **Renderer** | SceneRenderer, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, DebugDraw, DebugLinePass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, and themes and layouts (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, and scenes as text (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout. The program: menu commands with keys that can be changed, viewport, console, preferences, themes, layouts. It shows the scene of any project, and cannot change it yet |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes. The program: menu commands with keys that can be changed, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. The only thing that it can change in them is the place of the camera |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, SmoothMotion, and every class that inherits from Behaviour |
 
@@ -280,11 +280,13 @@ Running a game (Ch 61 to 66g):
 | 67b | The Editor Program | ImGui with docking, exported by the engine, a program of its own, menu bar, viewport panel with the camera of the editor, console with the log, folder for the layout | Complete
 | 67c | Preferences | A file for any object with fields, a window with search and reset, options for camera, viewport, rendering, console and power, keys that can be changed, a smooth camera that remembers its place, waiting while nothing happens | Complete
 | 67d | Themes and Layouts | Themes as files with eleven colors, from which all others are calculated, hot reload and color pickers, an accent of the user, corners and spacing, fonts that scale with the display, layouts with names | Complete
-| 67e | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, automatic saving and recovery, a scene as JSON text in memory | Planned
+| 67e | Scene Documents | New, Open, Save and Save As, a mark for unsaved changes, a question before they are lost, a scene as JSON text in memory, a new scene with camera, sun and sky | Complete
+| 67f | Never Losing Work | Automatic saving, recovery after a crash, a new build of the game without losing changes, scene files that change from outside | Planned
 | 68 | Installed Engine | Install rules, CMake package, a small public header for games, headers of the dependencies, a check that accepts more than one compiler version, resource folder, a test project that uses only the installed copy | Planned
-| 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it, a new build without losing changes | Planned
+| 68b | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it | Planned
 | 68c | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
 | 69 | Scene Hierarchy | Entity tree, selection of one or several entities, creating, deleting, renaming, duplicating, copy and paste, parenting | Planned
+| 69b | Changes in Copies | Every part of a prefab copy keeps its own values, in the scene file and in the text in memory. A copy whose prefab is missing keeps its entry, so that each scene can be saved | Planned
 | 70 | Inspector and Properties | Layout and search of the inspector (Ch 58), several selected entities, start and end of a change, controls for prefabs, assets and lists as field types | Planned
 | 70b | Undo System | Command pattern, history, macros, shortcuts | Planned
 | 71 | Viewport Tools | Picking with a picture of entity IDs, focus on the selection, grid, icons for lights and cameras, outline of a whole branch, statistics, drawing of a component in the viewport | Planned
@@ -298,9 +300,7 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 67e**: saving refuses a scene with a missing prefab or with new parts in a copy, and changed parts of a copy are not written (Ch 60, 60b). The text in memory needs a mode that keeps all of this. It also keeps the IDs of the entities (Ch 59).
-- **Ch 67e**: the application cannot refuse to close its window yet. `Engine` needs a function that asks it. A save that is refused is only in the log today, and has to be visible.
-- **Ch 67e**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
+- **Ch 67f**: automatic saving writes into the folder of the user, never over the scene file. It is the only protection against a real crash of the game code, which cannot be caught.
 - **Ch 68**: `vizpsyche_add_project` and `vizpsyche_add_game` (Ch 66d) write the engine's resource folder as an absolute path into the source tree. An installed engine needs its own path, relative to the program. `vizpsyche_add_game` uses the target `Player` for the place of the paths file, so the package needs the player as an imported target, and both functions.
 - **Ch 68**: `GameLibrary.h` includes `VizEngineHash.h`, which the build writes into its own folder (Ch 66e). The package needs this file, with the number of the engine that is in it, and must not calculate a new one.
 - **Ch 68**: `VizEngine.h` includes nearly the whole engine, also `Framebuffer`, `SceneRenderer` and the render paths. A game needs much less: behaviours, components, messages, tasks, input, scene, clock and log, and until Ch 86 the text overlay of `UIManager`. It gets a small header of its own. DuckDuckRun is the test: it must compile with only this header. `VizEngine.h` stays for the Sandbox and the editor.
@@ -308,7 +308,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 68**: on Windows, the package needs an engine built with MSVC, in Debug and in Release, because the two cannot be mixed in one program. It names the oldest compiler version that works, and contains the `.lib` and `.pdb` files. `build.bat` fails without Visual Studio, because it gives `-A x64` to Ninja.
 - **Ch 68**: `replay.py` never runs `cmake --install`.
 - **Ch 68**: Debug and Release cannot be mixed (Ch 66d), so the build of the editor decides that of the game. Decided: Release with debug information is the default for the editor and the template. Debug is a second download.
-- **Ch 68b**: after a new build of the game, `Engine::Run()` loads the scene from its file again (Ch 66e). In an editor, that would throw away every change that is not saved. So the copy of the scene has to be written before `ReloadChanged()` unloads the old game, and read afterwards. `ReloadChanged()` does not say beforehand that it will unload.
+- **Ch 67f**: after a new build of the game, `Engine::Run()` loads the scene from its file again (Ch 66e). In an editor, that would throw away every change that is not saved. So the text of the scene has to be written before `ReloadChanged()` unloads the old game, and read afterwards. `ReloadChanged()` does not say beforehand that it will unload. A scene without changes still comes from its file, because the text loses values that a build in between did not know.
 - **Ch 68b**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
 - **Ch 68b**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
 - **Ch 68b**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. Today each project also compiles its own copy of the engine. An editor that loads the game code with `GameLibrary` (Ch 66d) has to share one engine library with it, built with the same compiler and the same settings. The engine refuses a library that says something else.
@@ -318,6 +318,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 68b**: on Windows, a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build needs another name for it. This has not been tried.
 - **Ch 68b**: `assets/input.json` and the layout of ImGui are read once in `Engine::Init()`, before a project is open.
 - **Ch 68c**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
+- **Ch 68c**: a scene that cannot be saved (Ch 67e) cannot be played either, until Ch 69b.
 - **Ch 68c**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 68c**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and to free the cursor at its end. The editor does not use actions: its keys come from ImGui (Ch 67b).
 - **Ch 68c**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay.
@@ -329,7 +330,8 @@ Running a game (Ch 61 to 66g):
 - **Ch 68c**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
 - **Ch 68c**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. All views show the debug lines, and the game view must not show those of the editor, so a view needs a switch for them.
 - **Ch 69**: a part cannot be dragged out of its copy of a prefab, `SetParent()` refuses it (Ch 60).
-- **Ch 70**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root.
+- **Ch 69b**: values that differ at the parts of a copy (overrides) are left out in Ch 60. `WriteDifferences()` compares only the root. `UpdatePrefabs()` has to keep them too, when the prefab file changes. The command that moves the camera of the scene (Ch 67e) refuses a camera inside a copy until then.
+- **Ch 69b**: a copy whose prefab file is missing loses its own values when it is loaded, because `ReadDifferences()` only changes components that the prefab has. It has to keep its entry as text, like unknown components (Ch 59). New parts from `AddToPrefab()` need a place too.
 - **Ch 70**: `FieldValue` (Ch 58) has no reference to a texture, a prefab or any other asset, no color with alpha, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them.
 - **Ch 70**: the inspector (Ch 58) writes straight into the component. For undo (Ch 70b), it has to report the start and the end of a change. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
 - **Ch 70b**: "Apply to Prefab" (Ch 60b) overwrites a file and changes all copies. To undo it, the command needs the old text of the file.
@@ -548,7 +550,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 68b, 68c, 70b, 71b, 72b, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 68b, 68c, 69b, 70b, 71b, 72b, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 
