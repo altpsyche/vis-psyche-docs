@@ -946,11 +946,11 @@ At this point, your engine has:
 
 ## What's Next
 
-Somebody can write a game now without our source code. But they start with an empty folder, and have to know what goes into a `CMakeLists.txt`, a project file and a `VP_GAME()`. The installed editor cannot help, because it only opens what a paths file names.
+Somebody can write a game now without our source code. The editor is in the package too, but it is not of much help yet. It shows a scene, and saves it. But you cannot click on the duck, and you cannot even see a list of what is in the room.
 
-**Chapter 68b: Creating and Opening Projects** gives it a start screen that opens projects, creates new ones, and builds the game.
+**Chapter 69: Scene Hierarchy** changes that: a tree with all entities, in which you select, create, rename, move and delete them.
 
-> **Next:** Chapter 68b: Creating and Opening Projects *(planned)*
+> **Next:** Chapter 69: Scene Hierarchy *(planned)*
 
 > **Previous:** [Chapter 67f: Never Losing Work](67f_NeverLosingWork.md)
 
