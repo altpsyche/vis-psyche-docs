@@ -431,8 +431,11 @@ def build_program(number, state, shots, out, engine, jobs):
     if result != "ok":
         raise SystemExit(f"error: Chapter {state.chapter} does not build, see {log}")
     if state.project:
-        program = replay.outside(folder) / state.project / "build/bin" / state.project
-        paths = program.with_name(f"{state.project}.paths.json")
+        build = replay.outside(folder) / state.project / "build"
+        program, paths = build / "bin" / state.project, build / "bin" / f"{state.project}.paths.json"
+        if not paths.exists():  # since Chapter 68, player and editor are in the package, beside the project
+            program = replay.outside(folder) / replay.PACKAGE / "bin" / state.project
+            paths = build / f"{state.project}.paths.json"
         if state.program:
             return [program.with_name(state.program), paths]
         is_library = json.loads(paths.read_text(encoding="utf-8")).get("library")  # since Chapter 66d

@@ -2351,7 +2351,7 @@ You can see all entities, create and delete them, and change their names. Their 
 
 **Chapter 70: Inspector and Properties** adds it.
 
-> **Next:** Chapter 70: Inspector and Properties *(planned)*
+> **Next:** [Chapter 70: Inspector and Properties](70_InspectorAndProperties.md)
 
 > **Previous:** [Chapter 69c: Changes in Copies](69c_ChangesInCopies.md)
 
