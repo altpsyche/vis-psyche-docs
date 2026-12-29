@@ -137,6 +137,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 69d: Missing Prefabs](69d_MissingPrefabs.md)
 - [Chapter 70: Inspector and Properties](70_InspectorAndProperties.md)
 - [Chapter 70b: Values of Copies](70b_ValuesOfCopies.md)
+- [Chapter 70c: Values of Materials](70c_ValuesOfMaterials.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

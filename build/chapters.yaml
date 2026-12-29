@@ -99,6 +99,7 @@ chapters:
   - chapters/69d_MissingPrefabs.md
   - chapters/70_InspectorAndProperties.md
   - chapters/70b_ValuesOfCopies.md
+  - chapters/70c_ValuesOfMaterials.md
 
 appendices:
   - chapters/A_Reference.md

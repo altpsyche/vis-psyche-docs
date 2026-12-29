@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 70b, the engine contains:
+At the end of Chapter 70c, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -53,7 +53,7 @@ At the end of Chapter 70b, the engine contains:
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
 | **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, the hierarchy of the editor, editing entities, and editing their values (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities, values and components of several entities, the changes in a copy. The program: menu commands with keys that can be changed, hierarchy, inspector, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy, add new parts to a prefab, and use another file for a missing one. A scene with missing prefabs can be saved. An inspector changes the components of one or many entities. In a copy, it marks the values that are different, brings one of them back or writes it into the prefab, and lists all changes. A branch of the scene can become a prefab |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities, values and components of several entities, the changes in a copy. The program: menu commands with keys that can be changed, hierarchy, inspector, viewport, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy, add new parts to a prefab, and use another file for a missing one. A scene with missing prefabs can be saved. An inspector changes the components of one or many entities. In a copy, it marks the values that are different, brings one of them back or writes it into the prefab, and lists all changes. A branch of the scene can become a prefab. The values of a material are below its component, with its file and its users, and Save writes them too |
 | **Package** | `cmake --install` makes a folder that can be moved: library, player, editor, resources, the headers for games, and `find_package(VizPsyche)` |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, KeptEntry, KeptReferences, KeptParent, MissingCube, SmoothMotion, and every class that inherits from Behaviour |
@@ -290,8 +290,9 @@ Running a game (Ch 61 to 66g):
 | 69d | Missing Prefabs | A copy whose prefab is missing keeps its entry, and references to its parts stay, so that each scene can be saved. When the file comes back, the copy repairs itself. In the editor, Use Another File for a renamed one, and Add to Prefab, which writes the file at once | Complete
 | 70 | Inspector and Properties | The components of one or many entities in the editor. Dragging shifts all, a change has a start and an end, calculations in number fields, defaults, lists with a search for entities and assets, one component or value as text for the clipboard, lock, adding and removing components | Complete
 | 70b | Values of Copies | In a copy of a prefab: a mark at each value that is different, one value back to the file or into it, a list of all changes, single deleted parts that come back, Save as Prefab | Complete
-| 70c | Field Types | Lists, textures, prefabs and colors with alpha as fields. The values of a material in the inspector are the first that use them | Planned
-| 70d | Undo System | Command pattern, history, macros, shortcuts | Planned
+| 70c | Values of Materials | The values of a material in the inspector, with textures and colors with alpha as fields. Where a material is saved and who shares it, Make Unique. Save writes only changed values into material files and prefabs | Complete
+| 70d | Lists and Prefab References | Lists and prefabs as fields. DuckDuckRun is the first that uses them: a level has a list of cars, and each one comes from a prefab | Planned
+| 70e | Undo System | Command pattern, history, macros, shortcuts | Planned
 | 71 | Viewport Tools | Picking with a picture of entity IDs, focus on the selection, grid, icons for lights and cameras, outline of a whole branch, statistics, drawing of a component in the viewport | Planned
 | 71b | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping, several selected entities | Planned
 | 71c | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
@@ -305,24 +306,26 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 70c**: `FieldValue` (Ch 58) has no reference to a texture, a prefab or any other asset, no color with alpha, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them. A `vec2` comes only when something needs it.
-- **Ch 70c**: `FieldEditing` (Ch 70) works with a component of an entity. A material is no component, and several entities can share one.
-- **Ch 70d**: `SetValue()`, `NumberChange`, `AddComponent()`, `RemoveComponent()` and `ReadComponent()` (Ch 70) are the places where the inspector changes the scene. `NumberChange` has a start and an end, but texts and colors are written with each key and each movement. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
-- **Ch 70d**: a part of a prefab copy has no entry of its own in the scene (Ch 69c). To undo that it was deleted, the command has to bring back the entry of the whole copy.
-- **Ch 70d**: `ApplyToPrefab()` (Ch 60b), `ApplyValue()` and `ApplyRemoval()` (Ch 70b) write a file and change all copies. To undo one of them, the command needs the old text of the file. To undo Save as Prefab, the entity becomes a normal one again, and the new file goes only if no other copy uses it.
-- **Ch 70d**: `RevertValue()` and `RestorePart()` (Ch 70b) change the scene from the inspector too. Undoing `RevertValue()` is a change of one value, or of one component.
-- **Ch 70d**: the history and the clipboard must not hold components of the game, for the same reason as in Ch 71c. They hold the ID of the entity, the name of the component and of the field, and a value as JSON. A name can be gone after a new build.
+- **Ch 70d**: `FieldValue` (Ch 58) has no reference to a prefab, no `vec2` and no list. Drag-and-drop, renaming, export and the systems of Phase 5 use them. A `vec2` comes only when something needs it.
+- **Ch 70d**: `FieldValue` points to the value itself. A list needs a way to its elements, for the files (`ComponentFile`), for changes of copies (`GetPartChanges()`, Ch 69c), for several entities with lists of different lengths, and for references in it (Ch 59, 69d).
+- **Ch 70d**: a prefab field needs its ID in the export (Ch 73b), and an answer for a missing file, as copies have it (Ch 69d).
+- **Ch 70e**: `SetValue()`, `NumberChange`, `AddComponent()`, `RemoveComponent()` and `ReadComponent()` (Ch 70) are the places where the inspector changes the scene. `NumberChange` has a start and an end, but texts and colors are written with each key and each movement. While the time runs (Ch 58d), `Hour` changes by itself, and undoing another field must not bring back an old hour.
+- **Ch 70e**: a part of a prefab copy has no entry of its own in the scene (Ch 69c). To undo that it was deleted, the command has to bring back the entry of the whole copy.
+- **Ch 70e**: `ApplyToPrefab()` (Ch 60b), `ApplyValue()` and `ApplyRemoval()` (Ch 70b) write a file and change all copies. To undo one of them, the command needs the old text of the file. To undo Save as Prefab, the entity becomes a normal one again, and the new file goes only if no other copy uses it.
+- **Ch 70e**: `RevertValue()` and `RestorePart()` (Ch 70b) change the scene from the inspector too. Undoing `RevertValue()` is a change of one value, or of one component.
+- **Ch 70e**: a value of a material (Ch 70c) belongs to a file and not to an entity. The command names the file and the place of the material in it. After Save, undoing it makes the file count as changed again.
+- **Ch 70e**: the history and the clipboard must not hold components of the game, for the same reason as in Ch 71c. They hold the ID of the entity, the name of the component and of the field, and a value as JSON. A name can be gone after a new build.
 - **Ch 71**: all viewports share the one list of debug lines (Ch 61). `DebugLinePass` draws into the framebuffer that is bound, so it works for a viewport. It could draw the handle of Ch 71b too. But grid and handles must not appear in the game view, so the lines of the editor need a list of their own.
 - **Ch 71**: the bounds of a room contain everything in it, so a click in the booth of Checkpoint would select the booth. The chapter draws entity IDs into a texture and reads one pixel.
 - **Ch 71**: the outline (Ch 32) shows one entity with a mesh. The root of a model, a light and a camera have none.
 - **Ch 71**: a component can bring a function that draws it in the viewport. Colliders (Ch 75), spot lights (Ch 80) and triggers use it.
 - **Ch 71b**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
-- **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 70d).
+- **Ch 71b**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. A drag has to report its start and its end, for undo (Ch 70e).
 - **Ch 71c**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
 - **Ch 71c**: while the game plays in the editor, the scene changes all the time. The star, the copy for a crash, `KeepScene()` and the watch of the scene file (Ch 67f) have to work with the text from before the start, or a recovery would bring back a scene in the middle of a game.
 - **Ch 71c**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
 - **Ch 71c**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and to free the cursor at its end. The editor does not use actions: its keys come from ImGui (Ch 67b).
-- **Ch 71c**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay.
+- **Ch 71c**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay. `Assets::WriteChangedMaterials()` (Ch 70c) is the text of those that are not saved. At the end, all materials go back to their files, and then this text is read.
 - **Ch 71c**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Going back empties this object and fills it from the text. `Clear()` calls `OnDestroy()` (Ch 66), and play mode begins with `OnStart()`. The handles of the entities are new afterwards, so the selection is kept as IDs.
 - **Ch 71c**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
 - **Ch 71c**: a dock space covers the window, so ImGui wants the mouse everywhere, and every mouse action of the game is blocked (Ch 64). The game view has to give it free. The game also needs the size of this view and the place of the mouse in it.
@@ -330,7 +333,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 71c**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
 - **Ch 71c**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
 - **Ch 71c**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. All views show the debug lines, and the game view must not show those of the editor, so a view needs a switch for them.
-- **Ch 71c**: what the game changes while it plays must not go into the history of undo (Ch 70d), and Ctrl+Z after the end of play mode still undoes the last change before the start.
+- **Ch 71c**: what the game changes while it plays must not go into the history of undo (Ch 70e), and Ctrl+Z after the end of play mode still undoes the last change before the start.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 72b**: a plain editor for the material of today. Ch 83b replaces its inside, when the shader declares the parameters.
 - **Ch 72b**: with this chapter, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
@@ -553,7 +556,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 71b, 71c, 72b, 72c, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 72b, 72c, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 

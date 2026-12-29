@@ -2495,11 +2495,11 @@ At this point, your engine has:
 
 ## What's Next
 
-A field can be a number, a color, a text, an entity, a mesh, a material or a sky. It cannot be a list, a texture or a prefab. And the values of a material are nowhere to be seen in the inspector.
+A field can be a number, a color, a text, an entity, a mesh, a material or a sky. It cannot be a texture or a color with alpha. So the values of a material are nowhere to be seen in the inspector.
 
-**Chapter 70c: Field Types** adds what is missing, and materials are the first to use it.
+**Chapter 70c: Values of Materials** adds these types, and a section for the material of an entity.
 
-> **Next:** Chapter 70c: Field Types *(planned)*
+> **Next:** [Chapter 70c: Values of Materials](70c_ValuesOfMaterials.md)
 
 > **Previous:** [Chapter 70: Inspector and Properties](70_InspectorAndProperties.md)
 
