@@ -1652,9 +1652,9 @@ At this point, your engine has:
 
 You can place, change and play everything in a scene. But where do the things come from? To add a model, you still type its path or look for it in a list of names.
 
-**Chapter 72: Asset Browser** shows the files of your project with small pictures. You drag them into the scene, and rename them without breaking it.
+**Chapter 72: Asset Browser** shows the files of your project. You find a model, and drag it to where it belongs.
 
-> **Next:** Chapter 72: Asset Browser *(planned)*
+> **Next:** [Chapter 72: Asset Browser](72_AssetBrowser.md)
 
 > **Previous:** [Chapter 71f: Play Mode](71f_PlayMode.md)
 

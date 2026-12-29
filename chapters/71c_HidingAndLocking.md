@@ -924,6 +924,7 @@ There is a lot in this file, so let us go through it.
 #include "Core/Visibility.h"
 
 #include <VizEngine/Core/Components.h>
+#include <VizEngine/Core/Paths.h>
 
 #include <filesystem>
 
@@ -931,6 +932,12 @@ using namespace VizEngine;
 using Editor::Mark;
 using Editor::MarkState;
 using Editor::Visibility;
+
+// With the drive on Windows. Without it, the path would not be a whole one
+static std::string GetPath(const std::string& name)
+{
+	return Paths::ToUtf8(std::filesystem::temp_directory_path() / name);
+}
 
 namespace
 {
@@ -951,7 +958,7 @@ namespace
 			World.SetParent(Roof, House);
 			World.SetParent(Chimney, Roof);
 			std::filesystem::remove(File);
-			Marks.Load("/scenes/street.scene");
+			Marks.Load(GetPath("street.scene"));
 		}
 		~Street() { std::filesystem::remove(File); }
 
@@ -1036,20 +1043,20 @@ TEST_CASE("Visibility: each scene has its own marks in the file")
 	street.Marks.Switch(Mark::Locked, street.World, { street.House });  // Writes the file, but not what is only for now
 
 	Visibility other(street.File);
-	other.Load("/scenes/street.scene");
+	other.Load(GetPath("street.scene"));
 	other.Update(street.World);
 	CHECK(other.GetState(Mark::Hidden, street.Roof) == MarkState::Own);
 	CHECK(other.GetState(Mark::Locked, street.House) == MarkState::Own);
 	CHECK_FALSE(other.GetEntities(Mark::Hidden).contains(street.House));
 
-	other.Load("/scenes/forest.scene");
+	other.Load(GetPath("forest.scene"));
 	CHECK_FALSE(other.HasAny(Mark::Hidden));
 	other.Load("");
 	other.Switch(Mark::Hidden, street.World, { street.Lamp });
-	other.SetPath("/scenes/saved.scene");  // The new scene gets a file
-	other.Load("/scenes/street.scene");
+	other.SetPath(GetPath("saved.scene"));  // The new scene gets a file
+	other.Load(GetPath("street.scene"));
 	CHECK(other.HasAny(Mark::Locked));
-	other.Load("/scenes/saved.scene");
+	other.Load(GetPath("saved.scene"));
 	other.Update(street.World);
 	CHECK(other.GetState(Mark::Hidden, street.Lamp) == MarkState::Own);
 }

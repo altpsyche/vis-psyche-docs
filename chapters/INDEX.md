@@ -147,6 +147,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 71e: Placing](71e_Placing.md)
 - [Chapter 71f: Play Mode](71f_PlayMode.md)
 - [Chapter 71g: Game View](71g_GameView.md)
+- [Chapter 72: Asset Browser](72_AssetBrowser.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

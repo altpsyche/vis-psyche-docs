@@ -434,6 +434,12 @@ The shapes are the ones from **Chapter 61**, without a change.
 **Update `VizEngine/src/VizEngine/Renderer/DebugLinePass.h`:**
 
 ```diff
+ #pragma once
+
+ #include "VizEngine/Core.h"
++#include "DebugDraw.h"
+ #include "VizEngine/OpenGL/IndexBuffer.h"
+ #include "VizEngine/OpenGL/ShaderStorageBuffer.h"
  #include "VizEngine/OpenGL/VertexArray.h"
  #include "glm.hpp"
  #include <memory>
@@ -445,7 +451,6 @@ The shapes are the ones from **Chapter 61**, without a change.
  	class Renderer;
  	class Shader;
 -	class Texture;
-+	struct DebugLine;
 +	struct RenderView;
 
  	/**
@@ -487,6 +492,8 @@ The shapes are the ones from **Chapter 61**, without a change.
  		IndexBuffer m_Indices;
 
 ```
+
+The header includes `DebugDraw.h`, although it only names `DebugLine`. The class is exported, so on Windows a compiler may create its destructor right here. For the list of lines, it must know how large one is.
 
 **Update `VizEngine/src/VizEngine/Renderer/DebugLinePass.cpp`:**
 
