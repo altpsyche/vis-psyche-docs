@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 70e, VizPsyche has:
+As of Chapter 71, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -35,14 +35,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
-- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e); a copy of what is not saved for the case of a crash, changes that survive a new build of the game, and a question when somebody else has changed the scene file (Ch67f); a tree of all entities, with search, selection of several, and dragging to another parent (Ch69); new, copied, renamed and deleted entities, and the clipboard of the system (Ch69b); changed parts of prefab copies with marks, revert, apply and unpack (Ch69c); scenes that can be saved while a prefab is missing, another file for it, and new parts for a prefab (Ch69d); an inspector for one or many entities, with number fields that calculate, defaults, copy and paste (Ch70); marks at the changed values of a prefab copy, one change back to the file or into it, a list of all changes, Save as Prefab (Ch70b); the values of materials, with their place and their users, saved together with the scene (Ch70c); lists of values, prefabs and scenes as values (Ch70d); undo and redo for every action, with a list of all steps (Ch70e)
+- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e); a copy of what is not saved for the case of a crash, changes that survive a new build of the game, and a question when somebody else has changed the scene file (Ch67f); a tree of all entities, with search, selection of several, and dragging to another parent (Ch69); new, copied, renamed and deleted entities, and the clipboard of the system (Ch69b); changed parts of prefab copies with marks, revert, apply and unpack (Ch69c); scenes that can be saved while a prefab is missing, another file for it, and new parts for a prefab (Ch69d); an inspector for one or many entities, with number fields that calculate, defaults, copy and paste (Ch70); marks at the changed values of a prefab copy, one change back to the file or into it, a list of all changes, Save as Prefab (Ch70b); the values of materials, with their place and their users, saved together with the scene (Ch70c); lists of values, prefabs and scenes as values (Ch70d); undo and redo for every action, with a list of all steps (Ch70e); selecting with the mouse in the viewport, and a camera that goes to the selection (Ch71)
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g); a third level whose lanes create their cars at random (Ch70d)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d); scenes as text, and what the editor knows about them (Ch67e); the copy for a crash (Ch67f); the selection, lines and moves of the hierarchy (Ch69); entities as text, copies, deleting (Ch69b); changes in copies (Ch69c); missing prefabs (Ch69d); calculations, values and components of several entities (Ch70); single changes of a copy (Ch70b); changed materials (Ch70c); lists as fields (Ch70d); the history (Ch70e)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d); scenes as text, and what the editor knows about them (Ch67e); the copy for a crash (Ch67f); the selection, lines and moves of the hierarchy (Ch69); entities as text, copies, deleting (Ch69b); changes in copies (Ch69c); missing prefabs (Ch69d); calculations, values and components of several entities (Ch70); single changes of a copy (Ch70b); changed materials (Ch70c); lists as fields (Ch70d); the history (Ch70e); what a click selects (Ch71)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -98,7 +98,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - MaterialParameter — variant type storing float/int/bool/vec2/vec3/vec4/mat3/mat4
 
 ### Scene Renderer Architecture (Ch43)
-- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → stencil outlines → post-processing → debug lines (Ch61). Loads its own shaders (Ch65b). Draws a list of views, with lights, sky and shadow map only once (Ch67)
+- SceneRenderer — frame orchestrator: object culling (Ch62) → shadow pass → optional depth/normal prepass (Ch45) → render path → skybox → transparent objects → post-processing → outline of the selected entities (Ch71) → debug lines (Ch61). Loads its own shaders (Ch65b). Draws a list of views, with lights, sky and shadow map only once (Ch67)
 - RenderView — what belongs to one picture: camera, size, textures, last frame, visible objects and GPU times; ends in the window or in a texture (Ch67). It replaces the comparison of two paths (Ch50)
 - RenderPath — abstract strategy interface (Forward, Forward+ since Ch46, Deferred since Ch47)
 - ForwardRenderPath — concrete forward rendering implementation
@@ -160,7 +160,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 |------|---------|
 | `Core/Camera.h` | View/projection matrix management |
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
-| `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62) |
+| `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62); GetWorldBox(), Join() (Ch71) |
 | `Core/CPUTimer.h` | CPU time of each stage of a frame (Ch62) |
 | `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63), and in how many fixed steps (Ch63b) |
 | `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
@@ -211,9 +211,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47); Reload(), ReloadChanged(), GetBrokenFiles(), `#line` for errors (Ch57); GetBuildCount() (Ch58c) |
 | `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54); TextureUse, LoadFile() (Ch56b); GetPictureID() for ImGui (Ch70c) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
-| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54) |
-| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50) |
-| `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46) |
+| `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54); CopyNumbers (Ch71) |
+| `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50), ClearNumbers (Ch71) |
+| `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46); Read (Ch71) |
 | `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54); averages in TimeAverages (Ch62) |
 | `OpenGL/GLFWManager.h` | Window, context, event routing; WaitEvents() (Ch67c); KeepOpen(), SetTitle() (Ch67e) |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback; SetLabel() (Ch54) |
@@ -234,8 +234,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c); time of day, moonlight (Ch58d) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40), BloomTargets of a view (Ch67); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → outlines → post-process (Ch43); reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b); draws a list of views (Ch67) |
-| `Renderer/RenderView.h` | Camera, size, textures, last frame and GPU times of one picture (Ch67) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → post-process (Ch43) → outline; reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b); draws a list of views (Ch67); the outline comes after post-processing (Ch71) |
+| `Renderer/RenderView.h` | Camera, size, textures, last frame and GPU times of one picture (Ch67); the selected entities, a question about pixels and TakeAnswer() (Ch71) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46); LightTiles of a view (Ch67) |
@@ -248,7 +248,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); takes a PostProcessing (Ch58b); writes to the window or a texture (Ch67) |
 | `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b) |
 | `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw on top of a picture (Ch61) |
-| `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61); also for the active camera (Ch67b) |
+| `Renderer/SelectionPass.h` | Draws the numbers of entities, answers what is at a pixel, and draws the outline; PickArea, PickAnswer, OutlineLook (Ch71) |
+| `Renderer/EntityShapes.h` | DrawEntityShapes(): the shapes of lights, cameras and the selected entity (Ch61); also for the active camera (Ch67b); no axes if the branch has a mesh (Ch71) |
 | `Renderer/RenderPassData.h` | RenderPassData, ShadowData structs (Ch43); PrepassOutput struct (Ch45); RenderPathType enum (Ch46); the view (Ch67) |
 
 ### GUI
@@ -264,22 +265,23 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71) |
 | `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e) |
 | `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d); the icon font (Ch69) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
 | `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c); IsPossible, DrawMenuItems() (Ch69b); Label, a name that changes, and keys that repeat (Ch70e) |
 | `Icons.h` | The signs of the icon font, by what they mean (Ch69) |
-| `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c); MoveSceneCamera() (Ch67e) |
+| `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c); MoveSceneCamera() (Ch67e); Focus(), and turning around a point (Ch71) |
 | `Core/IdleTimer.h` | Decides when the editor draws fewer pictures (Ch67c) |
 | `Core/RenderingOptions.h` | The graphics settings of the engine as fields, for the preferences (Ch67c) |
-| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d) |
+| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d); two more colors for the outlines (Ch71) |
 | `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d) |
 | `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e); MarkUnsaved(), HasFileChanged() (Ch67f); AddSun(), AddSky(), ListPrefabs() (Ch69b); GetPartChanges() (Ch69c); GetMissingPrefabs() (Ch69d); ListFiles() (Ch70); GetChangedMaterials(), RevertMaterials() (Ch70c) |
 | `Core/Recovery.h` | A copy of what is not saved, in the folder of the user; it exists only until the scene is saved (Ch67f); also changed materials (Ch70c) |
 | `Core/Selection.h` | The selected entities as IDs, in the order of selecting. The last one is the main entity (Ch69) |
+| `Core/Picking.h` | What a click or a rectangle selects: whole copies or parts, with Shift and Ctrl; GetWorldBox() (Ch71) |
 | `Core/History.h` | The steps for undo and redo, as differences between texts: Look(), GoTo(), WillWrite(); FindChange(), DescribeChanges() (Ch70e) |
 | `Core/HierarchyLines.h` | ListLines(): the tree as a flat list, with search and sorting; the kind of an entity (Ch69) |
 | `Core/SceneEditing.h` | Checks a move of entities and makes it (Ch69); creates, groups, copies, renames and deletes entities, and counts what would be lost (Ch69b); the question before deleting is off (Ch70e) |
@@ -290,7 +292,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/MaterialEditing.h` | DescribeMaterials(), MakeUnique(): where a material lives, who shares it, and a copy for some entities (Ch70c) |
 | `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d); the hierarchy (Ch69); a place next to any panel for a new one, the history (Ch70e) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
-| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69) |
+| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71) |
 | `Panels/HierarchyPanel.h` | The tree of the entities: selecting, dragging, switching on and off, search, options (Ch69); renaming in the line, menu (Ch69b); marks at changed parts (Ch69c); dragging an entity to a field (Ch70) |
 | `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d) |
 | `Panels/HistoryPanel.h` | A list of all steps, a click goes to one; options for the number and the order (Ch70e) |
@@ -332,7 +334,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `resources/shaders/depth_normal.shader` | Depth and normal prepass, with normal mapping (Ch45) |
 | `resources/shaders/depth_normal_instanced.shader` | Depth and normal prepass for instanced objects (Ch45) |
 | `resources/shaders/light_culling.shader` | Compute shader: point lights per screen tile (Ch46) |
-| `resources/shaders/outline.shader` | Stencil-based object outline |
+| `resources/shaders/entity_id.shader`, `entity_id_instanced.shader`, `entity_id.glsl` | Write the number of an entity instead of a color (Ch71) |
+| `resources/shaders/selection_outline.shader` | The line around selected entities. Replaces `outline.shader`, which used the stencil buffer (Ch32) from Ch32 to Ch70e |
 | `resources/shaders/instanced.shader` | Instanced objects, with simple directional diffuse and specular light (Ch35); SSAO in the ambient term (Ch48) |
 | `resources/shaders/equirect_to_cube.shader` | Equirectangular HDR → cubemap |
 | `resources/shaders/irradiance_convolution.shader` | Diffuse IBL irradiance map generation; number of samples as a uniform (Ch58c) |
@@ -1128,6 +1131,7 @@ ctest --test-dir build --output-on-failure
 | Values of a material: where they are saved, who shares them, what has changed. A texture view without sRGB | [70c Values of Materials](70c_ValuesOfMaterials.md) |
 | Lists as fields: files, references, copies, several entities. Prefabs and scenes as values | [70d Lists and Prefab References](70d_ListsAndPrefabReferences.md) |
 | Undo and redo, differences between texts, names of steps, files that go back | [70e Undo System](70e_UndoSystem.md) |
+| A picture of entity numbers, reading pixels back, outlines, focus and orbit | [71 Selecting in the Viewport](71_SelectingInTheViewport.md) |
 
 ---
 

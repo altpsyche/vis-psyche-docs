@@ -2336,9 +2336,9 @@ At this point, your engine has:
 
 You can try things now, because each step has a way back. But most of these steps are numbers. To move a bench, you select it in a tree, and change its position until the picture is right. It would be easier to click on the bench.
 
-**Chapter 71: Viewport Tools** lets you select what you see.
+**Chapter 71: Selecting in the Viewport** lets you select what you see.
 
-> **Next:** Chapter 71: Viewport Tools *(planned)*
+> **Next:** [Chapter 71: Selecting in the Viewport](71_SelectingInTheViewport.md)
 
 > **Previous:** [Chapter 70d: Lists and Prefab References](70d_ListsAndPrefabReferences.md)
 

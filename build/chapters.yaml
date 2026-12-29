@@ -102,6 +102,7 @@ chapters:
   - chapters/70c_ValuesOfMaterials.md
   - chapters/70d_ListsAndPrefabReferences.md
   - chapters/70e_UndoSystem.md
+  - chapters/71_SelectingInTheViewport.md
 
 appendices:
   - chapters/A_Reference.md
