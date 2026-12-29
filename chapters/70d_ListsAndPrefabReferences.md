@@ -2653,7 +2653,7 @@ You can now change everything in a scene with the mouse. That also means that yo
 
 **Chapter 70e: Undo System** gives each change a way back.
 
-> **Next:** Chapter 70e: Undo System *(planned)*
+> **Next:** [Chapter 70e: Undo System](70e_UndoSystem.md)
 
 > **Previous:** [Chapter 70c: Values of Materials](70c_ValuesOfMaterials.md)
 

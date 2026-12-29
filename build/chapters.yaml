@@ -101,6 +101,7 @@ chapters:
   - chapters/70b_ValuesOfCopies.md
   - chapters/70c_ValuesOfMaterials.md
   - chapters/70d_ListsAndPrefabReferences.md
+  - chapters/70e_UndoSystem.md
 
 appendices:
   - chapters/A_Reference.md
