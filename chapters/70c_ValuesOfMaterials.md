@@ -2223,11 +2223,11 @@ At this point, your engine has:
 
 ## What's Next
 
-The inspector can show each value that the engine has. A game wants more. A level has a list of cars, and each one comes from a prefab. A field cannot be a list yet, and it cannot point to a prefab.
+The inspector can show each value that the engine has. A game wants more. A street needs a list of cars, and each one comes from a prefab. A field cannot be a list yet, and it cannot point to a prefab.
 
-**Chapter 70d: Lists and Prefab References** adds both, and shows them with the cars of DuckDuckRun.
+**Chapter 70d: Lists and Prefab References** adds both, and DuckDuckRun gets a third level with them.
 
-> **Next:** Chapter 70d: Lists and Prefab References *(planned)*
+> **Next:** [Chapter 70d: Lists and Prefab References](70d_ListsAndPrefabReferences.md)
 
 > **Previous:** [Chapter 70b: Values of Copies](70b_ValuesOfCopies.md)
 
