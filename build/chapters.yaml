@@ -108,6 +108,7 @@ chapters:
   - chapters/71d_Gizmos.md
   - chapters/71e_Placing.md
   - chapters/71f_PlayMode.md
+  - chapters/71g_GameView.md
 
 appendices:
   - chapters/A_Reference.md

@@ -146,6 +146,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 71d: Gizmos](71d_Gizmos.md)
 - [Chapter 71e: Placing](71e_Placing.md)
 - [Chapter 71f: Play Mode](71f_PlayMode.md)
+- [Chapter 71g: Game View](71g_GameView.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

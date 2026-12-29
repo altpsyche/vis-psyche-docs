@@ -2226,7 +2226,7 @@ The game runs, but you watch it from the outside, and you cannot play it.
 
 **Chapter 71g: Game View** adds a second panel with the picture of the game's own camera. It gives keys, mouse and cursor to the game, and takes them back.
 
-> **Next:** Chapter 71g: Game View *(planned)*
+> **Next:** [Chapter 71g: Game View](71g_GameView.md)
 
 > **Previous:** [Chapter 71e: Placing](71e_Placing.md)
 
