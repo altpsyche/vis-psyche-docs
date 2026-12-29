@@ -113,6 +113,8 @@ chapters:
   - chapters/72b_Previews.md
   - chapters/72c_Thumbnails.md
   - chapters/72d_ChangingFiles.md
+  - chapters/72e_ImportingFiles.md
+  - chapters/72f_FileDialog.md
 
 appendices:
   - chapters/A_Reference.md

@@ -3768,7 +3768,7 @@ You can put your files in order now. But where do they come from? You still copy
 
 **Chapter 72e: Importing Files** takes files that you drop on the window of the editor. It finds what belongs to them, asks where they should go, and copies them into the project.
 
-> **Next:** Chapter 72e: Importing Files *(planned)*
+> **Next:** [Chapter 72e: Importing Files](72e_ImportingFiles.md)
 
 > **Previous:** [Chapter 72c: Thumbnails](72c_Thumbnails.md)
 
