@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 71d, the engine contains:
+At the end of Chapter 71e, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -296,7 +296,7 @@ Running a game (Ch 61 to 66g):
 | 71b | Viewport Helpers | Lines, icons and a grid that belong to one view. A component brings a function that draws it, and a letter as its icon. Icons for lights, cameras and components of the game from a distance field, with a constant size, that can be clicked. A grid that is calculated for each pixel | Complete
 | 71c | Hiding and Locking | A view has a set of entities that it leaves out, and one that clicks go through. Eye and lock for whole branches in the tree, remembered for each scene in a file of the user. Only the selection. A panel with the times of all passes, draw calls, triangles and what the scene has | Complete
 | 71d | Gizmos | The mouse as a ray, closest point on a line, point on a plane. Our own handles for moving, turning and scaling, for several entities and below parents, axes of the world or the object, a common middle or each around itself, steps, a toolbar made of commands | Complete
-| 71e | Placing | An object stands on what is below the mouse, dropping to the ground, copies while dragging, numbers typed during a drag | Planned
+| 71e | Placing | Triangles of each mesh in main memory, a ray that finds the nearest one in the scene, objects on floors, slopes and walls, dropping to the ground, copies while dragging, numbers typed during a drag | Complete
 | 71f | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop, importing files that are dropped on the window, renaming with all references | Planned
 | 72b | Materials and New Assets | Material editor with a preview, creating materials, scenes and prefabs, choosing textures | Planned
@@ -308,7 +308,6 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 71e**: the surface below the mouse needs a depth from the renderer for each pixel, like the numbers of `SelectionPass` (Ch 71), without the object that is dragged. The handles (Ch 71d) belong to `Gizmo`, which knows no renderer.
 - **Ch 71f**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
 - **Ch 71f**: while the game plays in the editor, the scene changes all the time. The star, the copy for a crash, `KeepScene()` and the watch of the scene file (Ch 67f) have to work with the text from before the start, or a recovery would bring back a scene in the middle of a game.
 - **Ch 71f**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
@@ -394,7 +393,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65). It comes after the behaviours (Ch 66), so a force from `OnFixedUpdate()` acts in the same step. Its place among the other systems must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
 - **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). `UIManager` keeps ImGui from using the invisible cursor since Ch 67b.
 - **Ch 78**: ends with release 0.5.
-- **Ch 75**: `Mesh` keeps no vertices in main memory. Shapes made from a mesh need them.
+- **Ch 75**: shapes made from a mesh use `Mesh::GetTriangles()` (Ch 71e), which keeps positions and indices in main memory.
 - **Ch 75**: a trigger calls `Messages::Send(scene, receiver, message, sender)` (Ch 66b). The message is a struct with data, so it has no name for the inspector. The entity that has entered is a field of it, or the sender. Jolt reports contacts from its own threads, and `Send()` works only on the main thread, so they wait in a list until the step is over. An entity in the list can be gone by then, `Send()` accepts that and returns 0. A message goes to one entity only, so a trigger at a child does not reach the behaviour at the root by itself.
 - **Ch 75**: DuckDuckRun tests its cars against the duck by hand, with boxes that were measured (Ch 66f). Physics can replace this test. The message `Hit` stays.
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.

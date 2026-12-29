@@ -144,6 +144,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 71b: Viewport Helpers](71b_ViewportHelpers.md)
 - [Chapter 71c: Hiding and Locking](71c_HidingAndLocking.md)
 - [Chapter 71d: Gizmos](71d_Gizmos.md)
+- [Chapter 71e: Placing](71e_Placing.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

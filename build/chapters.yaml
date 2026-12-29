@@ -106,6 +106,7 @@ chapters:
   - chapters/71b_ViewportHelpers.md
   - chapters/71c_HidingAndLocking.md
   - chapters/71d_Gizmos.md
+  - chapters/71e_Placing.md
 
 appendices:
   - chapters/A_Reference.md

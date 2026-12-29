@@ -2685,7 +2685,7 @@ You can move things, but placing them well is still work: you look from two side
 
 **Chapter 71e: Placing** lets objects stand on what is below the mouse, copies them while you drag, and takes numbers that you type.
 
-> **Next:** Chapter 71e: Placing *(planned)*
+> **Next:** [Chapter 71e: Placing](71e_Placing.md)
 
 > **Previous:** [Chapter 71c: Hiding and Locking](71c_HidingAndLocking.md)
 
