@@ -120,7 +120,6 @@ namespace Editor
 	public:
 		/** Once per frame while somebody is interested. @return True if there are other files now */
 		bool Update(double time);
-		void Refresh() { m_NextScan = 0.0; }
 
 		const ProjectFiles& Get() const { return m_Files; }
 

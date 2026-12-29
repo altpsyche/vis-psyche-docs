@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 72c, the engine contains:
+At the end of Chapter 72d, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -302,9 +302,10 @@ Running a game (Ch 61 to 66g):
 | 72 | Asset Browser | A panel with the files of the project: tree, tiles or list, search, filter, favorites. Models, prefabs, materials, textures, skies and scenes can be dragged into the scene, onto objects, into fields and lists. The real object stands below the mouse during the drag. From a value back to its file | Complete
 | 72b | Previews | The renderer draws several scenes in one frame, each with its own lights and shadow map. A small studio in the editor makes pictures of models, prefabs, materials and meshes for the asset browser, in quiet moments. An object can be turned in its tile | Complete
 | 72c | Thumbnails | Pictures of textures and skies, made in threads, and of scenes, taken when they are saved. All pictures are kept in a folder of the user with a size limit, and are made again when a file behind them changes. A large picture at the mouse | Complete
-| 72d | Changing Files | New folders, renaming, moving and deleting with all references, importing files that are dropped on the window, and which scenes and prefabs use a file | Planned
-| 72e | Materials and New Assets | Material editor with a preview, creating materials, scenes and prefabs, choosing textures | Planned
-| 72f | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it | Planned
+| 72d | Changing Files | New folders, renaming, moving and duplicating files, and moving them into the trash. All scenes, prefabs, materials and models that name a file are repaired, also the open scene and its history. Who uses a file, unused files, missing files | Complete
+| 72e | Importing Files | Files that are dropped on the window are copied into the project, together with the files that belong to them | Planned
+| 72f | Materials and New Assets | Material editor with a preview, creating materials, scenes and prefabs, choosing textures | Planned
+| 72g | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it | Planned
 | 73 | Project Settings | First scene, size and title of the window, the actions and their keys (Ch 64) | Planned
 | 73b | Export | A folder or zip with player, game library and the assets that the game uses, the Sandbox and its assets get a repository of their own, release 0.1 | Planned
 | 73c | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
@@ -313,24 +314,23 @@ Running a game (Ch 61 to 66g):
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
 - **The first game with a cursor of its own**: `Input::GetMousePosition()` counts from the corner of the window. In the editor, the game has only a part of it (`GameArea`, Ch 71g), so it needs the place in its picture.
-- **Ch 72d**: `AssetFiles` (Ch 72c) already finds the files behind an asset. "Which scenes and prefabs use this file?" is the same question the other way round.
 - **Ch 79**: for the first picture of a model, prefab or material, the file is loaded on the main thread, up to half a second (Ch 72b). Later starts read the kept picture (Ch 72c).
-- **Ch 72d**: the steps of the history (Ch 70e) contain paths of materials and prefabs. After a file is renamed, the old steps point to a name that is gone. The history has to be emptied, or its paths changed too.
-- **Ch 72d**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
-- **Ch 72e**: the preview of a material uses the studio of Ch 72b.
-- **Ch 72e**: a plain editor for the material of today. Ch 83b replaces its inside, when the shader declares the parameters.
-- **Ch 72e**: with this chapter, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
-- **Ch 72f**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
-- **Ch 72f**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
-- **Ch 72f**: the installed editor (Ch 68) needs a paths file as its argument, and shows an error without one. The start screen replaces that. To open a project without a paths file, the editor has to find the resources of the engine relative to itself: `../share/vizpsyche/resources`.
-- **Ch 72f**: the paths file of a game is in the build folder of the game if the engine is installed (Ch 68), with Visual Studio in the folder of the configuration. The template uses `find_package`. The editor gives `CMAKE_PREFIX_PATH` itself, because it is in the package.
-- **Ch 72f**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. It uses the package of Ch 68, which stops CMake with a reason if the kind or the version of the compiler does not fit. The editor shows this reason.
-- **Ch 72f**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
-- **Ch 72f**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
-- **Ch 72f**: the engine cannot start another program. Its only thread reads the folder of the project (Ch 72). The build must not block the window, and its output is read piece by piece.
-- **Ch 72f**: on Windows, a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build needs another name for it. This has not been tried.
-- **Ch 72f**: `assets/input.json` and the layout of ImGui are read once in `Engine::Init()`, before a project is open.
-- **Ch 72f**: `SceneFiles` looks for the recovery of the project (Ch 67f) in its constructor, before the first scene. The start screen has no project yet, so this has to move to the moment when a project is opened.
+- **Ch 72e**: on Wayland, GLFW does not report where the mouse is while files are dragged over the window, so the place of the drop is not known there. The files go into the open folder, or the editor asks.
+- **Ch 72e**: `AssetFiles` (Ch 72c) finds the files that a model names, and `FindFreeName()` and `CheckFileName()` (Ch 72d) find a name for a copy.
+- **Ch 72f**: the preview of a material uses the studio of Ch 72b.
+- **Ch 72f**: a plain editor for the material of today. Ch 83b replaces its inside, when the shader declares the parameters.
+- **Ch 72f**: with this chapter, the editor can do everything that the panels of the Sandbox do for scenes, objects and prefabs. Remove those panels there. The Sandbox stays, as the program that tests single features of the engine and compares pictures, also for the Vulkan renderer.
+- **Ch 72g**: a reload gives the renderer of the engine new contents (Ch 66e). A pointer to the renderer stays valid, one to `GetPostProcess()` or to a texture of it does not, and all settings are back at the defaults.
+- **Ch 72g**: `Paths::Init()` reads one project at the start of the program, from the paths file that CMake wrote. The editor needs a way to name another one. Since Ch 66d, each program takes a paths file as its argument, but still only once, at the start.
+- **Ch 72g**: the installed editor (Ch 68) needs a paths file as its argument, and shows an error without one. The start screen replaces that. To open a project without a paths file, the editor has to find the resources of the engine relative to itself: `../share/vizpsyche/resources`.
+- **Ch 72g**: the paths file of a game is in the build folder of the game if the engine is installed (Ch 68), with Visual Studio in the folder of the configuration. The template uses `find_package`. The editor gives `CMAKE_PREFIX_PATH` itself, because it is in the package.
+- **Ch 72g**: a project is C++ code with a `CMakeLists.txt`, so creating one needs CMake and a compiler on the computer. It uses the package of Ch 68, which stops CMake with a reason if the kind or the version of the compiler does not fit. The editor shows this reason.
+- **Ch 72g**: to build a game from the editor, starting the build is enough. The stamp file tells the engine when the library is complete (Ch 66e). If a header of the engine has changed, the editor itself has to be started again.
+- **Ch 72g**: two projects with the same name share one user folder (Ch 55). The list of the last projects belongs to the editor, not to a project.
+- **Ch 72g**: the engine cannot start another program. Its only thread reads the folder of the project (Ch 72). The build must not block the window, and its output is read piece by piece.
+- **Ch 72g**: on Windows, a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build needs another name for it. This has not been tried.
+- **Ch 72g**: `assets/input.json` and the layout of ImGui are read once in `Engine::Init()`, before a project is open.
+- **Ch 72g**: `SceneFiles` looks for the recovery of the project (Ch 67f) in its constructor, before the first scene. The start screen has no project yet, so this has to move to the moment when a project is opened.
 - **Ch 73b**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. A game cannot choose the size or the icon of its window yet, and an exported game should start without an argument, from a paths file with the name of the player.
 - **Ch 73b**: with `HotReload`, a game without its stamp file `<library>.stamp` does not start, and the library is copied to the folder of the user (Ch 66e). An exported game needs neither, so its player sets `HotReload` to `false`. Then shaders and textures are not watched either.
 - **Ch 73b**: the export follows scenes, prefabs, materials and textures, because a folder of downloaded assets can be much larger than what a game uses. A field that refers to an asset (Ch 70c), a prefab or another scene (Ch 70d), alone or in a list, is followed too. Only an asset that C++ code names as plain text needs a list in the project file.
@@ -343,6 +343,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 73b**: the package contains glm, EnTT, spdlog, glad, GLFW, ImGui, stb_image and tinygltf, without their license texts (Ch 68).
 - **Ch 73b**: `build.bat` and the package have not been tried with Visual Studio. `clang-cl` with the libraries of Microsoft (`xwin`), in Wine, passes all tests (Ch 68).
 - **Ch 73b**: an exported game leaves out `resources/editor`, the themes and fonts of the editor (Ch 67d). The installed engine (Ch 68) contains it.
+- **Ch 73b**: `FindUnused()` (Ch 72d) knows which files nobody names, and which lines of code name one. The export can start from the same search.
 - **Ch 73c**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 73c**: 0.1 is made after Ch 73b, but published only when Ch 73c has been built with it. The first real use shows what is missing.
 
@@ -393,6 +394,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 79**: `Shader` and `Texture` read the file and create the OpenGL object in one step. That has to be split, because only the main thread has the OpenGL context.
 - **Ch 79**: `LoadScene()` empties the scene first, and `SceneRuntime` does it between two frames (Ch 65). A scene that loads over several frames would be visible half finished.
 - **Ch 79**: a placeholder can stand in for a mesh or a texture. A model that is not loaded has no nodes yet, so `Scene::Add(model)` cannot run before.
+- **Ch 79**: `Assets::Rename()` (Ch 72d) expects that no file is being loaded. With loading in the background, it has to wait, or the result has to arrive under the new name.
 - **Before Ch 80**: a decision about the three render paths. Each new kind of light costs work in all of them, and again on Vulkan (Ch 101, 102, 108). Measure them with a second view that has the camera and size of the window and another path (Ch 67): a room with few lights, a street with many, objects behind each other, glass, in a release build and on more than one GPU. Then decide which ones get new features. The others keep working as they are, because no chapter takes code away without a reason. The rows of Ch 80, 101, 102 and 108 follow the decision.
 - **Ch 80**: `DebugDraw::Frustum()` can show the cone of a spot light as the view of its shadow map (Ch 61). It is one more view, so it needs one more list from `SceneRenderer::CollectVisible()` (Ch 62).
 - **Ch 81**: the box of the shadow map is visible since Ch 61, through `ShadowPass::GetLastResult()`. `ShadowPass::ComputeLightSpaceMatrix()` is public since Ch 62, and the list of shadow casters follows it.
@@ -539,7 +541,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 71f, 71g, 72b, 72c, 72d, 72e, 72f, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 71f, 71g, 72b, 72c, 72d, 72e, 72f, 72g, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 

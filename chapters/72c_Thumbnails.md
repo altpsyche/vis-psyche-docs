@@ -2337,7 +2337,7 @@ You can find every file now, and see what is in it. But try to rename one. You h
 
 **Chapter 72d: Changing Files** renames, moves and deletes files, and repairs all places that use them. For this, it has to know who uses a file. You already have the other half of the answer.
 
-> **Next:** Chapter 72d: Changing Files *(planned)*
+> **Next:** [Chapter 72d: Changing Files](72d_ChangingFiles.md)
 
 > **Previous:** [Chapter 72b: Previews](72b_Previews.md)
 

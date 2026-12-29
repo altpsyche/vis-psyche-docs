@@ -150,6 +150,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 72: Asset Browser](72_AssetBrowser.md)
 - [Chapter 72b: Previews](72b_Previews.md)
 - [Chapter 72c: Thumbnails](72c_Thumbnails.md)
+- [Chapter 72d: Changing Files](72d_ChangingFiles.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
