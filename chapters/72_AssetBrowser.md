@@ -1364,7 +1364,12 @@ namespace Editor
 		}
 		if (ImGui::BeginChild("Items", ImVec2(0.0f, -bottom), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoMove))
 			DrawItems(theme);
+		const bool wantsMenu = ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right);
 		ImGui::EndChild();
+		// Not inside the files, or a click in the menu would begin a new selection there, which closes it
+		if (wantsMenu)
+			ImGui::OpenPopup("Menu");
+		DrawMenu();
 		DrawBottom();
 		ImGui::End();
 
@@ -1625,9 +1630,6 @@ In the tree, a click opens the folder on the right, and only the arrow or a doub
 
 		if (m_Items.empty())
 			ImGui::TextDisabled(m_Search[0] != '\0' || !m_Query.Kinds.empty() ? "Nothing found" : "This folder is empty");
-		if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
-			ImGui::OpenPopup("Menu");
-		DrawMenu();
 	}
 
 	void AssetPanel::ApplyRequests(const ImGuiMultiSelectIO& io)
@@ -3051,6 +3053,7 @@ The first drag of a model that is not loaded stops the editor while it loads: 98
 | The photo is dropped, and the sky stays the same | The scene has several environments, and the photo went to one that is off | Take the one that the renderer takes |
 | The text at the mouse hides why a drop is not possible | Two tooltips at the same place | Only the source writes, see `ShowDropFault()` |
 | "cannot be loaded" after a double click on a good scene | The scene was opened after the panels were drawn, but before the check | Wait for the next `SceneFiles::Draw()` |
+| The menu of a file closes as soon as you press the mouse in it | It was opened inside the child window with the files, whose box selection takes each press | Open and draw it after `EndChild()` |
 | The drag ends when the list scrolls | ImGui does not see the source any more | `IncludeItemByIndex()` |
 
 ---
@@ -3083,9 +3086,9 @@ At this point, your engine has:
 
 You find a file if you know its name. But who knows whether the good bricks were `brick_02` or `brick_wall_03`? A small picture would answer that at once. The panel would have to draw a model that is in no scene, and our renderer draws one scene per frame.
 
-**Chapter 72b: Thumbnails** gives each file its picture.
+**Chapter 72b: Previews** gives each model, prefab and material its picture.
 
-> **Next:** Chapter 72b: Thumbnails *(planned)*
+> **Next:** [Chapter 72b: Previews](72b_Previews.md)
 
 > **Previous:** [Chapter 71g: Game View](71g_GameView.md)
 

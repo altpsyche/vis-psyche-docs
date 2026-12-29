@@ -110,6 +110,7 @@ chapters:
   - chapters/71f_PlayMode.md
   - chapters/71g_GameView.md
   - chapters/72_AssetBrowser.md
+  - chapters/72b_Previews.md
 
 appendices:
   - chapters/A_Reference.md

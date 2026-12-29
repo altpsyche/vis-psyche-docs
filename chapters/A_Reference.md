@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 72, VizPsyche has:
+As of Chapter 72b, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -152,7 +152,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
 | `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e); KeepScene() (Ch67f); CanReloadGame(), OnGameFault() (Ch71f) |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c); ReloadGame(), and exceptions of the game go to the application (Ch71f) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c); ReloadGame(), and exceptions of the game go to the application (Ch71f); AddScene(), RemoveScene(), and a view of another scene (Ch72b) |
 | `Log.h` | Logging macros and assertions, log file (Ch54); more sinks from the program (Ch67b) |
 
 ### Core
@@ -211,7 +211,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/VertexArray.h` | VAO wrapper; LinkInstanceBuffer for instancing (Ch35) |
 | `OpenGL/VertexBufferLayout.h` | Vertex attribute configuration |
 | `OpenGL/Shader.h` | Shader program wrapper; compute shaders (Ch46), `#include` (Ch47); Reload(), ReloadChanged(), GetBrokenFiles(), `#line` for errors (Ch57); GetBuildCount() (Ch58c) |
-| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54); TextureUse, LoadFile() (Ch56b); GetPictureID() for ImGui (Ch70c) |
+| `OpenGL/Texture.h` | Texture wrapper; LoadHDR() and the cubemap constructor (Ch30), SetName (Ch54); TextureUse, LoadFile() (Ch56b); GetPictureID() for ImGui (Ch70c); ReadPixels() (Ch72b) |
 | `OpenGL/Texture3D.h` | 3D LUT texture for color grading; CreateNeutralLUT (Ch41) |
 | `OpenGL/Framebuffer.h` | FBO wrapper; AttachDepthStencilTexture (Ch32), SetDrawBuffers (Ch47), SetName (Ch54); CopyNumbers (Ch71) |
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50), ClearNumbers (Ch71); counts draw calls and triangles, DrawCount (Ch71c) |
@@ -236,13 +236,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/SkyAtmosphere.h` | Sunlight at the ground, tables for the sky, cubemap and maps for IBL, background with the disk of the sun (Ch58c); time of day, moonlight (Ch58d) |
 | `Renderer/Skybox.h` | Skybox rendering from a cubemap (Ch31), given for each frame (Ch58b) |
 | `Renderer/Bloom.h` | Threshold + Gaussian blur (Ch40), BloomTargets of a view (Ch67); `tonemapping.shader` adds the result to the image |
-| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → post-process (Ch43) → outline; reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b); draws a list of views (Ch67); the outline comes after post-processing (Ch71) |
-| `Renderer/RenderView.h` | Camera, size, textures, last frame and GPU times of one picture (Ch67); the selected entities, a question about pixels and TakeAnswer() (Ch71); its own lines, icons and grid (Ch71b); entities that it hides or locks, and what it has drawn (Ch71c) |
+| `Renderer/SceneRenderer.h` | Frame orchestrator: shadow → prepass (Ch45) → render path → skybox → transparent → post-process (Ch43) → outline; reads Environment and PostProcessing from the scene (Ch58b); ready without setup (Ch65b); draws a list of views (Ch67); the outline comes after post-processing (Ch71); draws several scenes in one frame (Ch72b) |
+| `Renderer/RenderView.h` | Camera, size, textures, last frame and GPU times of one picture (Ch67); the selected entities, a question about pixels and TakeAnswer() (Ch71); its own lines, icons and grid (Ch71b); entities that it hides or locks, and what it has drawn (Ch71c); its scene, and a plain background (Ch72b) |
+| `Renderer/SceneState.h` | SceneState: lights, shadow map, computed sky and counts of one scene; ExtraScene: a scene besides the active one (Ch72b) |
 | `Renderer/RenderPath.h` | Abstract rendering strategy interface (Ch43) |
 | `Renderer/ForwardRenderPath.h` | Forward rendering implementation (Ch43) |
 | `Renderer/ForwardPlusRenderPath.h` | Forward+ rendering with tile-based light culling (Ch46); LightTiles of a view (Ch67) |
 | `Renderer/DeferredRenderPath.h` | Deferred rendering with a G-buffer (Ch47); GBuffer of a view (Ch67) |
-| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61), draws a list of casters (Ch62) |
+| `Renderer/ShadowPass.h` | Directional light shadow map generation (Ch43), instanced casters (Ch35), other sizes at runtime (Ch55b), last result (Ch61), draws a list of casters (Ch62); ShadowTargets, one shadow map for each scene (Ch72b) |
 | `Renderer/DepthNormalPrepass.h` | Depth and world-space normals of opaque objects before the main pass (Ch45), draws a list of objects (Ch62); PrepassTargets of a view (Ch67) |
 | `Renderer/SSAOEffect.h` | Ambient occlusion from depth and normals (Ch48); SSAOTargets of a view (Ch67) |
 | `Renderer/SSREffect.h` | Reflections of the scene from depth, normals and the last frame (Ch49); SSRTargets and SSRHistory of a view (Ch67) |
@@ -250,7 +251,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Renderer/PostProcessPipeline.h` | Bloom → Tone Mapping → Color Grading composition (Ch43); takes a PostProcessing (Ch58b); writes to the window or a texture (Ch67) |
 | `Renderer/DebugDraw.h` | List of lines and shapes for one frame, without OpenGL (Ch61). Lines from a fixed step stay until the next one (Ch63b). Passes everything on to a LineList (Ch71b) |
 | `Renderer/LineList.h` | The lines and shapes as an object: DebugDraw has one, and so does each view (Ch71b) |
-| `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw on top of a picture (Ch61); first the lines of everybody, then those of the view (Ch71b) |
+| `Renderer/DebugLinePass.h` | Draws the lines of DebugDraw on top of a picture (Ch61); first the lines of everybody, then those of the view (Ch71b); the shared lines only in the active scene (Ch72b) |
 | `Renderer/SelectionPass.h` | Draws the numbers of entities, answers what is at a pixel, and draws the outline; PickArea, PickAnswer, OutlineLook (Ch71); icons too (Ch71b); leaves out what is hidden or locked (Ch71c) |
 | `Renderer/IconPass.h` | Draws icons with a constant size in pixels, and their numbers for clicks; ViewIcon, IconLook (Ch71b) |
 | `Renderer/GridPass.h` | Draws a grid on the ground, calculated for each pixel; GridLook (Ch71b) |
@@ -301,6 +302,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/AssetList.h` | ListProject(), ProjectWatch: all files of the project, read in a thread; AssetKind, GetAssetKind(); ListItems() for a folder or a search, ListParts() of a model (Ch72) |
 | `Core/BrowserPlaces.h` | The open folder of the asset browser, the way back, and the favorites of each project (Ch72) |
 | `Core/AssetPlacing.h` | DraggedObject, which is in the scene but in no file until the drop; UseSky() (Ch72) |
+| `Core/Studio.h` | Studio: one asset in a scene with light and camera; FitCamera(), as close as possible; FillStudio() (Ch72b) |
+| `Core/Previews.h` | PreviewList: which pictures we have and which is next; Previews: makes them in quiet moments; PreviewAngles for each project (Ch72b) |
 | `Core/Calculation.h` | What somebody types into a number field: `2*(1.5+1)`, `+=0.5` (Ch70) |
 | `Core/FieldEditing.h` | One value of several entities: SetValue(), GetDefault(), NumberChange (Ch70); a value of the material of an entity (Ch70c); one element of a list, Arrange() (Ch70d) |
 | `Core/ComponentEditing.h` | ListComponents(), AddComponent(), RemoveComponent(), ResetComponent(), ListAssets() (Ch70); ListAssets() for textures (Ch70c); ListAssets() for prefabs and scenes (Ch70d); GetAssetID() (Ch72) |
@@ -312,7 +315,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c); handles, and a toolbar (Ch71d); surfaces, copies and typing during a drag (Ch71e); a colored frame, and a camera that ignores the time of the game (Ch71f); fills the window, a preview of the selected camera, DescribePicture() (Ch71g); takes models, prefabs, materials and skies (Ch72) |
 | `Panels/GamePanel.h` | The picture of the game's own camera, and the place where the game gets its input; GameViewOptions (Ch71g) |
 | `Panels/PanelWindow.h` | BeginPanel(): a panel in its place, or over the whole window (Ch71g) |
-| `Panels/AssetPanel.h` | The files of the project: tree, tiles or list, search, filter, favorites; AssetOptions (Ch72) |
+| `Panels/AssetPanel.h` | The files of the project: tree, tiles or list, search, filter, favorites; AssetOptions (Ch72); pictures in the tiles, turning an object (Ch72b) |
 | `Panels/AssetDrag.h` | The IDs that are on their way: DragAssets(), TakeAssets(), ShowDropFault() (Ch72) |
 | `Panels/HierarchyPanel.h` | The tree of the entities: selecting, dragging, switching on and off, search, options (Ch69); renaming in the line, menu (Ch69b); marks at changed parts (Ch69c); dragging an entity to a field (Ch70); icons of components of the game (Ch71b); an eye and a lock for the viewport in each line (Ch71c); takes models and prefabs (Ch72) |
 | `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d); shows the file of a value in the browser (Ch72) |
@@ -657,7 +660,7 @@ VizEngine (namespace)
 ├── Scene Renderer
 │   ├── SceneRenderer
 │   │   ├── SceneRenderer()
-│   │   ├── Render(scene, views, renderer) [views: Ch67]
+│   │   ├── Render(scene, views, renderer, state = nullptr) [views: Ch67, another scene: Ch72b]
 │   │   ├── SetRenderPath(type), GetRenderPathType() [Ch46], GetRenderPathName(view)
 │   │   ├── ApplyGraphics(settings), UsesGraphics(settings) [Ch55b]
 │   │   ├── OnImGuiDebug(view)
@@ -666,6 +669,7 @@ VizEngine (namespace)
 │   │   ├── GetPostProcess() → PostProcessPipeline*
 │   │   ├── GetLightManager() → LightManager* [Ch44]
 │   │   ├── GetShadowPass() → ShadowPass*
+│   │   ├── GetShadow() → const ShadowData& [Ch72b]
 │   │   ├── SetEnableDepthPrepass(), GetEnableDepthPrepass() [Ch45]
 │   │   ├── GetDepthPrepass() → DepthNormalPrepass* [Ch45]
 │   │   ├── SetEnableSSAO(), GetEnableSSAO() [Ch48]
@@ -707,10 +711,9 @@ VizEngine (namespace)
 │   │
 │   ├── ShadowPass
 │   │   ├── ShadowPass(resolution = 2048)
-│   │   ├── Process(scene, casters, light, renderer, drawInstanced = true) → ShadowData [casters: Ch62]
+│   │   ├── Process(targets, scene, casters, light, renderer, drawInstanced = true) → ShadowData [casters: Ch62, targets: Ch72b]
 │   │   ├── ComputeLightSpaceMatrix(light) → mat4 [public since Ch62]
-│   │   ├── IsValid(), GetResolution(), GetShadowMap(), SetResolution() [Ch55b]
-│   │   └── GetLastResult() → const ShadowData& [Ch61]
+│   │   └── IsValid(), GetResolution(), SetResolution() [Ch55b]
 │   │
 │   ├── SSAOEffect [Ch48]
 │   │   ├── SSAOEffect(), MaxSamples = 64
@@ -855,7 +858,7 @@ Resource-owning classes delete copy operations and implement move semantics.
 | LogHistory | Log and ConsolePanel | `shared_ptr` (Ch67b) | Until both are gone |
 | RenderView | Engine | `unique_ptr` (Ch67) | The one of the window until the program ends, others until one frame after `RemoveView()` |
 | Textures and framebuffers of a picture | RenderView | `shared_ptr` (Ch67) | Until the view has another size, or is gone |
-| GPUTimer | SceneRenderer, RenderView (Ch67) | `unique_ptr`, value | Until its owner is destroyed |
+| GPUTimer | SceneState (Ch72b), RenderView (Ch67) | value | Until its owner is destroyed |
 | CPUTimer | Engine | value, SceneRenderer has a pointer (Ch62) | Until the program ends |
 | GameClock | Engine | value (Ch63) | New at each `Run()` |
 | InputActions | Engine | value (Ch64) | Until the program ends |
@@ -868,10 +871,12 @@ Resource-owning classes delete copy operations and implement move semantics.
 | PostProcessPipeline | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
 | DebugLinePass | SceneRenderer | `unique_ptr` (Ch61) | Until SceneRenderer destroyed |
 | Bloom | PostProcessPipeline | `unique_ptr` | Until PostProcessPipeline destroyed |
-| LightManager | SceneRenderer | `unique_ptr` | Until SceneRenderer destroyed |
+| LightManager, ShadowTargets | SceneState (Ch72b) | value | Until the state is destroyed |
+| SceneState | SceneRenderer for the active scene, ExtraScene | `unique_ptr`, value (Ch72b) | Until its owner is destroyed |
+| ExtraScene | Engine | `unique_ptr` (Ch72b) | Until `RemoveScene()` or the end of the program. Emptied when the game is loaded again |
 | SceneRenderer | Engine | `unique_ptr` (Ch65b), before that the application | Until the program ends, before the library of the game goes (Ch66d). New contents at the same address when the game is loaded again (Ch66e) |
 | Skybox | SceneRenderer | `unique_ptr` (Ch58b) | Until SceneRenderer destroyed |
-| SkyAtmosphere | SceneRenderer | `unique_ptr` (Ch58c) | Until SceneRenderer destroyed |
+| SkyAtmosphere | SceneState (Ch72b) | `unique_ptr` (Ch58c) | Until the state is destroyed |
 | Sky | Assets, Environment component | `shared_ptr` (Ch58b) | Until nobody uses it and `RemoveUnused()` runs |
 
 ### No Raw `new`/`delete`
@@ -1162,6 +1167,7 @@ ctest --test-dir build --output-on-failure
 | Playing in the editor, going back to the text of the scene, holding the clock, exceptions of the game, loading a library again, changes that are kept | [71f Play Mode](71f_PlayMode.md) |
 | Playing in a panel of the editor, one owner for keys and mouse, a wish and a decision for the cursor, shapes and sizes of screens, windows of the game with IDs of their own, a panel that fills the window, preview of a camera | [71g Game View](71g_GameView.md) |
 | The files of a project, a thread that reads a folder, dragging IDs, an object that is in the scene but in no file, selecting many items in ImGui, lists of which only a part is drawn | [72 Asset Browser](72_AssetBrowser.md) |
+| Several scenes in one frame, a scene for pictures of single objects, a camera that is as close as possible, reading pixels back, work in quiet moments | [72b Previews](72b_Previews.md) |
 
 ---
 
