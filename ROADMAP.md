@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 71c, the engine contains:
+At the end of Chapter 71d, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -68,7 +68,6 @@ At the end of Chapter 71c, the engine contains:
 | Serialization | nlohmann/json | XIV |
 | Physics | Jolt Physics | XVI |
 | Audio | miniaudio | XVII |
-| Gizmos | ImGuizmo | XV |
 | Vulkan helpers | Vulkan Memory Allocator (memory), volk (loads functions) | XX |
 
 ---
@@ -296,8 +295,9 @@ Running a game (Ch 61 to 66g):
 | 71 | Selecting in the Viewport | Picking with a picture of entity IDs: click, rectangle, list of overlapping objects. First the whole prefab copy, then the part. An outline from the same picture for branches and several entities, weaker behind other objects. Focus on the selection, and turning around it | Complete
 | 71b | Viewport Helpers | Lines, icons and a grid that belong to one view. A component brings a function that draws it, and a letter as its icon. Icons for lights, cameras and components of the game from a distance field, with a constant size, that can be clicked. A grid that is calculated for each pixel | Complete
 | 71c | Hiding and Locking | A view has a set of entities that it leaves out, and one that clicks go through. Eye and lock for whole branches in the tree, remembered for each scene in a file of the user. Only the selection. A panel with the times of all passes, draw calls, triangles and what the scene has | Complete
-| 71d | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping, several selected entities | Planned
-| 71e | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
+| 71d | Gizmos | The mouse as a ray, closest point on a line, point on a plane. Our own handles for moving, turning and scaling, for several entities and below parents, axes of the world or the object, a common middle or each around itself, steps, a toolbar made of commands | Complete
+| 71e | Placing | An object stands on what is below the mouse, dropping to the ground, copies while dragging, numbers typed during a drag | Planned
+| 71f | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop, importing files that are dropped on the window, renaming with all references | Planned
 | 72b | Materials and New Assets | Material editor with a preview, creating materials, scenes and prefabs, choosing textures | Planned
 | 72c | Creating and Opening Projects | Start screen with New Project, Open Project and the last projects, a template for the four parts of a project (Ch 55), building the game code in the background with its errors in the console, loading it | Planned
@@ -308,22 +308,21 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 71d**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
-- **Ch 71d**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. The history (Ch 70e) looks at the scene when no widget is active, so a handle that is dragged must count as busy in `SceneFiles::LookForChanges()`. The step then needs no other code.
-- **Ch 71e**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
-- **Ch 71e**: while the game plays in the editor, the scene changes all the time. The star, the copy for a crash, `KeepScene()` and the watch of the scene file (Ch 67f) have to work with the text from before the start, or a recovery would bring back a scene in the middle of a game.
-- **Ch 71e**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
-- **Ch 71e**: the lanes of DuckDuckRun (Ch 70d) are empty in the editor, because they create their cars in `OnStart()`. In play mode, the cars appear in the tree. They are `Transient`, so they are not in the text of the scene.
-- **Ch 71e**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and to free the cursor at its end. The editor does not use actions: its keys come from ImGui (Ch 67b).
-- **Ch 71e**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay. `Assets::WriteChangedMaterials()` (Ch 70c) is the text of those that are not saved. At the end, all materials go back to their files, and then this text is read.
-- **Ch 71e**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Going back empties this object and fills it from the text. `Clear()` calls `OnDestroy()` (Ch 66), and play mode begins with `OnStart()`. The handles of the entities are new afterwards, so the selection is kept as IDs.
-- **Ch 71e**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
-- **Ch 71e**: a dock space covers the window, so ImGui wants the mouse everywhere, and every mouse action of the game is blocked (Ch 64). The game view has to give it free. The game also needs the size of this view and the place of the mouse in it.
-- **Ch 71e**: `UIManager::StartOverlay()` places text in a corner of the window. In the editor, it belongs into the game view.
-- **Ch 71e**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
-- **Ch 71e**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
-- **Ch 71e**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. The lines, icons and grid of the editor belong to its viewport (Ch 71b), and so does what is hidden or locked (Ch 71c). So the game view stays without them. It shows only `DebugDraw`.
-- **Ch 71e**: the history (Ch 70e) compares the scene after each action, so it must not look while the game plays. What the game changes must not go into it, and Ctrl+Z after the end of play mode still undoes the last change before the start.
+- **Ch 71e**: the surface below the mouse needs a depth from the renderer for each pixel, like the numbers of `SelectionPass` (Ch 71), without the object that is dragged. The handles (Ch 71d) belong to `Gizmo`, which knows no renderer.
+- **Ch 71f**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
+- **Ch 71f**: while the game plays in the editor, the scene changes all the time. The star, the copy for a crash, `KeepScene()` and the watch of the scene file (Ch 67f) have to work with the text from before the start, or a recovery would bring back a scene in the middle of a game.
+- **Ch 71f**: play mode has to start the clock of the game again, and to bring back pause and scale at its end. `GameClock` belongs to the engine (Ch 63). The camera of the editor needs unscaled time.
+- **Ch 71f**: the lanes of DuckDuckRun (Ch 70d) are empty in the editor, because they create their cars in `OnStart()`. In play mode, the cars appear in the tree. They are `Transient`, so they are not in the text of the scene.
+- **Ch 71f**: actions have no groups (Ch 64). Play mode has to switch the actions of the game on, and to free the cursor at its end. The editor does not use actions: its keys come from ImGui (Ch 67b).
+- **Ch 71f**: the scene shares its material files with the editor (Ch 56b). The text does not contain them, so a change of a material in play mode would stay. `Assets::WriteChangedMaterials()` (Ch 70c) is the text of those that are not saved. At the end, all materials go back to their files, and then this text is read.
+- **Ch 71f**: `SceneRuntime::GetScene()` always returns the same object (Ch 65). Going back empties this object and fills it from the text. `Clear()` calls `OnDestroy()` (Ch 66), and play mode begins with `OnStart()`. The handles of the entities are new afterwards, so the selection is kept as IDs.
+- **Ch 71f**: systems of the game with `RunWhenStopped`, such as its camera and its keys (Ch 65), would compete with those of the editor.
+- **Ch 71f**: a dock space covers the window, so ImGui wants the mouse everywhere, and every mouse action of the game is blocked (Ch 64). The game view has to give it free. The game also needs the size of this view and the place of the mouse in it.
+- **Ch 71f**: `UIManager::StartOverlay()` places text in a corner of the window. In the editor, it belongs into the game view.
+- **Ch 71f**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
+- **Ch 71f**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
+- **Ch 71f**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. The lines, icons and grid of the editor belong to its viewport (Ch 71b), and so does what is hidden or locked (Ch 71c). So the game view stays without them. It shows only `DebugDraw`.
+- **Ch 71f**: the history (Ch 70e) compares the scene after each action, so it must not look while the game plays. What the game changes must not go into it, and Ctrl+Z after the end of play mode still undoes the last change before the start.
 - **Ch 72**: the steps of the history (Ch 70e) contain paths of materials and prefabs. After a file is renamed, the old steps point to a name that is gone. The history has to be emptied, or its paths changed too.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
 - **Ch 72b**: a plain editor for the material of today. Ch 83b replaces its inside, when the shader declares the parameters.
@@ -547,7 +546,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 72b, 72c, 73b, 73c, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 71f, 72b, 72c, 73b, 73c, 83b, 92b and 92c, across 22 parts
 
 ---
 
@@ -645,7 +644,7 @@ void OnRender() {
 | Installed engine before projects | A new project uses the installed engine |
 | Undo right after the inspector | Every later tool can be undone, because the history compares the scene and does not know the tools |
 | Play mode with a scene as text, not a copied registry | No component of the game outlives its library, and one mechanism serves five purposes |
-| Own handle, then ImGuizmo | The mathematics is taught, and the editor gets complete gizmos |
+| All handles our own, no ImGuizmo | One idea for moving, turning and scaling, and tests without a window. ImGuizmo takes no click while an ImGui item is hovered, and the picture of the viewport is one |
 | Sandbox stays after the editor | It tests single features and compares pictures of both APIs |
 | Component registry before scene files | Files, inspector, undo and play mode use one description of each component |
 | Editor before physics and the runtime systems | Projects can be used much earlier, and each later system is built and tried in the editor |

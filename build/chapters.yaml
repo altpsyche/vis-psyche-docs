@@ -105,6 +105,7 @@ chapters:
   - chapters/71_SelectingInTheViewport.md
   - chapters/71b_ViewportHelpers.md
   - chapters/71c_HidingAndLocking.md
+  - chapters/71d_Gizmos.md
 
 appendices:
   - chapters/A_Reference.md

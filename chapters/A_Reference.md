@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 71c, VizPsyche has:
+As of Chapter 71d, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -269,17 +269,17 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d) |
 | `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e) |
 | `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d); the icon font (Ch69) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
-| `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c); IsPossible, DrawMenuItems() (Ch69b); Label, a name that changes, and keys that repeat (Ch70e) |
-| `Icons.h` | The signs of the icon font, by what they mean (Ch69) |
+| `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c); IsPossible, DrawMenuItems() (Ch69b); Label, a name that changes, and keys that repeat (Ch70e); DrawToolbar() (Ch71d) |
+| `Icons.h` | The signs of the icon font, by what they mean (Ch69); tools (Ch71d) |
 | `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c); MoveSceneCamera() (Ch67e); Focus(), and turning around a point (Ch71) |
 | `Core/IdleTimer.h` | Decides when the editor draws fewer pictures (Ch67c) |
 | `Core/RenderingOptions.h` | The graphics settings of the engine as fields, for the preferences (Ch67c) |
-| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d); two more colors for the outlines (Ch71); one for the grid (Ch71b) |
+| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d); two more colors for the outlines (Ch71); one for the grid (Ch71b); the axes (Ch71d) |
 | `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d) |
 | `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e); MarkUnsaved(), HasFileChanged() (Ch67f); AddSun(), AddSky(), ListPrefabs() (Ch69b); GetPartChanges() (Ch69c); GetMissingPrefabs() (Ch69d); ListFiles() (Ch70); GetChangedMaterials(), RevertMaterials() (Ch70c) |
@@ -290,6 +290,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/ViewportIcons.h` | ListIcons(): which entity has which icon in the viewport; IconOptions (Ch71b); not for hidden entities (Ch71c) |
 | `Core/Visibility.h` | What the user has hidden and locked in the viewport, for whole branches and for each scene; showing only the selection (Ch71c) |
 | `Core/SceneStatistics.h` | CountScene(), CountTriangles(), FormatCount() (Ch71c) |
+| `Core/Gizmo.h` | Handles that move, turn and scale the selected entities; Ray, GizmoView, MeetLine(), MeetPlane(), GetClosestAngles(), GizmoOptions (Ch71d) |
 | `Core/History.h` | The steps for undo and redo, as differences between texts: Look(), GoTo(), WillWrite(); FindChange(), DescribeChanges() (Ch70e) |
 | `Core/HierarchyLines.h` | ListLines(): the tree as a flat list, with search and sorting; the kind of an entity (Ch69); FindGameIcon() (Ch71b) |
 | `Core/SceneEditing.h` | Checks a move of entities and makes it (Ch69); creates, groups, copies, renames and deletes entities, and counts what would be lost (Ch69b); the question before deleting is off (Ch70e) |
@@ -301,7 +302,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d); the hierarchy (Ch69); a place next to any panel for a new one, the history (Ch70e); the statistics (Ch71c) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
 | `Panels/StatisticsPanel.h` | Times of all passes, draw calls, triangles, and what the scene has (Ch71c) |
-| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c) |
+| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c); handles, and a toolbar (Ch71d) |
 | `Panels/HierarchyPanel.h` | The tree of the entities: selecting, dragging, switching on and off, search, options (Ch69); renaming in the line, menu (Ch69b); marks at changed parts (Ch69c); dragging an entity to a field (Ch70); icons of components of the game (Ch71b); an eye and a lock for the viewport in each line (Ch71c) |
 | `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d) |
 | `Panels/HistoryPanel.h` | A list of all steps, a click goes to one; options for the number and the order (Ch70e) |
@@ -1145,6 +1146,7 @@ ctest --test-dir build --output-on-failure
 | A picture of entity numbers, reading pixels back, outlines, focus and orbit | [71 Selecting in the Viewport](71_SelectingInTheViewport.md) |
 | Lines of one view, components that draw themselves, distance fields, icons, an endless grid | [71b Viewport Helpers](71b_ViewportHelpers.md) |
 | Entities that one view leaves out, clicks that go through, showing only the selection, counting draw calls and triangles | [71c Hiding and Locking](71c_HidingAndLocking.md) |
+| Handles in the viewport, the mouse as a ray, closest point on a line, angles of a rotation without jumps, a toolbar from commands | [71d Gizmos](71d_Gizmos.md) |
 
 ---
 

@@ -2542,7 +2542,7 @@ You can find, select, hide and lock everything. But to move something, you still
 
 **Chapter 71d: Gizmos** puts handles into the viewport that you can drag with the mouse.
 
-> **Next:** Chapter 71d: Gizmos *(planned)*
+> **Next:** [Chapter 71d: Gizmos](71d_Gizmos.md)
 
 > **Previous:** [Chapter 71b: Viewport Helpers](71b_ViewportHelpers.md)
 
