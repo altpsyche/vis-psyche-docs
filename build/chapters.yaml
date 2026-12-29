@@ -107,6 +107,7 @@ chapters:
   - chapters/71c_HidingAndLocking.md
   - chapters/71d_Gizmos.md
   - chapters/71e_Placing.md
+  - chapters/71f_PlayMode.md
 
 appendices:
   - chapters/A_Reference.md

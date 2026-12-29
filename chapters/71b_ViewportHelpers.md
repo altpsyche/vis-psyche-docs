@@ -2124,8 +2124,9 @@ The tree used a puzzle piece for each component of a game. It shows the same ico
 +		look.Size = Icons.Size * ImGui::GetIO().DisplayFramebufferScale.y * Options.Resolution / 100.0f;
 +		look.HiddenOpacity = Icons.HiddenOpacity;
 +
-+		// A new build of the game can bring new icons
-+		if (std::set<std::string> letters = ListIconLetters(); letters != m_Letters)
++		// A new build of the game can bring new icons, and the engine makes a new renderer for it, without our image
++		const bool isLost = !look.Image && !m_IconAreas.empty();
++		if (std::set<std::string> letters = ListIconLetters(); isLost || letters != m_Letters)
 +		{
 +			const IconImage image = MakeIconImage(VizEngine::Paths::Resolve("resources/editor/fonts/FontAwesome6-Solid.ttf"), letters);
 +			m_Letters = std::move(letters);
@@ -2175,7 +2176,7 @@ The tree used a puzzle piece for each component of a game. It shows the same ico
  }
 ```
 
-**A new build of the game can bring a new icon** (**Chapter 66e**). So the panel compares the letters in each frame, which are only a few. The image is made again when they are different.
+**A new build of the game can bring a new icon** (**Chapter 66e**). So the panel compares the letters in each frame, which are only a few. The image is made again when they are different. It is also made again when the renderer has none: after a new build, the engine has a new renderer (**Chapter 66e**).
 
 **The size is in pixels of the screen.** With a resolution of 50 percent, the picture has only half as many pixels, and is made larger afterwards. So the icon gets half the size too.
 

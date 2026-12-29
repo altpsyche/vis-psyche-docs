@@ -2103,7 +2103,7 @@ The street can be built without leaving the editor. But to see if the game works
 
 **Chapter 71f: Play Mode** runs the game inside of the editor, and brings back the scene as it was.
 
-> **Next:** Chapter 71f: Play Mode *(planned)*
+> **Next:** [Chapter 71f: Play Mode](71f_PlayMode.md)
 
 > **Previous:** [Chapter 71d: Gizmos](71d_Gizmos.md)
 

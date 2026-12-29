@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 71e, VizPsyche has:
+As of Chapter 71f, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -23,7 +23,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
 - Projects — a project file, and a CMake function for programs in other folders (Ch55), and one for games that are libraries (Ch66d); the same functions for the installed engine (Ch68)
 - CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
-- GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63); hands out fixed steps (Ch63b)
+- GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63); hands out fixed steps (Ch63b); held by the editor, apart from the pause of the game (Ch71f)
 - SmoothMotion — draws an object between its last two fixed steps (Ch63b)
 - Entry point abstraction; programs include it themselves, and it takes a paths file as argument (Ch66d)
 - Window and context management (GLFWManager)
@@ -151,8 +151,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Game.h` | Single include for games; it and the headers behind it are in the package (Ch68) |
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
 | `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
-| `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e); KeepScene() (Ch67f) |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c) |
+| `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e); KeepScene() (Ch67f); CanReloadGame(), OnGameFault() (Ch71f) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c); ReloadGame(), and exceptions of the game go to the application (Ch71f) |
 | `Log.h` | Logging macros and assertions, log file (Ch54); more sinks from the program (Ch67b) |
 
 ### Core
@@ -163,7 +163,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Transform.h` | Position, rotation, scale struct; turns around z, then x, then y; FromMatrix() is the way back (Ch53) |
 | `Core/Bounds.h` | Box around a mesh, and Frustum: six planes from a matrix, tests a turned box (Ch62); GetWorldBox(), Join() (Ch71) |
 | `Core/CPUTimer.h` | CPU time of each stage of a frame (Ch62); GetTimes() (Ch71c) |
-| `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63), and in how many fixed steps (Ch63b) |
+| `Core/GameClock.h` | Decides how far the game moves on in each frame (Ch63), and in how many fixed steps (Ch63b); SetHeld(), StepHeld(), SetSpeed() for an editor (Ch71f) |
 | `Core/TimeAverages.h` | Average of named times over half a second, for both timers (Ch62) |
 | `Core/Mesh.h` | Geometry abstraction with factory shapes; Vertex includes Tangent/Bitangent (Ch34); V as in glTF (Ch56b); GetTriangles() (Ch71e) |
 | `Core/Triangles.h` | Triangles of a mesh in main memory, Meet() for a ray (Ch71e) |
@@ -188,8 +188,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/UUID.h` | A random ID with 128 bits, and its text (Ch59); Combine() for the parts of a copy (Ch60) |
 | `Core/SceneFile.h` | SaveScene(), LoadScene(): a whole scene as a JSON file (Ch59); WriteSceneText(), ReadSceneText(): the same without a file (Ch67e); WriteBranches(), ReadBranches(): some entities as text, with new IDs (Ch69b); the changed parts of a copy (Ch69c); WriteComponent(), FindComponent(), ReadComponent(): one component or value as text (Ch70) |
 | `Core/SceneChanges.h` | CompareScenes(), CompareMaterials(): what is different between two texts, with names (Ch70e) |
-| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c); RestoreScene(), SetScenePath() (Ch67e) |
-| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e), and says when the old game goes (Ch67f); compares the kind of compiler, not its version (Ch68) |
+| `Core/SceneRuntime.h` | The active scene, systems and their phases, start and stop, SwitchScene() (Ch65); starts, switches and runs the behaviours (Ch66), and what waits in them (Ch66c); RestoreScene(), SetScenePath() (Ch67e); names the system or behaviour in an exception (Ch71f) |
+| `Core/GameLibrary.h` | Loads and unloads the library of a game; `VP_GAME()`, its start; `VP_GAME_BUILD`, the text that both sides compare (Ch66d), with a hash of all headers; ReloadChanged(), works with copies of the library (Ch66e), and says when the old game goes (Ch67f); compares the kind of compiler, not its version (Ch68); LoadAgain() (Ch71f) |
 | `Core/Prefab.h` | SaveAsPrefab(), AddPrefab(), UnpackPrefab(), GetPrefabPath(): a branch as a file, and its copies (Ch60); UpdatePrefabs(), ApplyToPrefab(), RevertPrefab(), AddToPrefab(), GetPrefabCopies(), GetOwnValues() (Ch60b); ShowMissingPrefabs() (Ch65); RevertPart(), GetPartChanges() (Ch69c); GetMissingPrefabs(), IsPrefabComplete(), CheckOtherPrefab(), UseOtherPrefab() (Ch69d); RevertValue(), RestorePart(), CheckApply(), ApplyValue(), ApplyRemoval(), FindOtherValue(), GetValueTexts(): one change of a copy (Ch70b); FindMaterialFile(): where a material is saved (Ch70c); AddPrefab() and IsPrefabMissing() for a field (Ch70d); ReadPrefabFile(), RestorePrefabFile() (Ch70e) |
 | `Core/JsonFiles.h` | What the JSON code of the engine shares. Not for applications (Ch59); struct Prefab (Ch60); IsComplete(), CollectIDs() (Ch69b); WriteCopy(), ReadCopy(), RemoveParts() (Ch69c); HasMissing() (Ch69d); WriteFields() (Ch70); the parents of all parts (Ch70b) |
 
@@ -270,17 +270,17 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d); dropping (Ch71e) |
-| `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e) |
-| `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d); dropping (Ch71e); play mode: its commands, the bar in the middle of the menu bar, exceptions of the game (Ch71f) |
+| `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e); StartPlaying(), EndPlaying(): the text of the scene before the game (Ch71f) |
+| `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c); no file is written while the game plays (Ch71f) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d); the icon font (Ch69) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
-| `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c); IsPossible, DrawMenuItems() (Ch69b); Label, a name that changes, and keys that repeat (Ch70e); DrawToolbar() (Ch71d) |
-| `Icons.h` | The signs of the icon font, by what they mean (Ch69); tools (Ch71d); Drop and Surface (Ch71e) |
+| `Commands.h` | Command: an entry of a menu with its keys; DrawMenuBar(), RunShortcuts() (Ch67b); keys as text, ToKeys() (Ch67c); IsPossible, DrawMenuItems() (Ch69b); Label, a name that changes, and keys that repeat (Ch70e); DrawToolbar() (Ch71d); gray buttons (Ch71f) |
+| `Icons.h` | The signs of the icon font, by what they mean (Ch69); tools (Ch71d); Drop and Surface (Ch71e); play mode (Ch71f) |
 | `Core/EditorCamera.h` | Camera that belongs to no scene; CameraInput, what the user wants in one frame (Ch67b); CameraOptions, CameraPlace, smooth movement (Ch67c); MoveSceneCamera() (Ch67e); Focus(), and turning around a point (Ch71) |
 | `Core/IdleTimer.h` | Decides when the editor draws fewer pictures (Ch67c) |
 | `Core/RenderingOptions.h` | The graphics settings of the engine as fields, for the preferences (Ch67c) |
-| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d); two more colors for the outlines (Ch71); one for the grid (Ch71b); the axes (Ch71d) |
+| `Core/Theme.h` | Theme, eleven colors by what they mean; their file, GetContrast(), MakeReadable() (Ch67d); two more colors for the outlines (Ch71); one for the grid (Ch71b); the axes (Ch71d); one for the running game (Ch71f) |
 | `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d) |
 | `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e); MarkUnsaved(), HasFileChanged() (Ch67f); AddSun(), AddSky(), ListPrefabs() (Ch69b); GetPartChanges() (Ch69c); GetMissingPrefabs() (Ch69d); ListFiles() (Ch70); GetChangedMaterials(), RevertMaterials() (Ch70c) |
@@ -293,6 +293,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/SceneStatistics.h` | CountScene(), CountTriangles(), FormatCount() (Ch71c) |
 | `Core/Gizmo.h` | Handles that move, turn and scale the selected entities; Ray, GizmoView, MeetLine(), MeetPlane(), GetClosestAngles(), GizmoOptions (Ch71d); Surface, typed numbers (Ch71e) |
 | `Core/Surfaces.h` | SurfaceFinder: what a ray meets first in the scene; GetCorners(), GetFall(), DropEntities() (Ch71e) |
+| `Core/PlayMode.h` | PlayMode: starts, holds, steps and stops the game, brings the scene back, keeps changes; PlayOptions, PlayState (Ch71f) |
 | `Core/History.h` | The steps for undo and redo, as differences between texts: Look(), GoTo(), WillWrite(); FindChange(), DescribeChanges() (Ch70e) |
 | `Core/HierarchyLines.h` | ListLines(): the tree as a flat list, with search and sorting; the kind of an entity (Ch69); FindGameIcon() (Ch71b) |
 | `Core/SceneEditing.h` | Checks a move of entities and makes it (Ch69); creates, groups, copies, renames and deletes entities, and counts what would be lost (Ch69b); the question before deleting is off (Ch70e) |
@@ -304,14 +305,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d); the hierarchy (Ch69); a place next to any panel for a new one, the history (Ch70e); the statistics (Ch71c) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
 | `Panels/StatisticsPanel.h` | Times of all passes, draw calls, triangles, and what the scene has (Ch71c) |
-| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c); handles, and a toolbar (Ch71d); surfaces, copies and typing during a drag (Ch71e) |
+| `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c); handles, and a toolbar (Ch71d); surfaces, copies and typing during a drag (Ch71e); a colored frame, and a camera that ignores the time of the game (Ch71f) |
 | `Panels/HierarchyPanel.h` | The tree of the entities: selecting, dragging, switching on and off, search, options (Ch69); renaming in the line, menu (Ch69b); marks at changed parts (Ch69c); dragging an entity to a field (Ch70); icons of components of the game (Ch71b); an eye and a lock for the viewport in each line (Ch71c) |
 | `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d) |
 | `Panels/HistoryPanel.h` | A list of all steps, a click goes to one; options for the number and the order (Ch70e) |
 | `Panels/FieldWidgets.h` | A widget for each type of field, for one or several entities (Ch70); colors with alpha, alpha modes, textures with a picture (Ch70c); lists, prefabs and scenes (Ch70d) |
 | `Panels/Picker.h` | A list with a search (Ch70) |
 | `Panels/FilePlace.h` | Folder and name of a new file, for Save As and Save as Prefab (Ch70b) |
-| `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d) |
+| `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d); Clear() (Ch71f) |
 | `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d) |
 | `Panels/NamePopup.h` | Asks for the name of a new file (Ch67d) |
 
@@ -1150,6 +1151,7 @@ ctest --test-dir build --output-on-failure
 | Entities that one view leaves out, clicks that go through, showing only the selection, counting draw calls and triangles | [71c Hiding and Locking](71c_HidingAndLocking.md) |
 | Handles in the viewport, the mouse as a ray, closest point on a line, angles of a rotation without jumps, a toolbar from commands | [71d Gizmos](71d_Gizmos.md) |
 | Rays against triangles in main memory, boxes first, objects on surfaces, falling, copies during a drag, typed numbers | [71e Placing](71e_Placing.md) |
+| Playing in the editor, going back to the text of the scene, holding the clock, exceptions of the game, loading a library again, changes that are kept | [71f Play Mode](71f_PlayMode.md) |
 
 ---
 
