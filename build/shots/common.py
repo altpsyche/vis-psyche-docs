@@ -7,6 +7,7 @@ MAX_KB = 900               # warn above this size
 
 MAIN = "src/main.cpp"                                     # the whole program in Chapter 2
 APPLICATION = "VizEngine/src/VizEngine/Application.cpp"  # draws the scene before Chapter 23
+START = "Editor/src/StartScreen.cpp"                      # the list of projects, since Chapter 72i
 SANDBOX = "Sandbox/src/SandboxApp.cpp"                   # draws the scene from Chapter 23 on
 WINDOW = "VizEngine/src/VizEngine/OpenGL/GLFWManager.cpp"
 WINDOW_HEADER = "VizEngine/src/VizEngine/OpenGL/GLFWManager.h"
@@ -27,7 +28,8 @@ class State:
     build_type: str = "Debug"
     size: tuple = (WIDTH, HEIGHT)  # of the window, only with a project. Set it in `changes` too
     project: str = ""   # take the pictures from this project beside the repository, such as "MyGame"
-    program: str = ""   # "Editor": the editor, since Chapter 67b. With a project, it opens that one. All its panels
+    program: str = ""   # "Projects": the list of projects, since Chapter 72i. `setup` runs in StartScreen::OnImGuiRender()
+    # "Editor": the editor, since Chapter 67b. With a project, it opens that one. All its panels
     # are visible, the View is the camera of its viewport, and `setup` runs in EditorApp::OnUpdate()
 
 
@@ -52,6 +54,8 @@ class Shot:
     rebuild: tuple = ()  # (path in the project, old text, new text): change it and build while the program of the
     # picture before this one still runs. `frame` counts from the last time that a scene was loaded (Chapter 66e)
     keys: str = ""      # keys that are pressed, such as "90:W 120:Space": at frame 90, for four frames each
+    opens: tuple = ()   # projects, since Chapter 72i. The editor opens all of them before the picture, and the last one for it.
+    # Folders of the reader such as "Sandbox", or "First Game: Gems": a new project from a template
     crop: tuple = ()    # keep only this part of the window: (x, y, width, height)
 
 

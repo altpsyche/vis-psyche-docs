@@ -26,6 +26,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,7 +36,7 @@ from pathlib import Path
 from PIL import Image
 
 import replay
-from shots.common import APPLICATION, EDITOR, ENGINE, FRAME, GUI, HEIGHT, MAIN, MAX_KB, SANDBOX, WIDTH, WINDOW
+from shots.common import APPLICATION, EDITOR, ENGINE, FRAME, GUI, HEIGHT, MAIN, MAX_KB, SANDBOX, START, WIDTH, WINDOW
 
 
 def load_shots(chapters):
@@ -238,14 +239,20 @@ def add_capture_code(tree, state, shots):
     # The size, a fixed time step, and the settings of each picture
     declare = ("#include <cstdlib>\n#include <string>\n"
                "namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n")
-    if state.program == "Editor":
+    if state.program == "Projects":
+        copy.after(START, '#include "StartScreen.h"\n', declare)
+        copy.before(START, "TakeFound();\n\n\t\tconst ImGuiViewport", shot_code(state, shots, "") + "\t\t")
+        copy.change("Editor/src/StartScreen.h", "private:", "public:")
+        for name, size in zip(("Width", "Height"), state.size):
+            copy.change("Editor/src/Main.cpp", rf"config\.{name} = \d+;", f"config.{name} = {size};", regex=True)
+    elif state.program == "Editor":
         copy.after(EDITOR, '#include "EditorApp.h"\n', declare)
         copy.change(EDITOR, r"(m_HasPicked = )?m_Viewport\.Update\(.*\);", lambda m: shot_code(state, shots, "Editor") + m[0], regex=True)
         for name in ("Core/EditorCamera.h", "Panels/ViewportPanel.h", "Panels/ConsolePanel.h",
                      "Panels/PreferencesPanel.h", "Appearance.h", "Layouts.h", "SceneFiles.h",
                      "Core/Recovery.h", "Core/Selection.h", "Panels/HierarchyPanel.h",
                      "EntityCommands.h", "Panels/GamePanel.h", "Panels/AssetPanel.h", "FileCommands.h",
-                     "ImportWindow.h", "Panels/FileDialog.h"):
+                     "ImportWindow.h", "Panels/FileDialog.h", "CodeCommands.h"):
             if f"Editor/src/{name}" in tree:
                 copy.change(f"Editor/src/{name}", "private:", "public:")
         for name, size in zip(("Width", "Height"), state.size):
@@ -293,6 +300,9 @@ def add_capture_code(tree, state, shots):
         copy.before(APPLICATION, "// Clear the screen", shot_code(state, shots, "camera"))
 
 
+READER = Path("/tmp/reader")  # the home folder of a reader, for pictures that show paths
+
+
 # =============================================================================
 # Build and run
 # =============================================================================
@@ -330,9 +340,11 @@ def prepare(shot, command, target):
     # An empty user folder, or the program would change the panels and settings of whoever runs this
     data = target.parent.parent / "data" / shot.name
     paths = command[1] if len(command) > 1 else program.with_name(program.name + ".paths.json")
-    if paths.exists():  # since Chapter 55
-        project = json.loads(Path(json.loads(paths.read_text(encoding="utf-8"))["project"]).read_text(encoding="utf-8"))
-        user = data / "VizPsyche" / ("Editor" if program.name == "Editor" else project["name"])
+    if program.name == "Editor" or paths.exists():  # since Chapter 55
+        name = "Editor"
+        if program.name != "Editor":
+            name = json.loads(Path(json.loads(paths.read_text(encoding="utf-8"))["project"]).read_text(encoding="utf-8"))["name"]
+        user = data / "VizPsyche" / name
         user.mkdir(parents=True, exist_ok=True)
         (user / f"{program.name}.imgui.ini").write_text(ini, encoding="utf-8")
     else:
@@ -352,9 +364,41 @@ def prepare(shot, command, target):
     return env
 
 
+def find_project(name, folder):
+    """The folder of a project, below /tmp/reader, because its path is in the picture (Chapter 72i)."""
+    template, _, title = name.partition(": ")
+    if not title:
+        source = folder / name if (folder / name).exists() else replay.outside(folder) / name
+        link = READER / "projects" / name
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(source)
+        return link
+    project, code = READER / "VizPsyche Projects" / title, title.replace(" ", "")
+    shutil.rmtree(project, ignore_errors=True)
+    source = folder / "VizEngine/src/resources/editor/templates" / template
+    for file in source.rglob("*"):
+        if file.is_file() and file.name != "template.txt":
+            fill = lambda text: text.replace("@NAME@", title).replace("@CODE@", code)
+            target = project / fill(str(file.relative_to(source)))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(fill(file.read_text(encoding="utf-8")), encoding="utf-8")
+    return project
+
+
 def take(shot, command, target):
     """Run the program for one picture. Returns the size of the PNG file in KB."""
-    program, env, raw = command[0], prepare(shot, command, target), target.with_suffix(".ppm")
+    program, raw = command[0], target.with_suffix(".ppm")
+    shutil.rmtree(target.parent.parent / "data" / shot.name, ignore_errors=True) if shot.opens else None
+    projects = [find_project(name, program.parents[2]) for name in shot.opens]
+    for project in projects if shot.state.program == "Projects" else projects[:-1]:
+        env = dict(prepare(shot, command, target), CAPTURE_SHOT="", CAPTURE_SECONDS="4")
+        subprocess.run([str(program), str(project)], cwd=program.parent, env=env, timeout=60, check=True,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        raw.unlink(missing_ok=True)
+    if projects and shot.state.program == "Editor":
+        command = [program, projects[-1]]
+    env = prepare(shot, command, target)
     result = subprocess.run([str(part) for part in command], cwd=program.parent, env=env, timeout=60,
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -441,6 +485,11 @@ def build_program(number, state, shots, out, engine, jobs):
             return [program.with_name(state.program), paths]
         is_library = json.loads(paths.read_text(encoding="utf-8")).get("library")  # since Chapter 66d
         return [program.with_name("Player"), paths] if is_library else [program]
+    editor = folder / "build/bin/Editor"
+    if state.program == "Projects":
+        return [editor, "--projects"]
+    if state.program == "Editor" and START in tree:  # without an argument, it shows the list
+        return [editor, folder / "Sandbox/Sandbox.vizproject"]
     return [folder / "build" / "bin" / (state.program or ("HelloTriangle" if MAIN in tree else "Sandbox"))]
 
 

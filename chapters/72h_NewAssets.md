@@ -1176,9 +1176,9 @@ At this point, your editor has:
 
 You can fill a project from nothing now. But you cannot make one. Each project of this book has started with a folder, a `CMakeLists.txt` and four files that you have typed.
 
-**Chapter 72i: Creating and Opening Projects** gives the editor a start screen. It makes a project, builds its code, and opens it.
+**Chapter 72i: Creating and Opening Projects** gives the editor a start screen. It lists your projects, and makes new ones from a template.
 
-> **Next:** Chapter 72i: Creating and Opening Projects *(planned)*
+> **Next:** [Chapter 72i: Creating and Opening Projects](72i_Projects.md)
 
 > **Previous:** [Chapter 72g: Materials](72g_Materials.md)
 
