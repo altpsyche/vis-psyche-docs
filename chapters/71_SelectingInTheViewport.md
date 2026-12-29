@@ -2661,7 +2661,7 @@ You can click on everything that has triangles. But a light has none, and a came
 
 **Chapter 71b: Viewport Helpers** gives lights and cameras an icon that you can click, and puts a grid on the ground.
 
-> **Next:** Chapter 71b: Viewport Helpers *(planned)*
+> **Next:** [Chapter 71b: Viewport Helpers](71b_ViewportHelpers.md)
 
 > **Previous:** [Chapter 70e: Undo System](70e_UndoSystem.md)
 

@@ -103,6 +103,7 @@ chapters:
   - chapters/70d_ListsAndPrefabReferences.md
   - chapters/70e_UndoSystem.md
   - chapters/71_SelectingInTheViewport.md
+  - chapters/71b_ViewportHelpers.md
 
 appendices:
   - chapters/A_Reference.md
