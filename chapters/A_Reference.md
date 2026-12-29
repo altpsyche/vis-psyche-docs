@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 72f, VizPsyche has:
+As of Chapter 72h, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -274,8 +274,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b) |
 | `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d); dropping (Ch71e); play mode: its commands, the bar in the middle of the menu bar, exceptions of the game (Ch71f); the owner of the input, the panel in front before and after the game, Whole Window (Ch71g); the asset browser and what it can do to the scene (Ch72) |
 | `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e); StartPlaying(), EndPlaying(): the text of the scene before the game (Ch71f); OpenWhenSaved() for another panel (Ch72); OnSaved (Ch72c); ChangeFiles(), DeleteFiles(): the open scene follows (Ch72d); TakeContents(): shows new contents of files (Ch72e) |
-| `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c); no file is written while the game plays (Ch71f); Add(), entities from assets (Ch72) |
-| `FileCommands.h` | New folder, rename, duplicate, move, delete and replace, the questions before them, and the window with the users of a file; FileOptions (Ch72d); Import and Import Again (Ch72f) |
+| `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c); no file is written while the game plays (Ch71f); Add(), entities from assets (Ch72); MakePrefabs() (Ch72h) |
+| `FileCommands.h` | New folder, rename, duplicate, move, delete and replace, the questions before them, and the window with the users of a file; FileOptions (Ch72d); Import and Import Again (Ch72f); New Material and New Scene (Ch72h) |
 | `ImportWindow.h` | From the drop to the new files: the list with its choices, the progress, and the model in the scene; ImportOptions (Ch72e); the dialog, and Import Again (Ch72f) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d); the icon font (Ch69) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
@@ -289,7 +289,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d); IsDeviceName() (Ch72d) |
 | `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e); MarkUnsaved(), HasFileChanged() (Ch67f); AddSun(), AddSky(), ListPrefabs() (Ch69b); GetPartChanges() (Ch69c); GetMissingPrefabs() (Ch69d); ListFiles() (Ch70); GetChangedMaterials(), RevertMaterials() (Ch70c); Rename(), GetUnsaved() (Ch72d) |
 | `Core/Recovery.h` | A copy of what is not saved, in the folder of the user; it exists only until the scene is saved (Ch67f); also changed materials (Ch70c) |
-| `Core/Selection.h` | The selected entities as IDs, in the order of selecting. The last one is the main entity (Ch69) |
+| `Core/Selection.h` | The selected entities as IDs, in the order of selecting. The last one is the main entity (Ch69); IsSame(): if somebody has clicked in between (Ch72g) |
 | `Core/Picking.h` | What a click or a rectangle selects: whole copies or parts, with Shift and Ctrl; GetWorldBox() (Ch71) |
 | `Core/IconImage.h` | MakeIconImage(): letters of the icon font as a distance field (Ch71b) |
 | `Core/ViewportIcons.h` | ListIcons(): which entity has which icon in the viewport; IconOptions (Ch71b); not for hidden entities (Ch71c) |
@@ -305,7 +305,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/AssetList.h` | ListProject(), ProjectWatch: all files of the project, read in a thread; AssetKind, GetAssetKind(); ListItems() for a folder or a search, ListParts() of a model (Ch72); GetModelTexture() (Ch72c); names without a file, a list from all folders (Ch72d); TGA and BMP (Ch72e) |
 | `Core/BrowserPlaces.h` | The open folder of the asset browser, the way back, and the favorites of each project (Ch72); Rename() (Ch72d) |
 | `Core/AssetPlacing.h` | DraggedObject, which is in the scene but in no file until the drop; UseSky() (Ch72) |
-| `Core/Studio.h` | Studio: one asset in a scene with light and camera; FitCamera(), as close as possible; FillStudio() (Ch72b); pictures with 512 pixels (Ch72c) |
+| `Core/Studio.h` | Studio: one asset in a scene with light and camera; FitCamera(), as close as possible; FillStudio() (Ch72b); pictures with 512 pixels (Ch72c); other shapes for a material (Ch72g) |
 | `Core/Previews.h` | PreviewList: which pictures we have and which is next; Previews: makes them in quiet moments; PreviewAngles for each project (Ch72b); textures, skies and scenes, pictures from the disk in threads, a large picture (Ch72c); the angles follow a renamed file (Ch72d) |
 | `Core/AssetFiles.h` | AssetFiles: which files are behind an asset, when they were changed, and a stamp for them (Ch72c); NewNames, ReplaceNames(), ReplaceNamesInModel(), FindNames(): the names inside of a file (Ch72d) |
 | `Core/PictureFolder.h` | GetPictureFile(), ReadPicture(), WritePicture(), ShrinkFolder(): the pictures that the editor keeps (Ch72c) |
@@ -315,25 +315,27 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/FileImport.h` | PlanImport(): everything that belongs to a file, and where each part goes; ImportCopy: copies in a thread, and changes the project only at the end (Ch72e); files whose place is known (Ch72f) |
 | `Core/FolderList.h` | ReadFolder(), SortEntries(), ListPlaces(): what is in a folder of the computer, and where people keep their files (Ch72f) |
 | `Core/ImportSources.h` | ImportSources: where each file of the project came from, on this computer (Ch72f) |
+| `Core/TextureSets.h` | FindTextureSets(), MakeMaterial(): which textures belong together, and where each one goes (Ch72h) |
 | `Core/Calculation.h` | What somebody types into a number field: `2*(1.5+1)`, `+=0.5` (Ch70) |
 | `Core/FieldEditing.h` | One value of several entities: SetValue(), GetDefault(), NumberChange (Ch70); a value of the material of an entity (Ch70c); one element of a list, Arrange() (Ch70d) |
 | `Core/ComponentEditing.h` | ListComponents(), AddComponent(), RemoveComponent(), ResetComponent(), ListAssets() (Ch70); ListAssets() for textures (Ch70c); ListAssets() for prefabs and scenes (Ch70d); GetAssetID() (Ch72) |
 | `Core/CopyChanges.h` | ListChanges(), CollectChanges(): what is different in a copy, for the inspector; CheckNewPrefab() (Ch70b) |
-| `Core/MaterialEditing.h` | DescribeMaterials(), MakeUnique(): where a material lives, who shares it, and a copy for some entities (Ch70c) |
+| `Core/MaterialEditing.h` | DescribeMaterials(), MakeUnique(): where a material lives, who shares it, and a copy for some entities (Ch70c); ChosenMaterials: materials without an entity, SaveMaterialAs() (Ch72g); SaveNewMaterial() (Ch72h) |
 | `Core/Layout.h` | Layout, OpenPanels: which panels are open, and where (Ch67d); the hierarchy (Ch69); a place next to any panel for a new one, the history (Ch70e); the statistics (Ch71c); the game (Ch71g); the assets (Ch72) |
 | `Core/LogHistory.h` | The last 1000 lines of the log, as a sink of spdlog (Ch67b); MergeEqual(), SetLimit() (Ch67c) |
 | `Panels/StatisticsPanel.h` | Times of all passes, draw calls, triangles, and what the scene has (Ch71c) |
 | `Panels/ViewportPanel.h` | The scene in a panel, with a view of its own (Ch67b); resolution, overlay, place of the camera in each scene (Ch67c); axes of the main entity (Ch69); click, rectangle, list, highlight and SelectingOptions (Ch71); shapes, icons, grid and their options (Ch71b); hidden entities, the button for isolation, more numbers (Ch71c); handles, and a toolbar (Ch71d); surfaces, copies and typing during a drag (Ch71e); a colored frame, and a camera that ignores the time of the game (Ch71f); fills the window, a preview of the selected camera, DescribePicture() (Ch71g); takes models, prefabs, materials and skies (Ch72); the camera for the picture of a scene (Ch72c); the camera follows a renamed scene (Ch72d); Place(): an asset at the mouse, without a drag (Ch72e) |
 | `Panels/GamePanel.h` | The picture of the game's own camera, and the place where the game gets its input; GameViewOptions (Ch71g) |
 | `Panels/PanelWindow.h` | BeginPanel(): a panel in its place, or over the whole window (Ch71g) |
-| `Panels/AssetPanel.h` | The files of the project: tree, tiles or list, search, filter, favorites; AssetOptions (Ch72); pictures in the tiles, turning an object (Ch72b); a large picture at the mouse, a button that deletes all pictures (Ch72c); writing a name, folders as targets, filters for unused and missing files (Ch72d); GetDropFolder() (Ch72e) |
+| `Panels/AssetPanel.h` | The files of the project: tree, tiles or list, search, filter, favorites; AssetOptions (Ch72); pictures in the tiles, turning an object (Ch72b); a large picture at the mouse, a button that deletes all pictures (Ch72c); writing a name, folders as targets, filters for unused and missing files (Ch72d); GetDropFolder() (Ch72e); ShowMaterials: which materials were clicked (Ch72g); entities dropped on a folder become prefabs (Ch72h) |
+| `Panels/AssetPicture.h` | PictureSource, DrawPicture(), DrawAsset(), DrawLargePicture(): the picture of an asset outside of the browser (Ch72g) |
 | `Panels/FileDialog.h` | FileDialog: chooses files and folders of the computer (Ch72f) |
-| `Panels/AssetDrag.h` | The IDs that are on their way: DragAssets(), TakeAssets(), ShowDropFault() (Ch72) |
+| `Panels/AssetDrag.h` | The IDs that are on their way: DragAssets(), TakeAssets(), ShowDropFault() (Ch72); TakeDropFault() (Ch72h) |
 | `Panels/HierarchyPanel.h` | The tree of the entities: selecting, dragging, switching on and off, search, options (Ch69); renaming in the line, menu (Ch69b); marks at changed parts (Ch69c); dragging an entity to a field (Ch70); icons of components of the game (Ch71b); an eye and a lock for the viewport in each line (Ch71c); takes models and prefabs (Ch72) |
-| `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d); shows the file of a value in the browser (Ch72) |
+| `Panels/InspectorPanel.h` | The components of what is selected: search, lock, defaults, copy and paste, adding and removing, options (Ch70); marks and a list of the changes in a copy (Ch70b); a section for the material (Ch70c); a line for each element of a list (Ch70d); shows the file of a value in the browser (Ch72); material files with a preview (Ch72g) |
 | `Panels/HistoryPanel.h` | A list of all steps, a click goes to one; options for the number and the order (Ch70e) |
-| `Panels/FieldWidgets.h` | A widget for each type of field, for one or several entities (Ch70); colors with alpha, alpha modes, textures with a picture (Ch70c); lists, prefabs and scenes (Ch70d); takes assets that somebody drags (Ch72) |
-| `Panels/Picker.h` | A list with a search (Ch70) |
+| `Panels/FieldWidgets.h` | A widget for each type of field, for one or several entities (Ch70); colors with alpha, alpha modes, textures with a picture (Ch70c); lists, prefabs and scenes (Ch70d); takes assets that somebody drags (Ch72); pictures of assets (Ch72g) |
+| `Panels/Picker.h` | A list with a search (Ch70); pictures of assets (Ch72g) |
 | `Panels/FilePlace.h` | Folder and name of a new file, for Save As and Save as Prefab (Ch70b) |
 | `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d); Clear() (Ch71f) |
 | `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d) |
@@ -1184,6 +1186,8 @@ ctest --test-dir build --output-on-failure
 | Other names for files, who uses a file, a plan before a change, an open scene and a history that follow, the trash of the system, unused and missing files | [72d Changing Files](72d_ChangingFiles.md) |
 | Files that are dropped on the window, what belongs to a file, a list before a copy, files with the same name, a copy that can be stopped | [72e Importing Files](72e_ImportingFiles.md) |
 | Reading a folder in a thread, the folders of the user, a list for thousands of files, where a file came from, importing again | [72f File Dialog](72f_FileDialog.md) |
+| Files in the inspector, a scene that nobody sees, what was clicked last, a preview that stays, a material that becomes a file | [72g Materials](72g_Materials.md) |
+| New files with a name that is typed afterwards, textures that belong together, prefabs from a drag | [72h New Assets](72h_NewAssets.md) |
 
 ---
 

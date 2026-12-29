@@ -153,6 +153,8 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 72d: Changing Files](72d_ChangingFiles.md)
 - [Chapter 72e: Importing Files](72e_ImportingFiles.md)
 - [Chapter 72f: File Dialog](72f_FileDialog.md)
+- [Chapter 72g: Materials](72g_Materials.md)
+- [Chapter 72h: New Assets](72h_NewAssets.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

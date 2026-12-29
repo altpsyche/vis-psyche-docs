@@ -115,6 +115,8 @@ chapters:
   - chapters/72d_ChangingFiles.md
   - chapters/72e_ImportingFiles.md
   - chapters/72f_FileDialog.md
+  - chapters/72g_Materials.md
+  - chapters/72h_NewAssets.md
 
 appendices:
   - chapters/A_Reference.md

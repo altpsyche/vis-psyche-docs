@@ -1675,9 +1675,9 @@ At this point, your editor has:
 
 Your project can now take everything that other programs make. But some assets are made here, and not in another program. A material is a list of numbers and textures, and the best place to change it is where you see it.
 
-**Chapter 72g: Materials and New Assets** makes new materials, scenes and prefabs in the browser, and opens a material in an editor with a large picture.
+**Chapter 72g: Materials** shows a material in the inspector with a large picture, also if nobody in the scene uses it.
 
-> **Next:** Chapter 72g: Materials and New Assets *(planned)*
+> **Next:** [Chapter 72g: Materials](72g_Materials.md)
 
 > **Previous:** [Chapter 72e: Importing Files](72e_ImportingFiles.md)
 
