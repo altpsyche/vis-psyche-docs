@@ -3126,7 +3126,7 @@ You can find and select everything now. But in a room, the ceiling is in the way
 
 **Chapter 71c: Hiding and Locking** hides entities only in the editor, and locks others against clicks.
 
-> **Next:** Chapter 71c: Hiding and Locking *(planned)*
+> **Next:** [Chapter 71c: Hiding and Locking](71c_HidingAndLocking.md)
 
 > **Previous:** [Chapter 71: Selecting in the Viewport](71_SelectingInTheViewport.md)
 

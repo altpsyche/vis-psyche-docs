@@ -104,6 +104,7 @@ chapters:
   - chapters/70e_UndoSystem.md
   - chapters/71_SelectingInTheViewport.md
   - chapters/71b_ViewportHelpers.md
+  - chapters/71c_HidingAndLocking.md
 
 appendices:
   - chapters/A_Reference.md

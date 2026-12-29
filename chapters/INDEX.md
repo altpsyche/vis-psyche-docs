@@ -142,6 +142,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 70e: Undo System](70e_UndoSystem.md)
 - [Chapter 71: Selecting in the Viewport](71_SelectingInTheViewport.md)
 - [Chapter 71b: Viewport Helpers](71b_ViewportHelpers.md)
+- [Chapter 71c: Hiding and Locking](71c_HidingAndLocking.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

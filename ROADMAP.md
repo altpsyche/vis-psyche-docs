@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 71b, the engine contains:
+At the end of Chapter 71c, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -295,7 +295,7 @@ Running a game (Ch 61 to 66g):
 | 70e | Undo System | Undo and redo without command classes: the text of the scene before and after each action. Only the difference is stored, with the values of materials and the prefab files that were written. Steps get their names from what has changed. A panel with all steps | Complete
 | 71 | Selecting in the Viewport | Picking with a picture of entity IDs: click, rectangle, list of overlapping objects. First the whole prefab copy, then the part. An outline from the same picture for branches and several entities, weaker behind other objects. Focus on the selection, and turning around it | Complete
 | 71b | Viewport Helpers | Lines, icons and a grid that belong to one view. A component brings a function that draws it, and a letter as its icon. Icons for lights, cameras and components of the game from a distance field, with a constant size, that can be clicked. A grid that is calculated for each pixel | Complete
-| 71c | Hiding and Locking | Hiding entities only in the editor, next to a lock against clicks, both remembered for each scene in a file of the user. Statistics of the scene and the picture | Planned
+| 71c | Hiding and Locking | A view has a set of entities that it leaves out, and one that clicks go through. Eye and lock for whole branches in the tree, remembered for each scene in a file of the user. Only the selection. A panel with the times of all passes, draw calls, triangles and what the scene has | Complete
 | 71d | Gizmos | A handle for moving, written by hand: ray from the mouse, closest point on an axis. Then ImGuizmo for moving, rotating and scaling, local and world, snapping, several selected entities | Planned
 | 71e | Play Mode | Play, pause, step and stop, going back to the text of the scene, a game view next to the scene view, input for the game or for the editor, an exception in the game stops only the game | Planned
 | 72 | Asset Browser | File browsing, thumbnails, drag-and-drop, importing files that are dropped on the window, renaming with all references | Planned
@@ -308,7 +308,6 @@ Running a game (Ch 61 to 66g):
 **What the planned chapters still need**
 
 - **From Ch 67e on**: a new panel gets a field in `DescribePanels()` and a place in the default layout. A new color with a meaning goes into `Theme` and all three supplied themes, whose test asks for it (Ch 67d).
-- **Ch 71c**: icons and shapes of a hidden entity have to disappear too (Ch 71b). The picture of numbers (Ch 71) must leave out what is hidden or locked, or a click still finds it.
 - **Ch 71d**: dragging an object that has `SmoothMotion` works, because a value that is not from the last step is shown at once (Ch 63b). The next step goes on from there.
 - **Ch 71d**: ImGuizmo has open problems in docked windows, so the chapter sets its draw list and its rectangle itself. The history (Ch 70e) looks at the scene when no widget is active, so a handle that is dragged must count as busy in `SceneFiles::LookForChanges()`. The step then needs no other code.
 - **Ch 71e**: decided: play mode does not copy the registry. The scene is written as JSON text in memory (Ch 67e) at the start, and read again at the end. A second `Scene` with behaviours would keep pointers into the library of the game after a reload, because `GameLibrary` empties only the scene of the runtime (Ch 66e). The same text serves the reload, automatic saving, undoing a deletion, and copy and paste.
@@ -323,7 +322,7 @@ Running a game (Ch 61 to 66g):
 - **Ch 71e**: `UIManager::StartOverlay()` places text in a corner of the window. In the editor, it belongs into the game view.
 - **Ch 71e**: an exception from a behaviour ends the program today. In the editor, it stops play mode, goes to the console, and the scene comes back.
 - **Ch 71e**: the captured cursor needs a fixed key that always gives it back to the editor. Ch 77 depends on it.
-- **Ch 71e**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. The lines, icons and grid of the editor belong to its viewport (Ch 71b), so the game view stays without them. It shows only `DebugDraw`.
+- **Ch 71e**: each viewport is a view of its own (Ch 67), with its own last frame for SSR. The lines, icons and grid of the editor belong to its viewport (Ch 71b), and so does what is hidden or locked (Ch 71c). So the game view stays without them. It shows only `DebugDraw`.
 - **Ch 71e**: the history (Ch 70e) compares the scene after each action, so it must not look while the game plays. What the game changes must not go into it, and Ctrl+Z after the end of play mode still undoes the last change before the start.
 - **Ch 72**: the steps of the history (Ch 70e) contain paths of materials and prefabs. After a file is renamed, the old steps point to a name that is gone. The history has to be emptied, or its paths changed too.
 - **Ch 72**: the ID of an asset is its path (Ch 56). If the browser renames or moves a file, it must change the path in the scene files, material files and prefab files too.
