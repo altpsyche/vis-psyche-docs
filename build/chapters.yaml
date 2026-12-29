@@ -111,6 +111,7 @@ chapters:
   - chapters/71g_GameView.md
   - chapters/72_AssetBrowser.md
   - chapters/72b_Previews.md
+  - chapters/72c_Thumbnails.md
 
 appendices:
   - chapters/A_Reference.md

@@ -2623,7 +2623,7 @@ At this point, your engine has:
 
 1. **A picture with the right quality.** Put the quality settings into the stamp, so that a change of the level makes new pictures. *Check:* open `materials`, change the level in the preferences, and take your hand off the mouse. The number below the tiles counts down once.
 2. **A light that you choose.** Add an option for the brightness of the sun in the studio, from 0 to 10, and put it into the stamp too. *Check:* with 0, the spheres have light from the sky only, and all bright points of the sun are gone.
-3. **Follow the materials.** Let a prefab get a new picture when a material file changes that it uses. The stamp must not load anything, so remember the names of the files while the studio is filled, and put their times into the stamp. *Check:* show `prefabs`, and change the color in `plaster_cream.material` with a text editor. The houses with this plaster get new pictures.
+3. **A cube instead of a sphere.** On a sphere, you cannot see how the bricks of a wall lie. Add an option for the shape of materials, a sphere or a cube, and put it into the stamp. *Check:* switch to the cube and look at `brick.material`. The rows of bricks are straight now.
 
 ---
 
@@ -2633,7 +2633,7 @@ You close the editor, open it again, and all pictures are gone. It loads two sec
 
 **Chapter 72c: Thumbnails** writes the pictures to the disk, and shows textures, skies and whole scenes.
 
-> **Next:** Chapter 72c: Thumbnails *(planned)*
+> **Next:** [Chapter 72c: Thumbnails](72c_Thumbnails.md)
 
 > **Previous:** [Chapter 72: Asset Browser](72_AssetBrowser.md)
 
