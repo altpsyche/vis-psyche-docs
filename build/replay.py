@@ -648,7 +648,7 @@ class Replay:
                     # A commit of our own repository: a later chapter has changed this text file
                     old = self.git("-C", str(self.engine / OFFLINE_REPOS[github[1]]), "show",
                                    f"{github[2]}:{source}") if ours and \
-                        re.fullmatch(r"[0-9a-f]{40}", github[2]) else ""
+                        re.fullmatch(r"[0-9a-f]{40}", github[2]) and not source.endswith((".png", ".ico")) else ""
                     if old:
                         self.put(path.replace("#1", part), old.split("\n"))
                         self.report(at, path.replace("#1", part), "exact")
