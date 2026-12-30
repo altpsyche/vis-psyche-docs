@@ -119,6 +119,8 @@ chapters:
   - chapters/72h_NewAssets.md
   - chapters/72i_Projects.md
   - chapters/72j_BuildingTheCode.md
+  - chapters/73_ProjectSettings.md
+  - chapters/73b_EditingActions.md
 
 appendices:
   - chapters/A_Reference.md

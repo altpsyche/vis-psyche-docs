@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 72j, VizPsyche has:
+As of Chapter 73b, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -15,18 +15,18 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - DLL architecture with proper exports
 - Logging system (spdlog wrapper), also into a log file (Ch54) in the folder of the user (Ch55)
 - Paths — each file belongs to the engine, the project or the user, and is found from any working directory (Ch55)
-- Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b)
+- Settings — window, VSync, render path and quality level, kept in a JSON file; every value is checked (Ch55b), and the file has only what differs from the defaults (Ch73)
 - Assets — loads each model, mesh and texture once, gives it an ID, and counts its users (Ch56); materials with files of their own (Ch56b); skies (Ch58b)
 - Hot reload — shaders, textures and materials follow their files while the program runs; after an error the old version stays (Ch57); input actions too (Ch64), and the game after a new build (Ch66e)
 - Component registry — a name and a list of fields for each type of component, for the inspector, for copies and for JSON; the application adds its own types (Ch58); colors, skies and choices as fields (Ch58b); references to other entities (Ch59)
 - Scene files — entities with IDs that last, references, shared materials and the camera in one JSON file; what is missing or unknown is not lost (Ch59)
 - Prefabs — a branch of the scene as a file; the scene has a link for each copy, and only what is different at its root (Ch60); open copies follow the file in place, changes go back with Apply, and a prefab can contain others (Ch60b)
-- Projects — a project file, and a CMake function for programs in other folders (Ch55), and one for games that are libraries (Ch66d); the same functions for the installed engine (Ch68)
+- Projects — a project file, and a CMake function for programs in other folders (Ch55), and one for games that are libraries (Ch66d); the same functions for the installed engine (Ch68); the project file also decides about the window, the icon and the user folder (Ch73)
 - CPUTimer — CPU time of each stage of a frame; stages can be nested, and each moment counts once (Ch62)
 - GameClock — game time from measured time: limit for long frames, pause, single steps, scale (Ch63); hands out fixed steps (Ch63b); held by the editor, apart from the pause of the game (Ch71f)
 - SmoothMotion — draws an object between its last two fixed steps (Ch63b)
 - Entry point abstraction; programs include it themselves, and it takes a paths file as argument (Ch66d)
-- Window and context management (GLFWManager)
+- Window and context management (GLFWManager), fullscreen and icon (Ch73)
 - Engine singleton with game loop
 - Application lifecycle (OnCreate, OnSceneLoaded (Ch65), OnFixedUpdate, OnUpdate, OnRender, OnImGuiRender, OnEvent, OnDestroy)
 - Scene runtime — owns the active scene, runs named systems in three phases, stops the game, switches scenes between two frames; the project file names the first scene (Ch65)
@@ -35,14 +35,14 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Timers and coroutines — a behaviour calls a function later, or waits in the middle of a function for seconds, a frame, a fixed step, a condition or another function (Ch66c)
 - Game library — the code of a game in a library with one function; the engine loads it before the first scene, removes everything that came from it, and unloads it (Ch66d); a new build replaces it while the program runs, and one that does not work changes nothing (Ch66e)
 - Player — one program that starts any game (Ch66d)
-- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e); a copy of what is not saved for the case of a crash, changes that survive a new build of the game, and a question when somebody else has changed the scene file (Ch67f); a tree of all entities, with search, selection of several, and dragging to another parent (Ch69); new, copied, renamed and deleted entities, and the clipboard of the system (Ch69b); changed parts of prefab copies with marks, revert, apply and unpack (Ch69c); scenes that can be saved while a prefab is missing, another file for it, and new parts for a prefab (Ch69d); an inspector for one or many entities, with number fields that calculate, defaults, copy and paste (Ch70); marks at the changed values of a prefab copy, one change back to the file or into it, a list of all changes, Save as Prefab (Ch70b); the values of materials, with their place and their users, saved together with the scene (Ch70c); lists of values, prefabs and scenes as values (Ch70d); undo and redo for every action, with a list of all steps (Ch70e); selecting with the mouse in the viewport, and a camera that goes to the selection (Ch71)
+- Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e); a copy of what is not saved for the case of a crash, changes that survive a new build of the game, and a question when somebody else has changed the scene file (Ch67f); a tree of all entities, with search, selection of several, and dragging to another parent (Ch69); new, copied, renamed and deleted entities, and the clipboard of the system (Ch69b); changed parts of prefab copies with marks, revert, apply and unpack (Ch69c); scenes that can be saved while a prefab is missing, another file for it, and new parts for a prefab (Ch69d); an inspector for one or many entities, with number fields that calculate, defaults, copy and paste (Ch70); marks at the changed values of a prefab copy, one change back to the file or into it, a list of all changes, Save as Prefab (Ch70b); the values of materials, with their place and their users, saved together with the scene (Ch70c); lists of values, prefabs and scenes as values (Ch70d); undo and redo for every action, with a list of all steps (Ch70e); selecting with the mouse in the viewport, and a camera that goes to the selection (Ch71); project settings (Ch73), and a page for the actions and their keys (Ch73b)
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g); a third level whose lanes create their cars at random (Ch70d)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
-- Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64)
+- Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64); names for all controls, and a dead zone for each action (Ch73b)
 - Event system (window, key, mouse events with dispatcher)
-- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d); scenes as text, and what the editor knows about them (Ch67e); the copy for a crash (Ch67f); the selection, lines and moves of the hierarchy (Ch69); entities as text, copies, deleting (Ch69b); changes in copies (Ch69c); missing prefabs (Ch69d); calculations, values and components of several entities (Ch70); single changes of a copy (Ch70b); changed materials (Ch70c); lists as fields (Ch70d); the history (Ch70e); what a click selects (Ch71)
+- Tests for Transform and Scene with doctest and CTest (Ch54), for Paths (Ch55), Settings (Ch55b), the IDs of assets (Ch56), material files (Ch56b), watched files (Ch57), and components as JSON and copies (Ch58, Ch58b), the light of the sun (Ch58c), the hour and the moonlight (Ch58d), scene files (Ch59), prefabs (Ch60, Ch60b), the shapes of debug drawing (Ch61), culling (Ch62), the clock of the game (Ch63), fixed steps (Ch63b), input actions (Ch64), the scene runtime (Ch65), behaviours (Ch66), messages (Ch66b), timers and coroutines (Ch66c), the library of a game (Ch66d), and its replacement by a new build (Ch66e); camera and log history of the editor (Ch67b); options in a file, and the idle timer (Ch67c); themes and their contrast, names of files, and layouts (Ch67d); scenes as text, and what the editor knows about them (Ch67e); the copy for a crash (Ch67f); the selection, lines and moves of the hierarchy (Ch69); entities as text, copies, deleting (Ch69b); changes in copies (Ch69c); missing prefabs (Ch69d); calculations, values and components of several entities (Ch70); single changes of a copy (Ch70b); changed materials (Ch70c); lists as fields (Ch70d); the history (Ch70e); what a click selects (Ch71); project files, files with only the differences (Ch73); the file of the actions (Ch73b)
 
 ### OpenGL Abstractions
 - VertexBuffer, IndexBuffer, VertexArray, VertexBufferLayout — GPU buffer pipeline
@@ -53,7 +53,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Renderer — draw calls, viewport, depth/stencil/blend state, face culling, instanced drawing, compute dispatch and memory barriers (Ch46), scissor test (Ch50)
 - ShaderStorageBuffer — SSBO wrapper for arbitrary-length arrays in shaders (Ch44)
 - GPUTimer — GPU time of each named pass, from timestamp queries that are read a few frames later (Ch50); also a debug group for RenderDoc (Ch54); averages in TimeAverages (Ch62)
-- GLFWManager — window, context, event routing
+- GLFWManager — window, context, event routing; fullscreen, a fixed size and an icon (Ch73)
 - ErrorHandling — OpenGL debug callback, can stop at the wrong call; names for OpenGL objects (Ch54)
 - CubemapUtils — equirectangular-to-cubemap, irradiance map, pre-filtered environment map, BRDF LUT generation
 - FullscreenQuad — NDC-space quad for post-processing passes
@@ -150,9 +150,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `VizEngine.h` | Single include for programs |
 | `Game.h` | Single include for games; it and the headers behind it are in the package (Ch68) |
 | `Core.h` | Export macros, platform detection, `VP_DEBUG_BUILD` (Ch54) |
-| `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d) |
+| `EntryPoint.h` | Defines `main()`, calls `CreateApplication`; exit code 1 after a failure (Ch54); finds the folders first (Ch55); takes a paths file, and is not a part of `VizEngine.h` (Ch66d); the project fills the config before the application gets it (Ch73) |
 | `Application.h` | Base class with lifecycle methods; CanQuit() (Ch67e); KeepScene() (Ch67f); CanReloadGame(), OnGameFault() (Ch71f) |
-| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c); ReloadGame(), and exceptions of the game go to the application (Ch71f); AddScene(), RemoveScene(), and a view of another scene (Ch72b) |
+| `Engine.h` | Engine singleton, game loop, subsystem access; `EngineConfig` with GraphicsDebug and BreakOnGraphicsError (Ch54); keeps the settings of the user (Ch55b); HotReload (Ch57), also for the game (Ch66e); SceneInWindow (Ch67b); SetIdleWait() (Ch67c); ReloadGame(), and exceptions of the game go to the application (Ch71f); AddScene(), RemoveScene(), and a view of another scene (Ch72b); MakeConfig(), SetFullscreen(), Alt+Enter (Ch73) |
 | `Log.h` | Logging macros and assertions, log file (Ch54); more sinks from the program (Ch67b) |
 
 ### Core
@@ -172,10 +172,12 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Light.h` | DirectionalLight, PointLight, both components (Ch52); PointLight::Range (Ch46); one color each, Diffuse (Ch37) |
 | `Core/Model.h` | glTF/GLB model loader; Model::Node (Ch53); names of the parts, CountPartUsers() (Ch56); shared materials (Ch56b) |
 | `Core/Material.h` | glTF material struct (Ch20), extended with emissive, AO and texture fields (Ch42b), alpha and double-sided (Ch42c); BindAlpha() for passes that need only the shape (Ch52) |
-| `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection; gamepad with dead zone, SetCursorCaptured() (Ch64); OverruleCursor() for an editor (Ch71g) |
-| `Core/InputActions.h` | Actions with names and types, and their keys from `assets/input.json` (Ch64) |
-| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56); GetGameLibrary() (Ch66d); SetUserFolder() (Ch67b); GetProjectFile(), SetStartScene() (Ch72d) |
-| `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b); Maximized (Ch67c) |
+| `Core/Input.h` | Keyboard, mouse, scroll polling with edge detection; gamepad with dead zone, SetCursorCaptured() (Ch64); OverruleCursor() for an editor (Ch71g); TakeKey() (Ch73); a dead zone of another size, GetKeyLabel() (Ch73b) |
+| `Core/InputActions.h` | Actions with names and types, and their keys from `assets/input.json` (Ch64); GetControls(), CheckControl(), a dead zone for each action (Ch73b) |
+| `Core/InputFile.h` | ActionEntry, BindingEntry, ReadInputFile(), WriteInputFile(): `assets/input.json` word for word (Ch73b) |
+| `Core/Paths.h` | Turns `resources/...` and `assets/...` into real paths; files in the folder of the user (Ch55); one spelling for each path (Ch56); GetGameLibrary() (Ch66d); SetUserFolder() (Ch67b); GetProjectFile(), SetStartScene() (Ch72d); GetProject(), SetProject() instead of SetStartScene() (Ch73) |
+| `Core/ProjectSettings.h` | ProjectSettings, ProjectWindow, ReadProject(), WriteProject(), IsFolderName(): everything that a project file says (Ch73) |
+| `Core/Settings.h` | WindowSettings, GraphicsSettings with quality levels, LoadSettings(), SaveSettings() (Ch55b); Maximized (Ch67c); Fullscreen, and SaveSettings() writes only what is different (Ch73) |
 | `Core/Assets.h` | Models, meshes and textures by ID, each one loaded once; list of users, RemoveUnused() (Ch56); materials (Ch56b); ReloadChanged(), GetBrokenFiles() (Ch57); skies (Ch58b); prefabs (Ch60); GetChangedMaterials(), SaveMaterials(), RevertMaterials(), and their text for a crash (Ch70c); FindID() for prefabs (Ch70d); GetMaterialTexts() (Ch70e); Rename() (Ch72d) |
 | `Core/MaterialFile.h` | LoadMaterial(), SaveMaterial(): a material as a JSON file (Ch56b); GetMaterialType(): its values as fields (Ch70c) |
 | `Core/FileWatch.h` | Tells when one of several files has changed and is complete (Ch57) |
@@ -218,7 +220,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `OpenGL/Renderer.h` | Draw calls, viewport, depth/stencil/blend/cull state, DrawInstanced and depth clamping (Ch35), ClearColor (Ch45), Dispatch and IssueMemoryBarrier (Ch46), scissor test (Ch50), ClearNumbers (Ch71); counts draw calls and triangles, DrawCount (Ch71c) |
 | `OpenGL/ShaderStorageBuffer.h` | SSBO wrapper (Ch44); Reserve (Ch46); Read (Ch71) |
 | `OpenGL/GPUTimer.h` | GPU time of each pass; `GPUTimer::Scope` measures a block (Ch50) and is a debug group (Ch54); averages in TimeAverages (Ch62); GetTimes() (Ch71c) |
-| `OpenGL/GLFWManager.h` | Window, context, event routing; WaitEvents() (Ch67c); KeepOpen(), SetTitle() (Ch67e); files that are dropped on the window (Ch72e) |
+| `OpenGL/GLFWManager.h` | Window, context, event routing; WaitEvents() (Ch67c); KeepOpen(), SetTitle() (Ch67e); files that are dropped on the window (Ch72e); SetFullscreen(), SetResizable(), SetIcon() (Ch73) |
 | `OpenGL/ErrorHandling.h` | OpenGL debug output callback; SetLabel() (Ch54) |
 | `OpenGL/Commons.h` | `TextureSlots`: shared texture slot constants (Ch42) |
 | `OpenGL/CubemapUtils.h` | EquirectangularToCubemap (Ch30); irradiance, pre-filtered env, BRDF LUT generation (Ch38) |
@@ -272,12 +274,13 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | File | Purpose |
 |------|---------|
 | `Main.cpp` | `main()` of the editor: user folder, log with a history, window without a scene (Ch67b); what an argument can be, the list of projects without one, and the next start of the program (Ch72i); goes on without a game (Ch72j) |
-| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d); dropping (Ch71e); play mode: its commands, the bar in the middle of the menu bar, exceptions of the game (Ch71f); the owner of the input, the panel in front before and after the game, Whole Window (Ch71g); the asset browser and what it can do to the scene (Ch72) |
+| `EditorApp.h` | The application: panels, default layout, shapes of lights and cameras (Ch67b); preferences, idle (Ch67c); BetweenFrames(), a hook of ImGui (Ch67d); passes CanQuit() (Ch67e) and KeepScene() (Ch67f) on; the selection, given to the viewport (Ch69); the commands for entities (Ch69b); the history, and Tab as the end of a change (Ch70e); F for the selection (Ch71); what is hidden, and the statistics (Ch71c); the tools (Ch71d); dropping (Ch71e); play mode: its commands, the bar in the middle of the menu bar, exceptions of the game (Ch71f); the owner of the input, the panel in front before and after the game, Whole Window (Ch71g); the asset browser and what it can do to the scene (Ch72); the project settings (Ch73), which can take all keys (Ch73b) |
 | `StartScreen.h` | StartScreen: the application with the list of projects; GetProjectPicture(), GetProjectListFile() (Ch72i) |
-| `CodeCommands.h` | The commands for the code of the project, the state of the build in the menu bar, and its lines in the console (Ch72j) |
-| `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e); StartPlaying(), EndPlaying(): the text of the scene before the game (Ch71f); OpenWhenSaved() for another panel (Ch72); OnSaved (Ch72c); ChangeFiles(), DeleteFiles(): the open scene follows (Ch72d); TakeContents(): shows new contents of files (Ch72e) |
+| `CodeCommands.h` | The commands for the code of the project, the state of the build in the menu bar, and its lines in the console (Ch72j); Open() for other windows (Ch73b) |
+| `ProjectSettingsWindow.h` | File > Project Settings...: pages for the project file, with undo (Ch73); the page Actions (Ch73b) |
+| `SceneFiles.h` | New, Open, Save, Save As, their popups, and the name of the scene in the menu bar (Ch67e); the questions after a crash and after a change from outside (Ch67f); looks for changes after each action, Undo and Redo (Ch70e); StartPlaying(), EndPlaying(): the text of the scene before the game (Ch71f); OpenWhenSaved() for another panel (Ch72); OnSaved (Ch72c); ChangeFiles(), DeleteFiles(): the open scene follows (Ch72d); TakeContents(): shows new contents of files (Ch72e); OnProjectRenamed() (Ch73) |
 | `EntityCommands.h` | The menus Edit and Create, the menu of a right click, and the question before deleting (Ch69b); the menu Prefab, and the question before Apply (Ch69c); Add to, Use Another File (Ch69d); the question before one change is applied, Save as Prefab (Ch70b); tells the history before it writes a prefab file (Ch70e); the menu Visibility (Ch71c); no file is written while the game plays (Ch71f); Add(), entities from assets (Ch72); MakePrefabs() (Ch72h) |
-| `FileCommands.h` | New folder, rename, duplicate, move, delete and replace, the questions before them, and the window with the users of a file; FileOptions (Ch72d); Import and Import Again (Ch72f); New Material and New Scene (Ch72h) |
+| `FileCommands.h` | New folder, rename, duplicate, move, delete and replace, the questions before them, and the window with the users of a file; FileOptions (Ch72d); Import and Import Again (Ch72f); New Material and New Scene (Ch72h); First Scene of the Project (Ch73) |
 | `ImportWindow.h` | From the drop to the new files: the list with its choices, the progress, and the model in the scene; ImportOptions (Ch72e); the dialog, and Import Again (Ch72f) |
 | `Appearance.h` | The theme in use, fonts, sizes, hot reload, the list of themes in the preferences (Ch67d); the icon font (Ch69) |
 | `Layouts.h` | Named arrangements of the panels, with their menu (Ch67d) |
@@ -290,7 +293,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Style.h` | MakeStyle(): all colors and sizes of ImGui, from a theme, options and the scale of the display (Ch67d) |
 | `Core/NamedFiles.h` | A folder with files that the user gives names to, and rules for these names (Ch67d); IsDeviceName() (Ch72d) |
 | `Core/SceneDocument.h` | The text of the scene at the last save, and if it is different now; MakeNewScene(), ListScenes(), ListFolders() (Ch67e); MarkUnsaved(), HasFileChanged() (Ch67f); AddSun(), AddSky(), ListPrefabs() (Ch69b); GetPartChanges() (Ch69c); GetMissingPrefabs() (Ch69d); ListFiles() (Ch70); GetChangedMaterials(), RevertMaterials() (Ch70c); Rename(), GetUnsaved() (Ch72d) |
-| `Core/Recovery.h` | A copy of what is not saved, in the folder of the user; it exists only until the scene is saved (Ch67f); also changed materials (Ch70c) |
+| `Core/Recovery.h` | A copy of what is not saved, in the folder of the user; it exists only until the scene is saved (Ch67f); also changed materials (Ch70c); MoveTo() after a new name of the project (Ch73) |
 | `Core/Selection.h` | The selected entities as IDs, in the order of selecting. The last one is the main entity (Ch69); IsSame(): if somebody has clicked in between (Ch72g) |
 | `Core/Picking.h` | What a click or a rectangle selects: whole copies or parts, with Shift and Ctrl; GetWorldBox() (Ch71) |
 | `Core/IconImage.h` | MakeIconImage(): letters of the icon font as a distance field (Ch71b) |
@@ -300,7 +303,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Gizmo.h` | Handles that move, turn and scale the selected entities; Ray, GizmoView, MeetLine(), MeetPlane(), GetClosestAngles(), GizmoOptions (Ch71d); Surface, typed numbers (Ch71e); GetPlacement(), how something stands on a surface (Ch72) |
 | `Core/Surfaces.h` | SurfaceFinder: what a ray meets first in the scene; GetCorners(), GetFall(), DropEntities() (Ch71e); a surface knows its entity (Ch72) |
 | `Core/PlayMode.h` | PlayMode: starts, holds, steps and stops the game, brings the scene back, keeps changes; PlayOptions, PlayState (Ch71f) |
-| `Core/GameScreen.h` | GameScreen, a shape or size of a screen; PlaceScreen(), where its picture is in a panel (Ch71g) |
+| `Core/GameScreen.h` | GameScreen, a shape or size of a screen; PlaceScreen(), where its picture is in a panel (Ch71g); the window of the project (Ch73) |
 | `Core/History.h` | The steps for undo and redo, as differences between texts: Look(), GoTo(), WillWrite(); FindChange(), DescribeChanges() (Ch70e); Rename(): all steps get the new names (Ch72d) |
 | `Core/HierarchyLines.h` | ListLines(): the tree as a flat list, with search and sorting; the kind of an entity (Ch69); FindGameIcon() (Ch71b) |
 | `Core/SceneEditing.h` | Checks a move of entities and makes it (Ch69); creates, groups, copies, renames and deletes entities, and counts what would be lost (Ch69b); the question before deleting is off (Ch70e); CanCreateFrom(), CreateFromAsset() for models, prefabs and meshes (Ch72) |
@@ -311,8 +314,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Previews.h` | PreviewList: which pictures we have and which is next; Previews: makes them in quiet moments; PreviewAngles for each project (Ch72b); textures, skies and scenes, pictures from the disk in threads, a large picture (Ch72c); the angles follow a renamed file (Ch72d) |
 | `Core/AssetFiles.h` | AssetFiles: which files are behind an asset, when they were changed, and a stamp for them (Ch72c); NewNames, ReplaceNames(), ReplaceNamesInModel(), FindNames(): the names inside of a file (Ch72d) |
 | `Core/PictureFolder.h` | GetPictureFile(), ReadPicture(), WritePicture(), ShrinkFolder(): the pictures that the editor keeps (Ch72c) |
-| `Core/AssetUsers.h` | ProjectUses, UserSearch, UsersWatch: which files and lines of code name an asset, searched in a thread; FindUnused(), FindMissing() (Ch72d) |
-| `Core/FileChanges.h` | PlanChange(), CarryOut(): moves files and repairs everything that names them; CheckFileName(), FindFreeName() (Ch72d) |
+| `Core/AssetUsers.h` | ProjectUses, UserSearch, UsersWatch: which files and lines of code name an asset, searched in a thread; FindUnused(), FindMissing() (Ch72d); the icon of the project (Ch73); ListCode() (Ch73b) |
+| `Core/FileChanges.h` | PlanChange(), CarryOut(): moves files and repairs everything that names them; CheckFileName(), FindFreeName() (Ch72d); WriteText() (Ch73) |
 | `Core/Trash.h` | MoveToTrash(), on Linux and on Windows (Ch72d) |
 | `Core/FileImport.h` | PlanImport(): everything that belongs to a file, and where each part goes; ImportCopy: copies in a thread, and changes the project only at the end (Ch72e); files whose place is known (Ch72f) |
 | `Core/FolderList.h` | ReadFolder(), SortEntries(), ListPlaces(): what is in a folder of the computer, and where people keep their files (Ch72f) |
@@ -323,6 +326,9 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Core/Programs.h` | StartProgram() (Ch72i); Process: a program whose text we read; FindProgram(), OpenCode() (Ch72j) |
 | `Core/BuildOutput.h` | GetBuildLevel(), GetBuildProgress(), FindCodePlace(): what CMake, Make, Ninja and the compilers write (Ch72j) |
 | `Core/GameBuild.h` | GameBuild: runs CMake for the open project, and notices saved source files; BuildOptions, FindPackage() (Ch72j) |
+| `Core/TextHistory.h` | TextHistory: undo for small files that are saved at once (Ch73) |
+| `Core/ProjectDocument.h` | ProjectDocument: the project file while somebody changes it; FindSharedFolders() (Ch73) |
+| `Core/ActionDocument.h` | ActionDocument: `assets/input.json` while somebody changes it; ActionWatch: the actions that the code asks for (Ch73b) |
 | `Core/Calculation.h` | What somebody types into a number field: `2*(1.5+1)`, `+=0.5` (Ch70) |
 | `Core/FieldEditing.h` | One value of several entities: SetValue(), GetDefault(), NumberChange (Ch70); a value of the material of an entity (Ch70c); one element of a list, Arrange() (Ch70d) |
 | `Core/ComponentEditing.h` | ListComponents(), AddComponent(), RemoveComponent(), ResetComponent(), ListAssets() (Ch70); ListAssets() for textures (Ch70c); ListAssets() for prefabs and scenes (Ch70d); GetAssetID() (Ch72) |
@@ -345,7 +351,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `Panels/Picker.h` | A list with a search (Ch70); pictures of assets (Ch72g) |
 | `Panels/FilePlace.h` | Folder and name of a new file, for Save As and Save as Prefab (Ch70b) |
 | `Panels/ConsolePanel.h` | The log, with a filter, search, Clear and Copy (Ch67b); equal lines in one (Ch67c); colors of the theme, a font for code (Ch67d); Clear() (Ch71f); a double click opens the code, ShowError() (Ch72j) |
-| `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d) |
+| `Panels/PreferencesPanel.h` | A page for each group of options, search, reset, keys (Ch67c); AddPart() (Ch67d); also for the project settings, DrawOwn() (Ch73) |
+| `Panels/ActionsPage.h` | The actions with their controls: press it, a list, a test, the lines of code (Ch73b) |
 | `Panels/NamePopup.h` | Asks for the name of a new file (Ch67d) |
 
 ### Package (`VizEngine/cmake`, `Tests/installed`)
@@ -1197,6 +1204,8 @@ ctest --test-dir build --output-on-failure
 | New files with a name that is typed afterwards, textures that belong together, prefabs from a drag | [72h New Assets](72h_NewAssets.md) |
 | One program for each project, a list of projects, templates with placeholders, starting another program, a program without a project | [72i Creating and Opening Projects](72i_Projects.md) |
 | A program that works for us, a pipe that must be read, all processes that it has started, messages of compilers, a package in the build folder, a game that comes later | [72j Building the Code](72j_BuildingTheCode.md) |
+| Defaults of the engine, the project and the player, a file with only the differences, fullscreen, icons, undo with whole texts | [73 Project Settings](73_ProjectSettings.md) |
+| A file that is read word for word, choosing a key by pressing it, dead zones, names of keys on other keyboards, names in the code | [73b Editing Actions](73b_EditingActions.md) |
 
 ---
 

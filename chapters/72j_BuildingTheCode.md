@@ -2201,7 +2201,7 @@ You can make a game now without leaving the editor, except for its settings. The
 
 **Chapter 73: Project Settings** gives them a window in the editor.
 
-> **Next:** Chapter 73: Project Settings *(planned)*
+> **Next:** [Chapter 73: Project Settings](73_ProjectSettings.md)
 
 > **Previous:** [Chapter 72i: Creating and Opening Projects](72i_Projects.md)
 
