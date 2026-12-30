@@ -750,7 +750,7 @@ CC=cl CXX=cl cmake -S /source -B /work/build -G Ninja -DCMAKE_SYSTEM_NAME=Window
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release \
     -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded \
     "-DCMAKE_SHARED_LINKER_FLAGS=$link" "-DCMAKE_EXE_LINKER_FLAGS=$link"
-cmake --build /work/build
+cmake --build /work/build --parallel 12  # With 34 at once, cl.exe sometimes crashes in Wine
 
 cmake --install /work/build --prefix "/work/$NAME" > /dev/null
 cd "/work/$NAME"
@@ -796,6 +796,7 @@ The first half builds, and the second half tests. They are very different from e
 - **The Wine server** starts with the first program and ends after the last. Between two calls of the compiler it would do so hundreds of times. `--wait` is necessary, because the server of `wineboot` still runs for a moment, and a second one refuses to start.
 - **`CMAKE_TRY_COMPILE_CONFIGURATION=Release`**: CMake tries the compiler with a Debug program at first. That needs a tool that fails in Wine.
 - **`Embedded` debug information** goes into each `.obj` file. The other way is one database for all, and many compilers at the same time do not share it well in Wine. The linker collects everything into a `.pdb` with `/DEBUG`. This option also switches off two others that make the program smaller, so `/OPT:REF` and `/OPT:ICF` bring them back.
+- **`--parallel 12`** is a limit. Ninja starts a few more compilers than you have processors, 34 on ours. Then `cl.exe` crashed in three of four builds, each time at another file. With 12, it did not.
 - **`msvcp140=n`** means "native": take the file of Microsoft and not the one that Wine has written itself. Wine 9 looks for it only next to the program. That is why we copy it.
 - **Then the package exports the street**, with the runtime of Visual C++ in it (**Chapter 73e**). `ls` fails if one of the files is not there, and with `set -e` the script fails too.
 
@@ -1097,6 +1098,7 @@ Not today. We have a package that builds one street, and we have made both. The 
 | The files in `build/release` belong to `root` | No `--user` | `Package.cmake` sets it on Linux |
 | The Windows part ends at once with exit code 2 | A Wine server already runs | `wineserver --wait` |
 | Tests that read their own source file fail in the container | `-ffile-prefix-map` changes `__FILE__` too | Leave it out. `/source/...` in a program says nothing about you |
+| `fatal error C1001: Internal compiler error`, each time in another file | Too many compilers at the same time in Wine | A smaller number after `--parallel` |
 | All tests crash in Wine at the start | It takes its own `msvcp140.dll` | Copy the ones of Microsoft next to the program, and `=n` |
 | The street is fine in the editor, and pink in the exported game | The Poly Haven folders are links. The export leaves them out, with a warning for each file | Copy them |
 | F has no effect at the switch | `Activate` is not registered | `Messages::Register<Activate>("Activate")` |
