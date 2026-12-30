@@ -159,6 +159,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 72j: Building the Code](72j_BuildingTheCode.md)
 - [Chapter 73: Project Settings](73_ProjectSettings.md)
 - [Chapter 73b: Editing Actions](73b_EditingActions.md)
+- [Chapter 73c: Export](73c_Export.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)

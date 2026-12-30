@@ -2018,7 +2018,7 @@ The game has a name, an icon, a window and its keys. But it still needs the engi
 
 **Chapter 73c: Export** makes a folder that you can give away.
 
-> **Next:** Chapter 73c: Export *(planned)*
+> **Next:** [Chapter 73c: Export](73c_Export.md)
 
 > **Previous:** [Chapter 73: Project Settings](73_ProjectSettings.md)
 

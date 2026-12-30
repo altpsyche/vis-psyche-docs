@@ -25,7 +25,7 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 | Release | After | Contains |
 |---------|-------|----------|
-| **0.1** Editor preview | Ch 73c | Prebuilt editor, engine library and player, the street scene as example project. No game yet. Published when Ch 73d has been built with it |
+| **0.1** Editor preview | Ch 73e | Prebuilt editor, engine library and player, the street scene as example project. No game yet. Published when Ch 73f has been built with it |
 | **0.5** Playable Checkpoint | Ch 78 | Walking and physics, simple graphics. No final text, no sound, no animated visitors |
 | **1.0** Checkpoint | Ch 94 | The finished game on OpenGL, and the engine that made it |
 | **2.0** Vulkan | Ch 111 | The same engine and game on Vulkan, with OpenGL still available |
@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 73b, the engine contains:
+At the end of Chapter 73c, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -51,9 +51,9 @@ At the end of Chapter 73b, the engine contains:
 | **Renderer** | SceneRenderer, SceneState, RenderView, RenderPath, ForwardRenderPath, ForwardPlusRenderPath, DeferredRenderPath, ShadowPass (with instanced shadows), DepthNormalPrepass, SSAOEffect, SSREffect, PostProcessPipeline, LightManager, PBRMaterial, RenderMaterial, UnlitMaterial, MaterialFactory, Bloom, Sky, SkyAtmosphere, Skybox, LineList, DebugDraw, DebugLinePass, SelectionPass, IconPass, GridPass, EntityShapes |
 | **Events** | EventDispatcher, window, keyboard and mouse events |
 | **GUI** | UIManager (Dear ImGui with docking, exported for the editor), Inspector |
-| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, the hierarchy of the editor, editing entities, editing their values, play mode, and the place of the picture of the game (doctest, CTest) |
+| **Tests** | Transform, Scene, Paths, Settings, asset IDs, material files, watched files, the component registry, the light of sun and moon, scene files, prefabs, debug shapes, culling, the clock of the game, fixed steps, input actions, the scene runtime, behaviours, messages, timers and coroutines, the library of a game, its replacement by a new build, the core of the editor, options in a file, themes and layouts, scenes as text, the hierarchy of the editor, editing entities, editing their values, play mode, the place of the picture of the game, and the files of an export (doctest, CTest) |
 | **Player** | A program of its own that starts any game library, and loads a new build of it while it runs. The game of the reader, MyGame and later DuckDuckRun, is one, the Sandbox is still a program |
-| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities, values and components of several entities, the changes in a copy, play mode, pictures of assets and the folder that keeps them. The program: menu commands with keys that can be changed, hierarchy, inspector, viewport, game, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy, add new parts to a prefab, and use another file for a missing one. A scene with missing prefabs can be saved. An inspector changes the components of one or many entities. In a copy, it marks the values that are different, brings one of them back or writes it into the prefab, and lists all changes. A branch of the scene can become a prefab. The values of a material are below its component, with its file and its users, and Save writes them too. A material file shows them with a preview, without an entity. A value can be a list, a prefab or a scene. Every action can be undone, and a panel lists all steps. A click in the viewport selects, a rectangle selects several, and the camera goes to what is selected. The game plays in the editor, in a panel with its own camera, and gets keys, mouse and cursor there. The settings of the project and the keys of its actions have a window with an undo of its own |
+| **Editor** | A program of its own. EditorCore, a library that draws nothing: camera, log history, rendering options, idle timer, theme and style, files with names, layout, the open scene and its changes, the copy for a crash, the selection, the lines of the hierarchy, moving entities, values and components of several entities, the changes in a copy, play mode, pictures of assets and the folder that keeps them. The program: menu commands with keys that can be changed, hierarchy, inspector, viewport, game, console, preferences, themes, layouts, scene files. It makes, opens and saves the scenes of any project. It can create, copy, rename and delete entities, also from one scene to another through the clipboard, change their order and parents, switch them on and off, and move the camera of the scene. All of this works for the parts of a prefab copy too, except for another parent. It can revert, apply and unpack a copy, add new parts to a prefab, and use another file for a missing one. A scene with missing prefabs can be saved. An inspector changes the components of one or many entities. In a copy, it marks the values that are different, brings one of them back or writes it into the prefab, and lists all changes. A branch of the scene can become a prefab. The values of a material are below its component, with its file and its users, and Save writes them too. A material file shows them with a preview, without an entity. A value can be a list, a prefab or a scene. Every action can be undone, and a panel lists all steps. A click in the viewport selects, a rectangle selects several, and the camera goes to what is selected. The game plays in the editor, in a panel with its own camera, and gets keys, mouse and cursor there. The settings of the project and the keys of its actions have a window with an undo of its own. Another window, or the terminal, makes a finished game |
 | **Package** | `cmake --install` makes a folder that can be moved: library, player, editor, resources, the headers for games, and `find_package(VizPsyche)` |
 | **Assets** | glTF loader (tinygltf), stb_image |
 | **Entities** | EnTT registry in Scene. Components: Transform, Name, MeshRenderer, Instances, PointLight, DirectionalLight, CameraLens, Disabled, Hierarchy, WorldTransform, Inactive, Environment, PostProcessing, Atmosphere, Identity, Transient, UnknownComponents, PrefabCopy, PrefabPart, KeptEntry, KeptReferences, KeptParent, MissingCube, SmoothMotion, and every class that inherits from Behaviour |
@@ -84,7 +84,7 @@ At the end of Chapter 73b, the engine contains:
 
 **Look**: simple shapes. The visitors are animated people from free character packs (CC0). The license of each pack is checked before use.
 
-**Start**: Ch 73d makes a playable version out of boxes, with three visitors, a document, approve or deny, and one consequence. The puzzle is designed before that chapter. Each later system chapter ends with a short step that uses its feature in the game:
+**Start**: Ch 73f makes a playable version out of boxes, with three visitors, a document, approve or deny, and one consequence. The puzzle is designed before that chapter. Each later system chapter ends with a short step that uses its feature in the game:
 
 | Ch | Use in Checkpoint |
 |----|-------------------|
@@ -122,7 +122,7 @@ At the end of Chapter 73b, the engine contains:
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
 | 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66g | Complete
-| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73d | (In Progress)
+| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73f | (In Progress)
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
 | 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
 | 7. Modern Graphics | Raw Vulkan, one layer for OpenGL and Vulkan, render graph | XX–XXII | 95–111 | (Not Started)
@@ -311,8 +311,10 @@ Running a game (Ch 61 to 66g):
 | 72j | Building the Code | The editor runs CMake in the background when a project is opened and when a source file is saved. Mistakes are in the console, a double click opens the code, and the new game is loaded | Complete
 | 73 | Project Settings | The name of the project, its first scene, its icon, the folder for the files of the player, and the window: title, size, fullscreen, VSync. The project file keeps them, and the settings file of the player has only what the player has changed. Undo, Alt+Enter | Complete
 | 73b | Editing Actions | The actions of the game and their keys on a page of the project settings: choosing a key by pressing it, a dead zone for each action, a live test, and the lines of code that use an action | Complete
-| 73c | Export | A folder or zip with player, game library and the assets that the game uses, the Sandbox and its assets get a repository of their own, release 0.1 | Planned
-| 73d | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
+| 73c | Export | A folder or zip file with the player, the library of the game and the assets that the game uses, as Release, Test or Debug. A list says why each file goes along. A second list in the project file is for names that code puts together. Icon and no console on Windows, the needed Linux version, licenses, and an export from the terminal | Complete
+| 73d | Pack Files | All assets and shaders of an exported game in one file with a format of our own: a list of names and places, then the files. The editor can show what is inside. A checkbox keeps loose files | Planned
+| 73e | Release 0.1 | The engine as a download for Windows and Linux: a build for older Linux systems, the Visual C++ runtime, version, licenses of all assets, an example project | Planned
+| 73f | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
 
 **What the planned chapters still need**
 
@@ -320,24 +322,19 @@ Running a game (Ch 61 to 66g):
 - **The first game with a cursor of its own**: `Input::GetMousePosition()` counts from the corner of the window. In the editor, the game has only a part of it (`GameArea`, Ch 71g), so it needs the place in its picture.
 - **Ch 79**: for the first picture of a model, prefab or material, the file is loaded on the main thread, up to half a second (Ch 72b). Later starts read the kept picture (Ch 72c).
 - **After the first try on a real Windows**: a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build (Ch 72j) needs another name for it.
-- **Ch 73c**: the editor builds into `build/editor` of the project, as RelWithDebInfo (Ch 72j). The export can use `GameBuild` with a folder and a type of its own.
-- **Ch 73c**: the paths file names the library of the game with an absolute path (Ch 66d). `Paths` also reads relative ones, so the export writes its own file. The project file has the size, the title and the icon of the window (Ch 73), but the program file on Windows and the desktop file on Linux need the icon too, and Wayland shows no other one. An exported game should start without an argument, from a paths file with the name of the player.
-- **Ch 73c**: with `HotReload`, a game without its stamp file `<library>.stamp` does not start, and the library is copied to the folder of the user (Ch 66e). An exported game needs neither, so its player sets `HotReload` to `false`. Then shaders and textures are not watched either.
-- **Ch 73c**: the export follows scenes, prefabs, materials and textures, because a folder of downloaded assets can be much larger than what a game uses. A field that refers to an asset (Ch 70c), a prefab or another scene (Ch 70d), alone or in a list, is followed too. Only an asset that C++ code names as plain text needs a list in the project file.
-- **Ch 73c**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
-- **Ch 73c**: the Duck has a license of its own (SCEA) and should be replaced. The gold leaf comes from a Khronos sample and needs a credit (CC BY 4.0). The stones, bricks and houses are from Poly Haven (CC0) and need none, but the repository does not contain them, so the export has to run on a computer that has them. A file lists the licenses of all assets and libraries.
-- **Ch 73c**: on Linux, a release runs only on systems with the same C library or a newer one, so it is built in a container with the oldest supported system. On Windows, it needs the Visual C++ runtime, and an exported game opens no console.
-- **Ch 73c**: the assets of the Sandbox are in `Sandbox/assets` since Ch 55. A repository of their own changes the links to new versions of scenes and prefabs, `replay.py`, `terminal.py` and the `README.md` of the engine. Asset IDs stay the same. The sky image in `VizEngine/src/resources` is used only by the Sandbox too. Moving it changes its ID, and Ch 30 downloads it from `main`, so that link needs a fixed commit first.
-- **Ch 73c**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
-- **Ch 73c**: the package (Ch 68) has 217 MB with debug information, and the engine library 6.4 MB without it. The release has to decide if the debug information is a download of its own. One download with a Release engine is enough for both build types, on Windows too.
-- **Ch 73c**: the package contains glm, EnTT, spdlog, glad, GLFW, ImGui, stb_image and tinygltf, without their license texts (Ch 68).
-- **Ch 73c**: `build.bat` and the package have not been tried with Visual Studio. `clang-cl` with the libraries of Microsoft (`xwin`), in Wine, passes all tests (Ch 68).
-- **Ch 73c**: an exported game leaves out `resources/editor`, the themes and fonts of the editor (Ch 67d). The installed engine (Ch 68) contains it.
-- **Ch 73c**: `FindUnused()` (Ch 72d) knows which files nobody names, and which lines of code name one. The export can start from the same search.
-- **Ch 73d**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
-- **Ch 73d**: 0.1 is made after Ch 73c, but published only when Ch 73d has been built with it. The first real use shows what is missing.
+- **Ch 73d**: the engine opens files in about 12 places, and asks in three more if a file exists. All of them have to look into the pack. stb_image and tinygltf can read from memory.
+- **Ch 73e**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
+- **Ch 73e**: the Duck has a license of its own (SCEA) and should be replaced. The gold leaf comes from a Khronos sample and needs a credit (CC BY 4.0). The stones, bricks and houses are from Poly Haven (CC0) and need none, but the repository does not contain them, so the release has to be made on a computer that has them. The licenses of the libraries are in `resources/licenses.txt` (Ch 73c).
+- **Ch 73e**: on Linux, a program runs only on systems with the same C library or a newer one, so the release is built in a container with the oldest supported system. An exported game takes the engine library of the release along (Ch 73c). On Windows, both need the Visual C++ runtime, and an exported game does not contain it yet.
+- **Ch 73e**: `CMakeLists.txt` gives the version 1.0.0, which must become 0.1.0.
+- **Ch 73e**: the package (Ch 68) has 217 MB with debug information, and the engine library 6.4 MB without it. The release has to decide if the debug information is a download of its own. One download with a Release engine is enough for both build types, on Windows too.
+- **Ch 73e**: `build.bat` and the package have not been tried with Visual Studio. `clang-cl` with the libraries of Microsoft (`xwin`), in Wine, passes all tests (Ch 68).
+- **Ch 73e**: the engine library contains paths of the computer that has built it, also as Release (Ch 73c). A build in a container has harmless ones.
+- **Ch 73e**: a complete export with Visual Studio on a real Windows has not been tried (Ch 73c).
+- **Ch 73f**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
+- **Ch 73f**: 0.1 is made after Ch 73e, but published only when Ch 73f has been built with it. The first real use shows what is missing.
 
-> **Why Before Physics?** From Ch 73d on, the game itself is made in the editor. A project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
+> **Why Before Physics?** From Ch 73f on, the game itself is made in the editor. A project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
 **Deliverable**: Release 0.1, an editor that creates, opens and exports projects, and the first playable version of Checkpoint.
 
@@ -522,7 +519,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
 | XIV | Engine Infrastructure | 54–66g | Complete |
-| XV | Editor | 67–73d | In Progress |
+| XV | Editor | 67–73f | In Progress |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
 | XVIII | Game Systems | 88–91 | Planned |
@@ -531,7 +528,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XXI | Two Backends | 97–109 | Planned |
 | XXII | Frame Architecture | 110–111 | Planned |
 
-**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 71f, 71g, 72b, 72c, 72d, 72e, 72f, 72g, 72h, 72i, 72j, 73b, 73c, 73d, 83b, 92b and 92c, across 22 parts
+**Total**: chapters 0–111, 42b, 42c, 55b, 56b, 58b, 58c, 58d, 60b, 63b, 65b, 66b, 66c, 66d, 66e, 66f, 66g, 67b, 67c, 67d, 67e, 67f, 69b, 69c, 69d, 70b, 70c, 70d, 70e, 71b, 71c, 71d, 71e, 71f, 71g, 72b, 72c, 72d, 72e, 72f, 72g, 72h, 72i, 72j, 73b, 73c, 73d, 73e, 73f, 83b, 92b and 92c, across 22 parts
 
 ---
 

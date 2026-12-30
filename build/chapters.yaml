@@ -121,6 +121,7 @@ chapters:
   - chapters/72j_BuildingTheCode.md
   - chapters/73_ProjectSettings.md
   - chapters/73b_EditingActions.md
+  - chapters/73c_Export.md
 
 appendices:
   - chapters/A_Reference.md
