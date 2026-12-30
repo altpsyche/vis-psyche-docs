@@ -241,7 +241,7 @@ def add_capture_code(tree, state, shots):
                "namespace VizEngine { VizEngine_API void CaptureTexture(unsigned int id); }\n")
     if state.program == "Projects":
         copy.after(START, '#include "StartScreen.h"\n', declare)
-        copy.before(START, "TakeFound();\n\n\t\tconst ImGuiViewport", shot_code(state, shots, "") + "\t\t")
+        copy.before(START, "const ImGuiViewport* window = ImGui::GetMainViewport();\n\t\tImGui::SetNextWindowPos(window->WorkPos);", shot_code(state, shots, "") + "\t\t")
         copy.change("Editor/src/StartScreen.h", "private:", "public:")
         for name, size in zip(("Width", "Height"), state.size):
             copy.change("Editor/src/Main.cpp", rf"config\.{name} = \d+;", f"config.{name} = {size};", regex=True)
@@ -384,6 +384,10 @@ def find_project(name, folder):
             target = project / fill(str(file.relative_to(source)))
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(fill(file.read_text(encoding="utf-8")), encoding="utf-8")
+    if (folder / "Editor/src/Core/ProjectVersion.h").exists():  # The editor writes its version into a new project (Chapter 73e)
+        version = re.search(r"project\(VizPsyche VERSION (\d+\.\d+)", (folder / "CMakeLists.txt").read_text(encoding="utf-8"))[1]
+        file = project / f"{code}.vizproject"
+        file.write_text(json.dumps({**json.loads(file.read_text(encoding="utf-8")), "engine": version}, indent=2), encoding="utf-8")
     return project
 
 

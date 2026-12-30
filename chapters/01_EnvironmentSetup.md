@@ -10,7 +10,7 @@ Before writing any engine code, we need a properly configured development enviro
 
 | Tool | Purpose | Minimum Version |
 |------|---------|-----------------|
-| **Visual Studio 2022** (Windows) | C++ compiler and IDE | 17.0 |
+| **Visual Studio 2022** (Windows) | C++ compiler and IDE | 17.14 |
 | **GCC** or **Clang** (Linux) | C++ compiler | GCC 11 or Clang 14 |
 | **CMake** | Build system generator | 3.21 |
 | **Git** | Version control | 2.30 |

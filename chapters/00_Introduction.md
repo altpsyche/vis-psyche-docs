@@ -129,7 +129,7 @@ Before starting, ensure you have:
 | Requirement | Version | Check Command |
 |-------------|---------|---------------|
 | **Operating system** | Windows 10/11 or Linux | – |
-| **Compiler (Windows)** | Visual Studio 2022 (17.0+) | Open VS Installer |
+| **Compiler (Windows)** | Visual Studio 2022 (17.14+) | Open VS Installer |
 | **Compiler (Linux)** | GCC 11+ or Clang 14+ | `g++ --version` |
 | **CMake** | 3.21+ | `cmake --version` |
 | **Git** | 2.30+ | `git --version` |

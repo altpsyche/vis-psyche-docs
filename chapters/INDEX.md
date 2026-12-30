@@ -161,6 +161,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 73b: Editing Actions](73b_EditingActions.md)
 - [Chapter 73c: Export](73c_Export.md)
 - [Chapter 73d: Pack Files](73d_PackFiles.md)
+- [Chapter 73e: Versions and Tools](73e_VersionsAndTools.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
@@ -207,6 +208,6 @@ Up to Chapter 54, run the program from its own folder, because it looks for `res
 
 ## Requirements
 
-- Windows 10/11 with Visual Studio 2022, or Linux with GCC 11+ or Clang 14+
+- Windows 10/11 with Visual Studio 2022 (17.14 or newer), or Linux with GCC 11+ or Clang 14+
 - CMake 3.21+
 - GPU with OpenGL 4.6 support

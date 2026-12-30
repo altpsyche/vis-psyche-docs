@@ -2246,11 +2246,11 @@ And your editor can show you what is inside of a pack, and take it out again.
 
 ## What's Next
 
-Your players need nothing but the game now. But everybody who wants to *make* a game with your engine still has to build the engine first.
+Your game is ready for other people. The engine is not: a project does not say for which version it was made, and somebody without a compiler only finds out from a page of messages.
 
-**Chapter 73e: Release 0.1** turns the engine and the editor into a download.
+**Chapter 73e: Versions and Tools** gives projects a version, and lets the editor say what is missing.
 
-> **Next:** Chapter 73e: Release 0.1 *(planned)*
+> **Next:** [Chapter 73e: Versions and Tools](73e_VersionsAndTools.md)
 
 > **Previous:** [Chapter 73c: Export](73c_Export.md)
 
