@@ -483,7 +483,7 @@ The icon is a file of the project, like the first scene. If somebody renames it 
 **Update `Editor/src/Core/FileChanges.cpp`:**
 
 ```diff
- 			const std::string other = path.ends_with(".gltf") ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
+ 			const std::string other = isModel ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
  			add(path, file, isMove ? Paths::Resolve(GetNewName(path, names)) : file, text, other);
  		}
 -		// The first scene of the project

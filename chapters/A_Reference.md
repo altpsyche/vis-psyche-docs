@@ -4,7 +4,7 @@
 
 ## What We've Built
 
-As of Chapter 73f, VizPsyche has:
+As of Chapter 73g, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
@@ -40,6 +40,7 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g); a third level whose lanes create their cars at random (Ch70d)
 - The Street — an example project outside of the build: a night street to walk through, with a barrier, switches and lamps (Ch66 to Ch66c), and a camera at eye height (Ch73f)
+- Dune Permit — a game in a repository of its own, made only with the package: three visitors, two stamps, and a world that follows the papers; models by artists, with credits (Ch73g)
 - Release — packages for Linux and Windows from containers, with tests, debug information apart, and checksums (Ch73f)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
@@ -1242,6 +1243,7 @@ ctest --test-dir build --output-on-failure
 | A file format, the order of bytes, a check for accidents, numbers that nobody should trust, one place that opens files, names that lead out of a folder | [73d Pack Files](73d_PackFiles.md) |
 | What a version says, older and newer projects, changing a file of the user, asking a program instead of guessing, files that must come along on Windows, a report without names | [73e Versions and Tools](73e_VersionsAndTools.md) |
 | Containers, an old system for the build, the compiler of Windows in Wine, clean systems for the test, what may be in a release, walking on a flat street | [73f Release 0.1](73f_Release.md) |
+| A puzzle on paper, licenses of models and credits, looking at something without a ray, rules as one coroutine, a world that changes | [73g Dune Permit Begins](73g_DunePermitBegins.md) |
 
 ---
 

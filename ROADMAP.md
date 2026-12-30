@@ -26,8 +26,8 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 | Release | After | Contains |
 |---------|-------|----------|
 | **0.1** Editor preview | Ch 73f | Prebuilt editor, engine library and player, the street scene as example project. No game yet. Published when Ch 73g has been built with it |
-| **0.5** Playable Checkpoint | Ch 78 | Walking and physics, simple graphics. No final text, no sound, no animated visitors |
-| **1.0** Checkpoint | Ch 94 | The finished game on OpenGL, and the engine that made it |
+| **0.5** Playable Dune Permit | Ch 78 | Walking and physics, simple graphics. No final text, no sound, no animated visitors |
+| **1.0** Dune Permit | Ch 94 | The finished game on OpenGL, and the engine that made it |
 | **2.0** Vulkan | Ch 111 | The same engine and game on Vulkan, with OpenGL still available |
 
 Each release is for Windows and Linux. Before it goes out:
@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 73f, the engine contains:
+At the end of Chapter 73g, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -72,7 +72,7 @@ At the end of Chapter 73f, the engine contains:
 
 ---
 
-## The Game: Checkpoint
+## The Game: Dune Permit
 
 **Genre**: First-Person Puzzle
 **Inspiration**: Papers Please
@@ -82,11 +82,13 @@ At the end of Chapter 73f, the engine contains:
 
 **Place**: one booth and one yard. The player walks.
 
-**Look**: simple shapes. The visitors are animated people from free character packs (CC0). The license of each pack is checked before use.
+**Look**: simple shapes and a desert. Every model is made by an artist and named in the credits: Kenney (CC0), and single models from Poly Pizza (CC0 or CC BY). The license of each one is checked before use.
 
-**Start**: Ch 73g makes a playable version out of boxes, with three visitors, a document, approve or deny, and one consequence. The puzzle is designed before that chapter. Each later system chapter ends with a short step that uses its feature in the game:
+**Repository**: its own, beside the engine, like DuckDuckRun. The book links to its files by commit.
 
-| Ch | Use in Checkpoint |
+**Start**: Ch 73g makes a playable version with three visitors, a paper, two stamps and one consequence: an approved paper becomes true, so the sun goes down or comes back. Each later system chapter ends with a short step that uses its feature in the game:
+
+| Ch | Use in Dune Permit |
 |----|-------------------|
 | 74, 75 | Objects on the desk fall and collide, triggers at the gate |
 | 76 | Pointing at objects |
@@ -122,9 +124,9 @@ At the end of Chapter 73f, the engine contains:
 | 1. Foundation | Engine/Application separation | VIII | 23–26 | Complete
 | 2. Advanced OpenGL | OpenGL essentials, PBR, multi-path rendering, screen-space | IX–XII | 27–50 | Complete
 | 3. Engine Systems | ECS, infrastructure | XIII–XIV | 51–66g | Complete
-| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73g | (In Progress)
+| 4. Editor | Scene editor, creating and opening projects, installed engine, export | XV | 67–73g | Complete
 | 5. Physics and Runtime Systems | Physics, loading, lights, animation, game UI, audio | XVI–XVII | 74–87 | (Not Started)
-| 6. Game Development | Checkpoint puzzle game | XVIII–XIX | 88–94 | (Not Started)
+| 6. Game Development | Dune Permit puzzle game | XVIII–XIX | 88–94 | (Not Started)
 | 7. Modern Graphics | Raw Vulkan, one layer for OpenGL and Vulkan, render graph | XX–XXII | 95–111 | (Not Started)
 
 ---
@@ -272,7 +274,7 @@ Running a game (Ch 61 to 66g):
 
 ## Phase 4: Editor
 
-**Part XV: Editor Application** (In Progress)
+**Part XV: Editor Application** (Complete)
 
 | Ch | Title | Topics | Status |
 |----|-------|--------|--------|
@@ -315,7 +317,7 @@ Running a game (Ch 61 to 66g):
 | 73d | Pack Files | All assets and shaders of an exported game in one file with a format of our own: a list of names, places and checks, then the files. Extra packs next to it replace single files, for updates and mods. The editor shows what is inside, takes files out, and makes packs from the terminal. A checkbox keeps loose files | Complete
 | 73e | Versions and Tools | Version 0.1.0. A project file says for which version it was made, and the editor asks before it opens an older or newer one. A check for CMake and a compiler at the start, the runtime of Visual C++ in the export, and an About window with licenses and a report | Complete
 | 73f | Release 0.1 | The engine as a download for Windows and Linux: one command builds both in containers, runs the tests, tries the packages on clean systems and packs them. The street becomes an example project to walk through, the editor gets an icon | Complete
-| 73g | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
+| 73g | Dune Permit Begins | A new game in a repository of its own, made only with the package of Ch 73f: a booth in a desert, three visitors, two stamps. An approved paper becomes true. Models by artists with credits, and a list of what the engine lacks | Complete
 
 **What the planned chapters still need**
 
@@ -323,13 +325,12 @@ Running a game (Ch 61 to 66g):
 - **The first game with a cursor of its own**: `Input::GetMousePosition()` counts from the corner of the window. In the editor, the game has only a part of it (`GameArea`, Ch 71g), so it needs the place in its picture.
 - **Ch 79**: for the first picture of a model, prefab or material, the file is loaded on the main thread, up to half a second (Ch 72b). Later starts read the kept picture (Ch 72c).
 - **After the first try on a real Windows**: a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build (Ch 72j) needs another name for it.
-- **Before 0.1 is published**: Ch 73g has been built with the package, somebody has gone through the checklist on a real Windows, and a reader has followed three chapters. On Windows, `build.bat` and a complete export have not been tried outside of Wine.
-- **Ch 73g**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
-- **Ch 73g**: 0.1 is made in Ch 73f, but published only when Ch 73g has been built with it. The first real use shows what is missing.
+- **Before 0.1 is published**: Ch 73g has been built with a draft of the package, and one fault was repaired in Ch 72d, so the package must be made again. Somebody has gone through the checklist on a real Windows, and a reader has followed three chapters. On Windows, `build.bat` and a complete export have not been tried outside of Wine.
+- **After Ch 73g**: a window of the game at a place in its own picture (`SetNextWindowPlace()` counts from the corner of the editor), and no warning about unknown components while the first build of a project runs.
 
 > **Why Before Physics?** From Ch 73g on, the game itself is made in the editor. A project can be created, built and played without writing the scene in C++. Every later system is then tried in a real project instead of in the Sandbox. The price: the systems of Phase 5 bring their own additions to the editor.
 
-**Deliverable**: Release 0.1, an editor that creates, opens and exports projects, and the first playable version of Checkpoint.
+**Deliverable**: Release 0.1, an editor that creates, opens and exports projects, and the first playable version of Dune Permit.
 
 ---
 
@@ -366,7 +367,7 @@ Running a game (Ch 61 to 66g):
 
 - **Ch 74**: a physics body has a place in the world, a `Transform` is relative to the parent. The scene needs a function that sets the world place of an entity. World transforms may have to run before and after the simulation. `Transform` stores angles, so each result needs a conversion from a quaternion.
 - **Ch 74**: the simulation is a system in the phase `FixedStep` (Ch 65). It comes after the behaviours (Ch 66), so a force from `OnFixedUpdate()` acts in the same step. Its place among the other systems must be decided. It writes `Transform`, and its bodies get `SmoothMotion` (Ch 63b). A step reads `ComputeWorldMatrix()`, not `WorldTransform`. Lines from a step already stay until the next one.
-- **Ch 77**: the player walks in Checkpoint from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). `UIManager` keeps ImGui from using the invisible cursor since Ch 67b.
+- **Ch 77**: the player walks in Dune Permit from here on. The cursor is captured the whole time, not only while a button is held (Ch 64). `UIManager` keeps ImGui from using the invisible cursor since Ch 67b.
 - **Ch 78**: ends with release 0.5.
 - **Ch 75**: shapes made from a mesh use `Mesh::GetTriangles()` (Ch 71e), which keeps positions and indices in main memory.
 - **Ch 75**: a trigger calls `Messages::Send(scene, receiver, message, sender)` (Ch 66b). The message is a struct with data, so it has no name for the inspector. The entity that has entered is a field of it, or the sender. Jolt reports contacts from its own threads, and `Send()` works only on the main thread, so they wait in a list until the step is over. An entity in the list can be gone by then, `Send()` accepts that and returns 0. A message goes to one entity only, so a trigger at a child does not reach the behaviour at the root by itself.
@@ -515,7 +516,7 @@ Left as they are: shadows of point lights and cascaded shadow maps.
 | XII | Multi-Path Rendering & Screen-Space Effects | 43–50 | Complete |
 | XIII | Entity-Component System | 51–53 | Complete |
 | XIV | Engine Infrastructure | 54–66g | Complete |
-| XV | Editor | 67–73g | In Progress |
+| XV | Editor | 67–73g | Complete |
 | XVI | Physics | 74–78 | Planned |
 | XVII | Runtime Systems | 79–87 | Planned |
 | XVIII | Game Systems | 88–91 | Planned |
@@ -618,7 +619,7 @@ void OnRender() {
 | Shaders stay in GLSL | Vulkan does not need HLSL, and the reader knows the shaders |
 | Modern graphics after the game | The work touches every pass. The game does not have to wait for it |
 | Prebuilt engine for C++ programmers | Nobody has to build the engine to use it. Scripting can follow on top of the behaviours |
-| Checkpoint starts before physics | The game shows what the later systems must do, and early whether it is fun |
+| Dune Permit starts before physics | The game shows what the later systems must do, and early whether it is fun |
 | Installed engine before projects | A new project uses the installed engine |
 | Undo right after the inspector | Every later tool can be undone, because the history compares the scene and does not know the tools |
 | Play mode with a scene as text, not a copied registry | No component of the game outlives its library, and one mechanism serves five purposes |

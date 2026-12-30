@@ -114,7 +114,7 @@ So everything that can be checked is checked before the first change. The new te
 +	/** In a text of ours: a scene, a prefab, a material, or a step of the history. Everything else stays as it is. */
 +	std::string ReplaceNames(const std::string& text, const NewNames& names);
 +
-+	/** The same for a glTF file. It names its files relative to its own folder, which can change too. */
++	/** The same for a .gltf or .glb file. It names its files relative to its own folder, which can change too. */
 +	std::string ReplaceNamesInModel(const std::string& text, const std::string& path, const NewNames& names, bool isMoved);
 +
 +	/** Can this file name others? */
@@ -186,7 +186,30 @@ So everything that can be checked is checked before the first change. The new te
  		paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
 +	}
 +
-+	static bool IsModel(const std::string& path) { return path.ends_with(".gltf"); }
++	static bool IsModel(const std::string& path) { return path.ends_with(".gltf") || path.ends_with(".glb"); }
++
++	// A .glb file is the text of a .gltf file with its data behind it. It begins with five numbers of 4 bytes:
++	// "glTF", the version, the size of the file, the size of the text, "JSON"
++	constexpr size_t s_TextBegin = 20;
++
++	static bool IsBinary(const std::string& bytes)
++	{
++		return bytes.size() >= s_TextBegin && bytes.starts_with("glTF") && bytes.compare(16, 4, "JSON") == 0;
++	}
++
++	static size_t GetNumber(const std::string& bytes, size_t place)
++	{
++		size_t number = 0;
++		for (size_t i = 4; i-- > 0;) number = number * 256 + static_cast<unsigned char>(bytes[place + i]);  // The last byte counts most
++		return number;
++	}
++
++	static std::string ToBytes(size_t number)
++	{
++		std::string bytes;
++		for (int i = 0; i < 4; i++, number /= 256) bytes += static_cast<char>(number % 256);
++		return bytes;
++	}
 +
 +	bool HasNames(const std::string& path)
 +	{
@@ -205,8 +228,17 @@ So everything that can be checked is checked before the first change. The new te
 +	static std::vector<std::string> ReadNames(const std::string& path)
 +	{
 +		if (!HasNames(path)) return {};
++		std::error_code error;
 +		std::ifstream stream(Paths::Resolve(path), std::ios::binary);
-+		const std::string text{ std::istreambuf_iterator<char>(stream), {} };
++		std::string text(path.ends_with(".glb") ? s_TextBegin : 0, ' ');
++		stream.read(text.data(), static_cast<std::streamsize>(text.size()));
++		if (IsBinary(text))  // Only its text. The data can be large
++		{
++			text.resize(std::min<std::uintmax_t>(GetNumber(text, 12), fs::file_size(Paths::Resolve(path), error)));
++			stream.read(text.data(), static_cast<std::streamsize>(text.size()));
++		}
++		else
++			text.append(std::istreambuf_iterator<char>(stream), {});
 +		if (!IsModel(path)) return FindNames(text);
 +
 +		std::vector<std::string> paths;
@@ -272,6 +304,18 @@ So everything that can be checked is checked before the first change. The new te
 +
 +	std::string ReplaceNamesInModel(const std::string& text, const std::string& path, const NewNames& names, bool isMoved)
 +	{
++		if (IsBinary(text))
++		{
++			const size_t size = GetNumber(text, 12);
++			if (size > text.size() - s_TextBegin) return text;  // The file is not complete
++			const std::string old = text.substr(s_TextBegin, size), data = text.substr(s_TextBegin + size);
++			std::string other = ReplaceNamesInModel(old, path, names, isMoved);
++			if (other == old) return text;
++			other.erase(other.find_last_not_of(' ') + 1);  // The filling of the old text
++			while (other.size() % 4 != 0) other += ' ';  // The data has to begin at a multiple of 4
++			return text.substr(0, 8) + ToBytes(s_TextBegin + other.size() + data.size()) + ToBytes(other.size()) + "JSON" + other + data;
++		}
++
 +		const std::string before = GetFolder(path), after = isMoved ? GetFolder(GetNewName(path, names)) : before;
 +		return Replace(text, FindQuoted(text), [&](const Quoted& quoted)
 +		{
@@ -308,6 +352,24 @@ A `.gltf` file names its textures relative to its own folder. There are three ca
 One calculation handles all of them. `ReplaceNamesInModel()` asks for the way from the model to the file, before and after the change. If it is the same way, the text stays.
 
 A `uri` is an address, as in a browser. A space is written as `%20` there. Some programs also write other letters in this way, and others do not. So a name that does not change keeps its spelling.
+
+### The same text in a binary file
+
+A `.glb` file normally contains everything itself. But it can name files outside too. Many free packs do this: one picture with all colors lies next to a hundred small models.
+
+Until now, we have not looked into these files. That is not difficult, because the text of a `.gltf` file is at the beginning:
+
+| Bytes | Contents |
+|---|---|
+| 0 to 11 | `glTF`, the version, the size of the whole file |
+| 12 to 19 | The size of the text, `JSON` |
+| From 20 on | The text, filled up with spaces to a multiple of 4 |
+| After it | The data: triangles, and mostly the images |
+
+- **Reading:** `ReadNames()` takes the text and stops there. A model can have 100 MB of data, and no name is in it.
+- **Changing:** the new name can be longer, so the data moves. `ReplaceNamesInModel()` calls itself with the text only, and then writes both sizes again.
+- **`GetNumber()`** puts the number together byte by byte. The first byte is the smallest part, on every computer.
+- **A size can be wrong,** for example after a download that stopped. We never read more than the file has, and we do not change such a file.
 
 ### Tests
 
@@ -381,6 +443,30 @@ TEST_CASE("Only whole names in a text change, and the rest stays as it was writt
 	const std::string text = "{\n\t\"A\":   \"assets/a.glb#mesh/2\", \"assets/a.glb\": 1.50, \"B\": \"see assets/a.glb\", \"C\": \"a \\\" b\" }";
 	CHECK(ReplaceNames(text, { { "assets/a.glb", "assets/long/name.glb" } })
 		== "{\n\t\"A\":   \"assets/long/name.glb#mesh/2\", \"assets/long/name.glb\": 1.50, \"B\": \"see assets/a.glb\", \"C\": \"a \\\" b\" }");
+}
+
+// The text of a .glb file, and data behind it
+static std::string MakeBinary(std::string text, const std::string& data)
+{
+	while (text.size() % 4 != 0) text += ' ';
+	const auto number = [](size_t value) { return std::string{ static_cast<char>(value % 256), static_cast<char>(value / 256), 0, 0 }; };
+	return "glTF" + number(2) + number(20 + text.size() + data.size()) + number(text.size()) + "JSON" + text + data;
+}
+
+TEST_CASE_FIXTURE(FileChangeFixture, "A .glb file is read and changed like a .gltf file, and keeps its data")
+{
+	const std::string path = "assets/models/box.glb", data = "\"uri\": \"no name\"";
+	const std::string file = MakeBinary(R"({ "images": [ { "uri": "textures/my%20wood.png" } ] })", data);
+	Write(path, file);
+	AssetFiles files;
+	CHECK(files.GetUses(path) == std::vector<std::string>{ "assets/models/textures/my wood.png" });
+	CHECK(ReplaceNamesInModel(file, path, { { path, "assets/box.glb" } }, true) == MakeBinary(R"({ "images": [ { "uri": "models/textures/my%20wood.png" } ] })", data));
+	CHECK(ReplaceNamesInModel(file, path, { { "assets/models", "assets/shapes" } }, true) == file);
+
+	// A file that is not complete does no harm
+	Write(path, file.substr(0, 30));
+	CHECK(files.GetUses(path).empty());
+	CHECK(ReplaceNamesInModel(file.substr(0, 30), path, { { path, "assets/box.glb" } }, true) == file.substr(0, 30));
 }
 
 TEST_CASE_FIXTURE(FileChangeFixture, "A glTF file finds its files again")
@@ -927,12 +1013,14 @@ namespace Editor
 			change.Texts.push_back({ user, later, other });
 			if (!std::ofstream(file, std::ios::binary | std::ios::app)) change.Fault = user + " cannot be written";  // Opening it does not change it
 		};
+		AssetFiles files;
 		for (const std::string& path : ListProject().Files)
 		{
-			if (!HasNames(path)) continue;
+			const bool isModel = GetAssetKind(path) == AssetKind::Model;
+			if (!HasNames(path) || (isModel && files.GetUses(path).empty())) continue;  // Most .glb files are large, and name nothing
 			const fs::path file = Paths::Resolve(path);
 			const std::string text = ReadText(file);
-			const std::string other = path.ends_with(".gltf") ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
+			const std::string other = isModel ? ReplaceNamesInModel(text, path, names, isMove) : ReplaceNames(text, names);
 			add(path, file, isMove ? Paths::Resolve(GetNewName(path, names)) : file, text, other);
 		}
 		// The first scene of the project
@@ -943,7 +1031,6 @@ namespace Editor
 		// A prefab cannot contain itself. That could happen if B takes the place of A, but contains somebody who contains A
 		if (!isMove)
 		{
-			AssetFiles files;
 			for (const auto& [from, to] : names)
 			{
 				const std::vector<std::string> behind = files.Look(to).Files;
@@ -1066,6 +1153,15 @@ There is one trap. A street contains a house, and a town contains the street. If
 +	CHECK(Read("assets/models/walls/brick.material").find("\"assets/models/walls/brick.png\"") != std::string::npos);
 +	CHECK(Read("assets/house.prefab").find("\"assets/models/walls/brick.material\"") != std::string::npos);
 +	CHECK(FindMissing(ListProject(), UserSearch().Look(ListProject(), {})) == List{ "assets/models/walls/gone.material" });
++}
++
++TEST_CASE_FIXTURE(FileChangeFixture, "A .glb file finds a texture that has moved")
++{
++	Write("assets/models/box.glb", MakeBinary(R"({ "images": [ { "uri": "textures/my%20wood.png" } ] })", "data"));
++	Write("assets/models/alone.glb", MakeBinary("{}", "data"));
++	REQUIRE(Move({ { "assets/models/textures/my wood.png", "assets/walls/wood.png" } }).empty());
++	CHECK(Read("assets/models/box.glb") == MakeBinary(R"({ "images": [ { "uri": "../walls/wood.png" } ] })", "data"));
++	CHECK(Read("assets/models/alone.glb") == MakeBinary("{}", "data"));
 +}
 +
 +TEST_CASE_FIXTURE(FileChangeFixture, "What is not possible changes nothing")
@@ -3712,8 +3808,7 @@ So the plan is the expensive part, because it reads all 6,000 files again. For a
 - **Undo does not take back a rename.** Nor does it bring back a deleted file. That is what the trash is for.
 - **Code is only shown, not changed.** And a name that is put together, such as `"assets/level_" + number + ".scene"`, is not found. So look twice before you delete an unused file.
 - **Only the open project file follows.** If you have a second `.vizproject` in the same folder, it keeps the old name of its first scene.
-- **A `.glb` file with files outside** is not repaired. Its text is inside a binary file.
-- **Files of the game's own format** are not read. We only look into scenes, prefabs, materials, `.gltf` and `.json` files.
+- **Files of the game's own format** are not read. We only look into scenes, prefabs, materials, models and `.json` files.
 - **Pictures are made again** after a rename, also those of all users, because their names contain the path (**Chapter 72c**).
 - **A crash between moving and writing** leaves old names. "Missing Files" finds them.
 - **Not tried on a real Windows.** The code compiles with clang-cl, and passes the tests in Wine.

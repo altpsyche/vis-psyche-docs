@@ -125,6 +125,7 @@ chapters:
   - chapters/73d_PackFiles.md
   - chapters/73e_VersionsAndTools.md
   - chapters/73f_Release.md
+  - chapters/73g_DunePermitBegins.md
 
 appendices:
   - chapters/A_Reference.md

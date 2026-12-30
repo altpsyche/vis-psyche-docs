@@ -28,7 +28,8 @@ Every instruction gets one of these results:
   left out       A decoration that is not on this computer. Always reported, no failure.
 
 After the last chapter, the tree must be the engine. --compare lists every file that is not
-the same. Only the comment at the top of a source file may differ.
+the same. Only the comment at the top of a source file may differ. The code of Dune Permit (Chapter
+73g) is compared too, if its repository is beside the one of the engine.
 
 Nothing is downloaded, and nothing is written outside --out. Libraries and
 binary files come from the working tree of the engine repository. Two folders are not
@@ -83,6 +84,12 @@ DOWNLOADS = {
     "73f": [(f"Examples/Street/assets/polyhaven/{name}",) * 2 for name in
             ("cobblestone_floor_04", "concrete_pavement", "modular_factory_facade", "modular_urban_apartments_facade",
              "rubber_duck_toy", "street_lamp_01", "utility_box_01")],
+}
+
+# Projects that the reader makes in the editor, beside the repository, and the template of each one.
+# chapter: [(folder and name, template)]
+PROJECTS = {
+    "73g": [("DunePermit", "Empty")],
 }
 
 # Without these files the program still works, so a computer that does not have them can check the book
@@ -339,6 +346,16 @@ class Replay:
             else:
                 self.report(1, path, "failed", "the DOWNLOADS table is out of date: the chapter "
                                                "does not mention this file")
+
+        for name, template in PROJECTS.get(chapter, []):
+            start = f"VizEngine/src/resources/editor/templates/{template}/"
+            files = {p[len(start):]: v for p, v in self.tree.items() if p.startswith(start)}
+            for inside, text in files.items():
+                if inside != "template.txt":
+                    text = text.read_text(encoding="utf-8") if isinstance(text, Path) else text
+                    self.tree[f"../{name}/{inside}".replace("@CODE@", name)] = \
+                        text.replace("@CODE@", name).replace("@NAME@", name)
+            self.report(1, f"../{name}", "exact" if files else "failed", "" if files else f"no template {template}")
 
         target = None  # (line, verb, function, path) that waits for its block
         lead = ""      # last text line before a block
@@ -771,6 +788,12 @@ def compare(replay):
         clean = without_head if path.endswith((".h", ".cpp", ".shader", ".glsl")) else bytes.rstrip
         if clean(value.encode()) != clean((replay.engine / path).read_bytes()):
             different.append(f"{path}  is different")
+    for name in (name for projects in PROJECTS.values() for name, _ in projects):
+        game = replay.engine.parent / name  # it has a repository of its own
+        for path in ("src/" + name + ".cpp", "assets/input.json"):
+            ours = replay.tree.get(f"../{name}/{path}")
+            if ours and (game / path).exists() and ours.rstrip() != (game / path).read_text(encoding="utf-8").rstrip():
+                different.append(f"../{name}/{path}  is different")
     return sorted(different)
 
 

@@ -1131,9 +1131,9 @@ The engine is no longer a folder on your computer. It is something that you can 
 
 The package waits for its first user.
 
-**Chapter 73g: Checkpoint Begins** starts a new game with nothing but the download, and the engine is no longer allowed to help from the inside.
+**Chapter 73g: Dune Permit Begins** starts a new game with nothing but the download, and the engine is no longer allowed to help from the inside.
 
-> **Next:** Chapter 73g: Checkpoint Begins *(planned)*
+> **Next:** [Chapter 73g: Dune Permit Begins](73g_DunePermitBegins.md)
 
 > **Previous:** [Chapter 73e: Versions and Tools](73e_VersionsAndTools.md)
 

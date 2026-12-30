@@ -59,7 +59,7 @@ A file can name another one in two ways, and this decides where the other file i
 
 | File | A name in it | Where is it? |
 |---|---|---|
-| `.gltf` | `textures/wood.jpg` | Next to the model |
+| `.gltf`, `.glb` | `textures/wood.jpg` | Next to the model |
 | `.scene`, `.prefab`, `.material` | `assets/walls/brick.png` | In *its* project, which is not ours |
 
 For the second kind, we need the folder `assets` of the other project. It must be above the file. If you drop `/home/me/Castle/assets/prefabs/gate.prefab`, then `assets/walls/brick.png` is the file `/home/me/Castle/assets/walls/brick.png`. In our project, it gets the same path as there, so its name stays right.
@@ -949,6 +949,16 @@ TEST_CASE_FIXTURE(FileImportFixture, "A model brings its files along, into a fol
 	CHECK(copy.GetDropped() == List{ "assets/models/chair/chair.gltf" });
 	Find(plan = Plan({ Downloads + "/chair/chair.gltf" }, "assets/models", false), "assets/models/textures/my wood.png");
 	Find(plan = Plan({ Downloads + "/chair/chair.gltf" }, "assets/models/chair"), "assets/models/chair/textures/my wood.png");
+}
+
+TEST_CASE_FIXTURE(FileImportFixture, "A .glb file brings its texture along too")
+{
+	const std::string text = R"({"images":[{"uri":"Textures/color map.png"}]}   )";  // 48 letters
+	Write("downloads/box.glb", std::string("glTF\2\0\0\0\x44\0\0\0\x30\0\0\0JSON", 20) + text);
+	Write("downloads/Textures/color map.png", "colors");
+	REQUIRE(Copy(Plan({ Downloads + "/box.glb" })).empty());
+	CHECK(GetFiles() == List{ "assets/models/box/Textures/color map.png", "assets/models/box/box.glb" });
+	CHECK(Read("assets/models/box/box.glb") == Read("downloads/box.glb"));
 }
 
 TEST_CASE_FIXTURE(FileImportFixture, "A file with the same name is replaced, stays, or gets a neighbor")
@@ -1972,7 +1982,6 @@ Models are slower because we read them and write their text again. If the 3,000 
 
 - **No FBX, OBJ or Blender files.** Blender and most other programs can export glTF.
 - **No settings for an import**, such as another scale. The file is copied as it is.
-- **A `.glb` file that names other files** is copied alone. We do not read its binary contents. This is rare, because the reason for `.glb` is to have everything in one file.
 - **Undo does not take back the import**, only the object in the scene. The replaced files are in the trash.
 - **Unsaved values of a material** that you replace can get lost. The window warns you with "Not saved" in its line.
 - **Two programs can disturb each other.** If another program writes a file with the same name between the list and the last part, this file goes into the trash too.

@@ -163,6 +163,7 @@ A step-by-step guide to building a 3D game engine from scratch using C++ and Ope
 - [Chapter 73d: Pack Files](73d_PackFiles.md)
 - [Chapter 73e: Versions and Tools](73e_VersionsAndTools.md)
 - [Chapter 73f: Release 0.1](73f_Release.md)
+- [Chapter 73g: Dune Permit Begins](73g_DunePermitBegins.md)
 
 ### Appendices
 - [Appendix A: Code Reference](A_Reference.md)
