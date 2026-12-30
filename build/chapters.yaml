@@ -122,6 +122,7 @@ chapters:
   - chapters/73_ProjectSettings.md
   - chapters/73b_EditingActions.md
   - chapters/73c_Export.md
+  - chapters/73d_PackFiles.md
 
 appendices:
   - chapters/A_Reference.md

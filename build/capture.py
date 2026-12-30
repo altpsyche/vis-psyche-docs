@@ -253,7 +253,7 @@ def add_capture_code(tree, state, shots):
                      "Core/Recovery.h", "Core/Selection.h", "Panels/HierarchyPanel.h",
                      "EntityCommands.h", "Panels/GamePanel.h", "Panels/AssetPanel.h", "FileCommands.h",
                      "ImportWindow.h", "Panels/FileDialog.h", "CodeCommands.h", "ProjectSettingsWindow.h",
-                     "Panels/ActionsPage.h", "ExportWindow.h"):
+                     "Panels/ActionsPage.h", "ExportWindow.h", "PackWindow.h"):
             if f"Editor/src/{name}" in tree:
                 copy.change(f"Editor/src/{name}", "private:", "public:")
         for name, size in zip(("Width", "Height"), state.size):

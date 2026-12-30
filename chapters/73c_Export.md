@@ -2510,7 +2510,7 @@ The folder of a game with hundreds of assets has hundreds of small files. Copyin
 
 **Chapter 73d: Pack Files** puts all of them into one file.
 
-> **Next:** Chapter 73d: Pack Files *(planned)*
+> **Next:** [Chapter 73d: Pack Files](73d_PackFiles.md)
 
 > **Previous:** [Chapter 73b: Editing Actions](73b_EditingActions.md)
 
