@@ -124,6 +124,7 @@ chapters:
   - chapters/73c_Export.md
   - chapters/73d_PackFiles.md
   - chapters/73e_VersionsAndTools.md
+  - chapters/73f_Release.md
 
 appendices:
   - chapters/A_Reference.md

@@ -448,6 +448,12 @@ def ch68_package(desk, project):
     terminal.save("68-package")
 
 
+def ch73f_release(desk, project):
+    terminal = Terminal(desk, 112, 24, READER / "build/release/out")
+    terminal.run("du -h *", "cat SHA256SUMS")
+    terminal.save("73f-release")
+
+
 def ch68_refused(desk, project):
     terminal = Terminal(desk, 112, 34, READER.with_name("DuckDuckRun"))
     terminal.run("cmake -B build-clang -DCMAKE_PREFIX_PATH=../VizPsycheEngine -DCMAKE_CXX_COMPILER=clang++")
@@ -527,6 +533,7 @@ SESSIONS = [
     (["68-package"], "68", (), ch68_package),
     (["68-refused"], "68", (), ch68_refused),
     (["68-editor"], "68", (), ch68_editor),
+    (["73f-release"], "73f", (), ch73f_release),
 ]
 
 
@@ -692,6 +699,9 @@ def main():
             binds += ("--ro-bind", str(engine / "VizEngine"), str(engine / "VizEngine"))
         if chapter == "68":  # the models and textures of the game are links too
             binds += ("--ro-bind", str(engine / "Sandbox/assets"), str(engine / "Sandbox/assets"))
+        if chapter == "73f":  # Packaging/Package.cmake has made them, in the engine repository
+            (project / "build/release/out").mkdir(parents=True, exist_ok=True)
+            binds += ("--ro-bind", str(engine / "build/release/out"), str(READER / "build/release/out"))
         open_desktop(names, home, out, project, engine, binds=binds)
         for name in names:
             size = (out / "images" / f"{name}.png").stat().st_size / 1024

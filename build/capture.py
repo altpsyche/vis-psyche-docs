@@ -372,6 +372,9 @@ def find_project(name, folder):
         source = folder / name if (folder / name).exists() else replay.outside(folder) / name
         link = READER / "projects" / name
         link.parent.mkdir(parents=True, exist_ok=True)
+        if "/" in name:  # The export leaves out folders that are links, so this one gets real files
+            link.unlink() if link.is_symlink() else shutil.rmtree(link, ignore_errors=True)
+            return shutil.copytree(source, link, ignore=shutil.ignore_patterns("build"))
         link.unlink(missing_ok=True)
         link.symlink_to(source)
         return link

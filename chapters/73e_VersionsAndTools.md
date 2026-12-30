@@ -2146,7 +2146,7 @@ Your editor is ready for people who have not built it. Now they need a place to 
 
 **Chapter 73f: Release 0.1** turns the engine and the editor into a download for Windows and Linux.
 
-> **Next:** Chapter 73f: Release 0.1 *(planned)*
+> **Next:** [Chapter 73f: Release 0.1](73f_Release.md)
 
 > **Previous:** [Chapter 73d: Pack Files](73d_PackFiles.md)
 

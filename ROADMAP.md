@@ -32,8 +32,8 @@ The book, a usable engine, the game and modern graphics are all goals, and none 
 
 Each release is for Windows and Linux. Before it goes out:
 
-- CI has built it with MSVC and GCC and run the tests. A workflow for this is in the repository of the engine (`check.yml`), but it has not run through yet. It matters most for the game library (Ch 66d, 66e): its parts for Windows have been compiled with Clang and run in Wine, and also with MSVC (Ch 73e), but not on a real Windows.
-- A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer.
+- `Packaging/Package.cmake` has built it with MSVC and GCC, run the tests, and exported the street with both packages (Ch 73f). MSVC runs in Wine there. CI on a real Windows would add something: a workflow is in the repository of the engine (`check.yml`), but it has not run through yet.
+- A person has tried it on a clean computer with each system. For 0.1, this should be another C++ programmer. The list for it is `Packaging/CHECKLIST.md`.
 - For 0.1, a reader who has not worked on the book has followed at least three chapters: one from the beginning, one about rendering and one from Part XIV. The scripts prove that the code fits. Only a person can say whether the explanations teach.
 
 Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine finds many Windows errors on Linux. Its first run found two: a function with the name of a macro in `windows.h`, and a test that deleted a library which was still loaded. It does not replace MSVC or real Windows drivers.
@@ -42,7 +42,7 @@ Between releases, a build with Clang for Windows (llvm-mingw) that runs in Wine 
 
 ## Current State
 
-At the end of Chapter 73e, the engine contains:
+At the end of Chapter 73f, the engine contains:
 
 | Layer | Components |
 |-------|------------|
@@ -314,7 +314,7 @@ Running a game (Ch 61 to 66g):
 | 73c | Export | A folder or zip file with the player, the library of the game and the assets that the game uses, as Release, Test or Debug. A list says why each file goes along. A second list in the project file is for names that code puts together. Icon and no console on Windows, the needed Linux version, licenses, and an export from the terminal | Complete
 | 73d | Pack Files | All assets and shaders of an exported game in one file with a format of our own: a list of names, places and checks, then the files. Extra packs next to it replace single files, for updates and mods. The editor shows what is inside, takes files out, and makes packs from the terminal. A checkbox keeps loose files | Complete
 | 73e | Versions and Tools | Version 0.1.0. A project file says for which version it was made, and the editor asks before it opens an older or newer one. A check for CMake and a compiler at the start, the runtime of Visual C++ in the export, and an About window with licenses and a report | Complete
-| 73f | Release 0.1 | The engine as a download for Windows and Linux: a build for older Linux systems, licenses of all assets, an example project | Planned
+| 73f | Release 0.1 | The engine as a download for Windows and Linux: one command builds both in containers, runs the tests, tries the packages on clean systems and packs them. The street becomes an example project to walk through, the editor gets an icon | Complete
 | 73g | Checkpoint Begins | Project of the game, made in the editor, playable with boxes: three visitors, one decision, one consequence | Planned
 
 **What the planned chapters still need**
@@ -323,14 +323,7 @@ Running a game (Ch 61 to 66g):
 - **The first game with a cursor of its own**: `Input::GetMousePosition()` counts from the corner of the window. In the editor, the game has only a part of it (`GameArea`, Ch 71g), so it needs the place in its picture.
 - **Ch 79**: for the first picture of a model, prefab or material, the file is loaded on the main thread, up to half a second (Ch 72b). Later starts read the kept picture (Ch 72c).
 - **After the first try on a real Windows**: a debugger that is attached probably locks the `.pdb` file of the game (Ch 66e), so each build (Ch 72j) needs another name for it.
-- **Ch 73f**: the street scene uses `Spin`, `Barrier`, `Switch` and `Lamp`, components of the Sandbox, so the example project needs a game library (Ch 66d). They move out of the Sandbox, which has a `Spin` of its own that would refuse the one of a game.
-- **Ch 73f**: the Duck has a license of its own (SCEA) and should be replaced. The gold leaf comes from a Khronos sample and needs a credit (CC BY 4.0). The stones, bricks and houses are from Poly Haven (CC0) and need none, but the repository does not contain them, so the release has to be made on a computer that has them. The licenses of the libraries are in `resources/licenses.txt` (Ch 73c).
-- **Ch 73f**: on Linux, a program runs only on systems with the same C library or a newer one, so the release is built in a container with the oldest supported system. An exported game takes the engine library of the release along (Ch 73c). In a container with Ubuntu 22.04 and GCC 11, all tests pass, and the programs need glibc 2.34. On Windows, the editor needs the Visual C++ runtime too. An exported game has it (Ch 73e).
-- **Ch 73f**: the fonts of the editor, Roboto and Cousine, are in the package without the text of their license.
-- **Ch 73f**: the package (Ch 68) has 217 MB with debug information, and the engine library 6.4 MB without it. The release has to decide if the debug information is a download of its own. One download with a Release engine is enough for both build types, on Windows too.
-- **Ch 73f**: the compiler of Visual Studio 2022 17.14 builds the engine in Wine, and all tests pass (Ch 73e). `build.bat` and a real Visual Studio have not been tried. With 17.8 and older, EnTT does not compile.
-- **Ch 73f**: the engine library contains paths of the computer that has built it, also as Release (Ch 73c). A build in a container has harmless ones.
-- **Ch 73f**: a complete export works with the compiler of Visual Studio in Wine. On a real Windows it has not been tried.
+- **Before 0.1 is published**: Ch 73g has been built with the package, somebody has gone through the checklist on a real Windows, and a reader has followed three chapters. On Windows, `build.bat` and a complete export have not been tried outside of Wine.
 - **Ch 73g**: the game is in this repository, but it is built only against the installed engine, so it tests what users get. Downloads of models and sounds from this repository need a change in `replay.py`, which reads them as text.
 - **Ch 73g**: 0.1 is made in Ch 73f, but published only when Ch 73g has been built with it. The first real use shows what is missing.
 

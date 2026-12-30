@@ -4,11 +4,11 @@
 
 ## What We've Built
 
-As of Chapter 73e, VizPsyche has:
+As of Chapter 73f, VizPsyche has:
 
 ![The finished scene on its terrace with houses, with the Settings window on the left, where the sections Quality and Lighting are open, and a table of GPU and CPU times in the upper right corner](../images/A-panels.png)
 
-This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** shows the scene in a second view (Ch67), **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). In the street, **F** uses the switch that the camera is near: one opens the barrier, which closes by itself (Ch66c), one turns a lamp off and on (Ch66b).
+This is the finished Sandbox. Each section of the **Settings** window controls one part of the engine that is listed below. **F1** shows the table, **F2** shows the scene in a second view (Ch67), **F3** opens the debug views, **F6** shows the range of all lights and the view of all cameras, **F7** freezes the view for the culling (Ch62), **F8** pauses the game, and **F9** moves it on by one step (Ch63). **Escape** lets go of the selected object, and **Quit** closes the program (Ch64). The section **Scene** switches to another scene, and **Systems** stops the game (Ch65). The street at night is a project of its own (Ch73f).
 
 ### Core Systems
 - CMake build system (cross-platform ready), a debug and a release build (Ch54); a package that games find with `find_package(VizPsyche)`, with the library, the player, the editor and the headers for games (Ch68)
@@ -39,6 +39,8 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 - Editor — a program that opens the project of any game and shows its scene in a panel that can be docked, with a camera of its own, a menu bar, and the log in a console (Ch67b); preferences with search, keys that can be changed, a camera that returns to its place, and fewer pictures while nothing happens (Ch67c); themes as files, fonts that scale with the display, and layouts with names (Ch67d); new scenes, Open, Save and Save As, a mark for changes, and a question before they are lost (Ch67e); a copy of what is not saved for the case of a crash, changes that survive a new build of the game, and a question when somebody else has changed the scene file (Ch67f); a tree of all entities, with search, selection of several, and dragging to another parent (Ch69); new, copied, renamed and deleted entities, and the clipboard of the system (Ch69b); changed parts of prefab copies with marks, revert, apply and unpack (Ch69c); scenes that can be saved while a prefab is missing, another file for it, and new parts for a prefab (Ch69d); an inspector for one or many entities, with number fields that calculate, defaults, copy and paste (Ch70); marks at the changed values of a prefab copy, one change back to the file or into it, a list of all changes, Save as Prefab (Ch70b); the values of materials, with their place and their users, saved together with the scene (Ch70c); lists of values, prefabs and scenes as values (Ch70d); undo and redo for every action, with a list of all steps (Ch70e); selecting with the mouse in the viewport, and a camera that goes to the selection (Ch71); project settings (Ch73), and a page for the actions and their keys (Ch73b); export as a finished game, for Release, Test or Debug, also from a terminal (Ch73c); one pack for all files, and a window that shows what is in a pack (Ch73d); a question before a project of another version is opened, a check for CMake and a compiler, and a window with licenses and a report (Ch73e)
 - Options in a file — any object with fields, with limits and defaults (Ch67c)
 - DuckDuckRun — MyGame as a complete game outside of the repository: a duck crosses a street of toy cars, two levels, no change in the engine (Ch66f), and movement that does not touch the rules (Ch66g); a third level whose lanes create their cars at random (Ch70d)
+- The Street — an example project outside of the build: a night street to walk through, with a barrier, switches and lamps (Ch66 to Ch66c), and a camera at eye height (Ch73f)
+- Release — packages for Linux and Windows from containers, with tests, debug information apart, and checksums (Ch73f)
 - The engine draws the active scene through its active camera, without a call from the application (Ch65b)
 - Input system (keyboard, mouse, scroll polling with edge detection); gamepad and captured cursor (Ch64)
 - Input actions — names for what the player wants, with the keys in `assets/input.json`; panels come first, and one fixed step sees each press (Ch64); names for all controls, and a dead zone for each action (Ch73b)
@@ -377,6 +379,17 @@ This is the finished Sandbox. Each section of the **Settings** window controls o
 | `cmake/VizPsycheGame.cmake` | `vizpsyche_add_game()`, `vizpsyche_add_project()`, for the source tree and the package (Ch68); warns about the version, and lists the files of the runtime (Ch73e) |
 | `cmake/VizPsycheConfig.cmake.in` | What `find_package(VizPsyche)` reads: compiler, build type, runtime library, resources (Ch68) |
 | `Tests/installed/RunTest.cmake` | Installs the engine, moves it, and builds a game with it (Ch68) |
+
+### Release (`Packaging`, `Examples/Street`)
+
+| File | Purpose |
+|------|---------|
+| `Packaging/Package.cmake` | Makes all downloads from what is committed (Ch73f) |
+| `Packaging/linux`, `Packaging/windows` | One container for each system, and what it does: build, test, pack (Ch73f) |
+| `Packaging/check` | Exports the street on clean Linux systems (Ch73f) |
+| `Packaging/README.txt`, `CHECKLIST.md` | For the people who get the package, and for the one who tries it (Ch73f) |
+| `Examples/Street/src/Street.cpp` | Walker (Ch73f); Barrier, Switch, Lamp and Spin, from the Sandbox (Ch66 to Ch66c) |
+| `Editor/Editor.rc` | The icon in `Editor.exe` (Ch73f) |
 
 ### Resources (shaders, themes and fonts)
 
@@ -1228,6 +1241,7 @@ ctest --test-dir build --output-on-failure
 | A folder without absolute paths, the files behind a first scene, symbols and consoles, icons in a program, `$ORIGIN`, versions of the C library, replacing a folder safely | [73c Export](73c_Export.md) |
 | A file format, the order of bytes, a check for accidents, numbers that nobody should trust, one place that opens files, names that lead out of a folder | [73d Pack Files](73d_PackFiles.md) |
 | What a version says, older and newer projects, changing a file of the user, asking a program instead of guessing, files that must come along on Windows, a report without names | [73e Versions and Tools](73e_VersionsAndTools.md) |
+| Containers, an old system for the build, the compiler of Windows in Wine, clean systems for the test, what may be in a release, walking on a flat street | [73f Release 0.1](73f_Release.md) |
 
 ---
 

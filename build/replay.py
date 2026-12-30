@@ -13,7 +13,7 @@ The tree is kept in memory. At each requested chapter boundary it is written to
 What it understands:
   **Create/Continue/Replace/Update/Modify `path`:** followed by a code block
   **Replace `Function()` in `path`:**               the block replaces one function
-  **Delete these functions from `path`:**           followed by a bullet list
+  **Delete these functions from `path`:**           followed by a bullet list. The same with classes
   In the `LIST` section (X subsection), add:        a CMake file list
   bash blocks                                       mv, cp, rm, sed -i 's|a|b|', git submodule add, curl
 
@@ -33,7 +33,8 @@ the same. Only the comment at the top of a source file may differ.
 Nothing is downloaded, and nothing is written outside --out. Libraries and
 binary files come from the working tree of the engine repository. Two folders are not
 in Git. Sandbox/assets/gltf-samples needs the files that the chapters download from the
-Khronos Group. Sandbox/assets/polyhaven has the sky of Chapter 30 and the sets of Chapters 56b, 60 and 65: without
+Khronos Group. Sandbox/assets/polyhaven has the sky of Chapter 30 and the sets of Chapters 56b, 60 and 65, and
+Examples/Street/assets/polyhaven the ones of Chapter 73f: without
 them everything is built, but pictures and programs show pink instead.
 """
 import argparse
@@ -78,6 +79,10 @@ DOWNLOADS = {
     "66f": [(f"../DuckDuckRun/assets/polyhaven/{name}", f"Sandbox/assets/polyhaven/{name}") for name in
             ("herringbone_parquet", "quatrefoil_jacquard_fabric", "book_encyclopedia_set_01", "chess_set",
              "baseball_01", "vintage_oil_lamp")],
+    # The street is a project of its own, with copies of its sets and a new duck
+    "73f": [(f"Examples/Street/assets/polyhaven/{name}",) * 2 for name in
+            ("cobblestone_floor_04", "concrete_pavement", "modular_factory_facade", "modular_urban_apartments_facade",
+             "rubber_duck_toy", "street_lamp_01", "utility_box_01")],
 }
 
 # Without these files the program still works, so a computer that does not have them can check the book
@@ -131,6 +136,14 @@ def function_range(lines, name):
                 found.append((start, end))
                 break
     return found[0] if len(found) == 1 else None
+
+
+def class_range(lines, name):
+    """First and last line of the only definition of a class, or None."""
+    found = [i for i, line in enumerate(lines) if re.match(rf"(class|struct) {re.escape(name)}\b[^;]*$", line)]
+    if len(found) != 1:
+        return None
+    return found[0], next(i for i in range(found[0], len(lines)) if lines[i] == "};")
 
 
 def cmake_list_range(lines, name):
@@ -347,9 +360,9 @@ class Replay:
                 self.unused(target)
                 target = instruction
             if target and target[1] == "Delete":
-                bullet = re.match(r"[-*] `(?:\w+::)?(\w+)\(\)`", line)
+                bullet = re.match(r"[-*] `(?:\w+::)?(\w+)(\(\))?`", line)
                 if bullet:
-                    self.delete_function(number, target[3], bullet[1])
+                    self.delete_code(number, target[3], bullet[1], function_range if bullet[2] else class_range)
                     target = target[:2] + ("done",) + target[3:]
             if line.strip():
                 lead = line
@@ -362,7 +375,7 @@ class Replay:
 
     def instruction(self, line, number):
         match = re.match(r"\*\*(Create|Continue|Update both file lists in|Update|Modify|Replace|"
-                         r"Delete these functions from)(?: `(\w+)\(\)` in)? `([^`]+)`[^*]*:\*\*", line)
+                         r"Delete these (?:functions|classes) from)(?: `(\w+)\(\)` in)? `([^`]+)`[^*]*:\*\*", line)
         if match:
             path = re.sub(r"^VizPsyche/", "", match[3])
             return number, match[1].split()[0], match[2], path
@@ -373,7 +386,7 @@ class Replay:
 
     def block(self, target, lead, language, block, number):
         """Carry out one code block. Returns True if it used the target."""
-        if language in ("bash", "sh", "powershell"):
+        if language in ("bash", "sh", "powershell") and not (target and target[3].endswith(".sh")):
             self.shell(block, number)
             return False
         into = re.match(r"In the `(\w+)` section \((.+?) subsection\), add:", lead)
@@ -460,11 +473,11 @@ class Replay:
         self.put(path, lines)
         self.report(number, path, "exact")
 
-    def delete_function(self, number, path, name):
+    def delete_code(self, number, path, name, find_range):
         lines = self.get(path) or []
-        area = function_range(lines, name)
+        area = find_range(lines, name)
         if not area:
-            self.report(number, path, "failed", f"no single definition of {name}()")
+            self.report(number, path, "failed", f"no single definition of {name}")
             return
         start, end = area[0], area[1] + 1
         while start and lines[start - 1].strip().startswith("//"):
@@ -580,6 +593,13 @@ class Replay:
 
     def command(self, at, words, line):
         name, rest = words[0], [w for w in words[1:] if not w.startswith("-")]
+        if name in ("mv", "cp"):  # {a,b} in a path means both. Several files go into one folder
+            parts = [re.match(r"(.*)\{(.*)\}(.*)", w) for w in rest]
+            rest = [w for m, r in zip(parts, rest) for w in ([m[1] + p + m[3] for p in m[2].split(",")] if m else [r])]
+            if len(rest) > 2:
+                for source in rest[:-1]:
+                    self.command(at, [name, source, rest[-1] + source.split("/")[-1]], line)
+                return
         if name == "mv" and len(rest) == 2:
             self.move(at, *(p.rstrip("/") for p in rest))
         elif name == "cp" and len(rest) == 2:
@@ -724,7 +744,7 @@ class Replay:
 # Comparison with the engine
 # =============================================================================
 
-COMPARED = ("CMakeLists.txt", "VizEngine", "Sandbox", "Player", "Editor", "Tests")
+COMPARED = ("CMakeLists.txt", "VizEngine", "Sandbox", "Player", "Editor", "Tests", "Examples", "Packaging")
 NOT_COMPARED = ("VizEngine/vendor/", "VizEngine/docs/")
 
 
